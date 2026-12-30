@@ -1,0 +1,105 @@
+# Evaluation Protocol, Guards & Verified Simulation Results
+
+> **SIMULATION ONLY.** Every result below comes from closed-loop Isaac Lab 3.1.0 (`ov_physx` + `ovrtx_pathtraced`) simulation. No physical robot results are claimed.
+
+## Exact Metric Definitions (`dual_st900_st1050_rw1650_v2`)
+
+Executed in parallel waves (`factory_exact`: `N=16` tiled `4×4` worlds, `settle_ticks=12`, `render_warmup_frames=8`, `render_every_tick=True`, `taa_flush_renders=0`, `inference_micro_batch=1`, padded/finished lanes held at `folded_home_v1`).
+
+### Reset Verification (Prerequisite for All Metrics)
+Checked after 12 settle ticks at 60 Hz: cube position error `<= 0.1 mm`, orientation error `<= 0.1°`, `max(|q[:,:5] - q_home|) <= 1.0°`, `||cube_v|| <= 0.025 m/s`, `||cube_w|| <= 0.1 rad/s`, `max(|qd|) <= 0.025 rad/s`, pads `< 0.05 N`, table normal force `0.3 < F_table < 0.7 N`.
+
+### Stage Predicates (60 Hz Physics Substeps)
+- **Pickup & Lift:** `cube_z >= 0.06 m` AND left bilateral grasp `min(left_pads) >= 0.05 N` continuously for **180 substeps (3.0 s)**.
+- **Handover:** `lift` AND `cube_z >= 0.15 m` AND right bilateral grasp `min(right_pads) >= 0.05 N` AND left released `max(left_pads) < 0.05 N` continuously for **180 substeps (3.0 s)**.
+- **Bin containment:** all 8 corners of the 4 cm cube within `x ∈ [0.27, 0.41] m`, `y ∈ [-0.11, 0.03] m`, `z_min >= 0.009 m`, `z_max <= 0.085 m`.
+- **Resting in bin:** contained AND `0.3 < F_bin_floor < 0.7 N` AND `||v|| < 0.01 m/s` AND `||w|| < 0.1 rad/s` AND `max(pads) < 0.05 N`.
+- **Arms retreated:** `max(|q[:,:5] - q_home_2x5|) < 3.0°` (`0.05236 rad`).
+
+### Primary vs Secondary Metrics
+
+**How to read the scores (simulation only).** **Strict1050:** complete left pickup/lift and mid-air handover (each 3 s of verified grasp support), clean basket release and both arms back within 3° of home while the cube remains resting in the basket for 3 continuous seconds, within **1,050 control ticks (52.5 s)**. In-jaw slip **>5 mm or >10°** during the monitored sole-support grasp fails strict. **Strict900:** the same criteria by **900 ticks (45 s)**. **Relaxed / RW+retreat:** the same lift and handover, final clean basket placement (at least 0.5 s stable settle), and 3 s of simultaneous basket rest + both arms home, within **1,650 ticks (82.5 s)**. It records that slip without failing solely for slip; **torque, forbidden contact, distractor, camera, joint/speed and actual drop safeguards remain active**. The strict verdict freezes at its first success/failure/deadline; where safe, the same rollout continues for RW. **RW Basket** is the full RW basket pass without requiring retreat, not the basket-stage flag alone. Neither metric is physical-robot performance.
+
+| Metric | Horizon | Slip Rule | Retreat / Settle Rule | Role |
+|---|---|---|---|---|
+| **`RW+retreat`** | `1650` steps (82.5 s) | Logs slip (`>5 mm / >10°`) without instant kill | Full RW basket pass AND 180 consecutive physics ticks (3.0 s) with resting cube and both arms home, zero hard guard failures | **Headline Primary (SIM)** |
+| **`RW basket`** | `1650` steps (82.5 s) | Same | Valid reset, lift, handover, clean stable basket settle (30 physics ticks = 0.5 s), final contained and no pad contact, no guard or evaluator failure; no retreat requirement | Secondary |
+| **`strict1050`** | `1050` steps (52.5 s) | Fails on `stable_grasp_slip` (`>5 mm` or `>10°` under sole support) | `resting_in_bin` AND `arms_retreated` continuously for **180 ticks (3.0 s)** | **Secondary Safety/Retreat** |
+| **`strict900`** | `900` steps (45.0 s) | Same as `strict1050` | Same as `strict1050` completed by step 900 | Secondary speed crosscheck |
+
+### Hard Safety Guards (Stop the Lane; Fail Active Strict and RW)
+1. **Torque Guard (`3.35 Nm`):** Pre-step `|gravity| > 3.35 Nm` or `|kp*(q_tgt - q) - kd*qd + grav| > 3.35 Nm` (`kp=17.8, kd=0.60`), plus computed-vs-applied check (`|computed - applied| > 1e-6 Nm`). Failed lanes hold `q_cur` with zero feedforward.
+2. **Forbidden Contacts (`>= 0.05 N`):** Any non-allowed link/object contact pair.
+3. **Distractor Contact (2 checks):** Pose displacement `> 15.0 mm` or tilt `> 20.0°` **plus** 15-sensor vector closure (`dist_closure_<binding>`, tolerance `1e-4 + 1e-5 * (covered_scale + dist_scale)`). Closed residual = policy failure (`distractor_contact:<primary>`); unclosed residual = fail-closed `ContactTelemetryInvalidError` (exit 4, not a policy failure).
+4. **Wrist Camera Clearance Clip:** Housing AABB Z-clearance above table `< 15.0 mm`.
+5. **Carried-Object Environment Contact / Drop:** Post-lift env contact `>= 0.05 N` outside clean bin release, or falling off the table (`cube_z < -0.02 m`) fails both evaluators. The separate native solver retention guard also detects an abrupt elevated bilateral grasp loss (`>25 mm` between samples from `z >= 45 mm` with pads effectively zero) when explicitly enabled; do not infer it was an additional policy-evaluation predicate from the helper alone.
+
+---
+
+## Verified Diffusion `locked40` Results (`clean100`, `H=8`, `n_obs=2`, `flow_seed=0`)
+
+Accuracy-only result summary (native performance fields withheld): [results/diffusion_clean100_verified.json](../results/diffusion_clean100_verified.json). Diffusion D28 was chosen on these reused40 seeds, not a blind final heldout. Metrics describe simulated RW-style criteria, not hardware results. Same 100 demos as ACT but D28 exposure B64 × 28,000 = 1,792,000 eligible anchors / 81,827 ≈21.90 anchor-equivalent passes (not all complete unpadded H32 windows), versus ACT32K B8 × 32,000 =256,000 complete H30 /79,627≈3.215. Not compute/exposure matched.
+
+**Strict vs relaxed (SIM):** strict1050 requires the full pickup→handover→clean basket placement→both-arms-home task (3 s each of verified lift/handover support), including 3 s resting-at-home dwell, within 52.5 s; monitored in-jaw slip >5 mm or >10° fails strict. Strict900 uses the same criteria by 45 s. Relaxed **RW+retreat** allows the same task up to 82.5 s with logged slip (not an automatic failure) but still requires clean 0.5 s basket settle, 3 s simultaneous resting cube + both arms home, and all physical safeguards. RW Basket is a separate full basket pass without mandatory retreat. Same closed-loop rollout, strict frozen while RW can continue safely; no hardware claim.
+
+| Checkpoint | RW+Retreat (Nom / Rnd) | RW Basket | Strict1050 (Nom / Rnd) | Strict900 (Nom / Rnd) | Receipt SHA-256 (prefix) |
+| --- | ---: | ---: | ---: | ---: | --- |
+| **28K EMA (`retry1`)** | **28/40** (17/11) | 28/40 | **28/40** (17/11) | **25/40** (15/10) | `825f96b8c99d2b4f` |
+| **32K EMA** | **27/40** (15/12) | 27/40 | 25/40 (15/10) | 22/40 (15/7) | `4b5bddcb9e1e463b` |
+| **16K EMA** | **26/40** (16/10) | 26/40 | 25/40 (15/10) | 21/40 (12/9) | `f62fbbc8d668c86e` |
+| **12.5K EMA** | **24/40** (14/10) | 24/40 | 21/40 (11/10) | 19/40 (9/10) | `444ec262671ec44b` |
+
+
+### Paired `strict1050` Transitions
+- **28K vs 16K:** `22` both pass, `9` neither, **+6 gained** (`5008, 5009, 5015, 5108, 5115, 5119`), **−3 lost** (`5000, 5107, 5118`).
+- **32K vs 28K:** `22` both pass, `9` neither, **+3 gained** (`5000, 5107, 5114`), **−6 lost** (`5008, 5009, 5010, 5103, 5106, 5109`).
+- **28K vs 12.5K:** `18` both pass, `9` neither, **+10 gained**, **−3 lost**.
+
+### Phase & Failure Mode Breakdown (`locked40`)
+- Pickup/lift climbs rapidly from `28/40` (12.5K) to **`37/40`** (16K and 28K), while torque guards drop from `7` → `2` and distractor contacts drop from `2` → `0`.
+- Remaining Diffusion 28K strict failures (`12/40`): **`7` `stable_grasp_slip`**, `2` `torque_guard` (`5102, 5117`), `1` `carried_object_env_contact` (`5111`), `2` `timeout` (`5104, 5113`). Notice **9 of 12** failures happen **after** certified pickup/lift — receiver approach brushing / carry-grasp slip during handover is the primary bottleneck.
+
+## Verified Diffusion `dev8` Results (`961100..961103` nom + `961000..961003` rnd)
+
+**Strict vs relaxed (SIM):** strict1050 requires the full pickup→handover→clean basket placement→both-arms-home task (3 s each of verified lift/handover support), including 3 s resting-at-home dwell, within 52.5 s; monitored in-jaw slip >5 mm or >10° fails strict. Strict900 uses the same criteria by 45 s. Relaxed **RW+retreat** allows the same task up to 82.5 s with logged slip (not an automatic failure) but still requires clean 0.5 s basket settle, 3 s simultaneous resting cube + both arms home, and all physical safeguards. RW Basket is a separate full basket pass without mandatory retreat. Same closed-loop rollout, strict frozen while RW can continue safely; no hardware claim.
+
+| Run | Exec H | ST900 | ST1050 | RW+Retreat |
+| --- | ---: | ---: | ---: | ---: |
+| 16K `H8` | 8 | 6/8 | 6/8 | 6/8 |
+| 16K `H4` | 4 | 2/8 | 2/8 | 2/8 |
+| 20K `H8` | 8 | 5/8 | 6/8 | 6/8 |
+| 24K `H8` (dev8 only) | 8 | 4/8 | 4/8 | 4/8 |
+| 28K `H8` | 8 | 6/8 | 6/8 | 6/8 |
+| 32K `H8` | 8 | 4/8 | 5/8 | 6/8 |
+
+## Verified ACT Adaptive v2 1.792M EMA `locked40` Result (Disjoint `dev8`-Selected)
+
+Accuracy-only reference summary (native performance fields withheld; original receipt hashes retained): [docs/reference_evidence/act_adaptive_1792k_locked40_verified.json](reference_evidence/act_adaptive_1792k_locked40_verified.json). This simulation-only run fixes the legacy all-BF16 negative-KL bug (`bf16_fp32loss`, `min_kld_loss=4.214e-05`, zero negative losses), scales effective batch to `24×4=96` with draw-indexed WSD (`warmup=32K, stable=1504K, decay=512K, total=2048K, min_lr_ratio=0.1`, `lr_main_peak=6.123724356957945e-05`, `lr_backbone_peak=1.224744871391589e-05`), enables EMA (`decay=0.9985003750625234`, `update_after_step=334`), and trains `51,573,644` params (`n_obs_steps=1`, `chunk_size=30`, `exec_horizon=8`, `fast_equiv`, `torchcodec`, `workers=8`) to **`1,792,000` counted draws / `18,667` optimizer updates** (`18,666×96 + 64`, `22.504929` complete H30 window-equivalent passes over `79,627` starts; owner wall `6,030.75 s`, `300.26 draws/s` steady / `297.45 draws/s` end-to-end, `peak_reserved_mib=9,100.0 MiB`).
+
+- **Disjoint `dev8` selection (`locked40_untouched_at_selection=true`):** `d1792000_u018667` `pretrained_model_ema` (`1/8` full, `2/8` pickup/lift/handover) beat `d1536000_ema` (`0/8`) on `dev8` (`961100..961103` nom + `961000..961003` rand).
+- **`locked40` (`dual_st900_st1050_rw1650_v2`, `H=8`, `FP32`, `micro_batch=1`, `seeds_exact=true`):**
+
+**Strict vs relaxed (SIM):** strict1050 requires the full pickup→handover→clean basket placement→both-arms-home task (3 s each of verified lift/handover support), including 3 s resting-at-home dwell, within 52.5 s; monitored in-jaw slip >5 mm or >10° fails strict. Strict900 uses the same criteria by 45 s. Relaxed **RW+retreat** allows the same task up to 82.5 s with logged slip (not an automatic failure) but still requires clean 0.5 s basket settle, 3 s simultaneous resting cube + both arms home, and all physical safeguards. RW Basket is a separate full basket pass without mandatory retreat. Same closed-loop rollout, strict frozen while RW can continue safely; no hardware claim.
+
+| Metric | Passed / Total | Rate | Nominal / Random | Stages / Failures |
+|---|---:|---:|---:|---|
+| **`RW+Retreat` (Primary, SIM)** | **20/40** | **50.0%** | 8/20 / 12/20 | Stages: pickup `25`, lift `25`, handover `21`, basket_settled `20`, retreat_bonus `20`. Failures (`20`): `12` timeout (`9/3`), `6` torque_guard (`2/4`), `1` distractor_contact (seed `5010`, `0` proven distractor closure), `1` forbidden_contact (`left/gripper:cube`, rand). |
+| **`RW Basket`** | **20/40** | **50.0%** | 8/20 / 12/20 | Same basket settle subset. |
+| **`strict1050` (Secondary, SIM)** | **18/40** | **45.0%** | 7/20 / 11/20 | Stages: pickup `24`, lift `24`, handover `19`, placement `18`. Failures (`22`): `15` timeout (`10/5`), `4` stable_grasp_slip (`2/2`), `1` distractor_contact (seed `5010`), `1` forbidden_contact (`left/gripper:cube`, rand), `1` torque_guard. |
+| **`strict900` (Crosscheck, SIM)** | **17/40** | **42.5%** | 7/20 / 10/20 | Completed by step 900. |
+
+- **Eval cleanup:** mean control steps 1,049.5; verified owner process cleanup and post-idle release.
+- **Verified SHA-256 digests:** eval receipt `987e54a766df668a15667ffd6fa40773d8f562cfbe53f458fd30f509ec02480a`, eval owner exit `d1ead69ccaf685f7bd46c167a47c222f7ac2dfe9d5b79426c509346f934d3ffd`, `dev8` selection `853a0935dde7f5554ab256d2249c62973d7b51929f3b98a5547528021a75c913`, checkpoint receipt `d94c3a684ec4a89728e6e27eb939aa7188e491b74282541df6907a8fdef6e698`, EMA weights `559441ef364e737d657caa19436fdd7531ebc3605e2ed61b00c7072c2ef9d21c`, capacity matrix `be1202772f9b61037556918b81af97c0e500b4f04c2c9ff48cd6974d1228adc5`, `clean100` dataset manifest `2e7b59275c1c3d38de100942d33f8eb0b90dc3a41135aa4998eff1f06bdaadfc`.
+- **Scope note:** Same `clean100` corpus and nominal anchor exposure (`1.792M` draws) as Diffusion 28K EMA (`28/40`), but different selection protocol (disjoint `dev8` vs reused40), architecture (`51.57M` vs `293.05M`), and `n_obs_steps` (`1` vs `2`). Simulation only; no physical-robot transfer claimed.
+
+## ACT `clean100` 32K Status (Historical — Superseded by ACT Adaptive v2 1.792M EMA) & Non-Comparable Context
+- **ACT clean100 32K completed and dev4-selected:** all staged updates and exact full-state/CPU wire/prefix receipts verified; selected checkpoint SHA and original selector receipt SHA are recorded in [results/act_clean100_verified.json](../results/act_clean100_verified.json), with relative evidence paths in [portable selector manifest](../manifests/act_locked40_selection.json). Actual independently revalidated locked40 and bounded external EXIT0 are recorded in the verified result.
+- **Matched dev4 (962100/962101 nominal, 962000/962001 randomized):** 8/16/24/28K each 0/4 pickup/lift, 0/4 RW basket, 0/4 RW+retreat and strict1050. 32K pickup/lift 1/4, relaxed handover and basket placement 1/4 but RW+retreat 0/4 and strict1050 0/4. Hence 32K selected by predeclared development ranking; this is not a full-task success.
+- Official ACT locked40 requires full-hash selected manifest and local evidence root; evaluator reconstructs all five candidate receipts/checkpoint hashes and exact selected native model before the GPU gate. Skip-hash selections are synthetic/metadata diagnostics only. Use custom/dev split for unselected evaluation.
+- **Actual selected ACT32K locked40**: exactly all 40 seeds under the original factory-exact N16 H8 FP32 contract; ST900 **0/40**, ST1050 **0/40**, RW basket **0/40**, RW+retreat **0/40**. Pickup/lift 3/40 (seed 5006 nominal, 5104 and 5108 randomized); no handover or placement. Strict failure counts: 24 timeout, 12 pre-step torque guard, 4 forbidden left-gripper/table contact. Longer RW: 23 timeout, 13 pre-step torque guard, 4 forbidden left-gripper/table contact. No distractor contact. Actual receipt SHA `d8a13a3a2901f6132ee754e49ff5274a674fa5494928c4273cf330eb13d43205`, external exit receipt `d8f5df286bcb97db31fd746ed10976efba306ff515564e1351dd7777d19f1c2a`, cleanup and idle verified. Native performance telemetry withheld. This is a verified poor policy outcome, not an infrastructure failure. Matched fixed40 comparison with D28 for strict1050 and RW+retreat: 28 D28-only passes, 12 neither, zero ACT-only or both (ACT had zero passes). The corpus is the same, but exposure/compute and checkpoint selection differ, so this is not a controlled claim that one architecture is universally better.
+- **Historical legacy-environment ACT (NOT comparable — do not mix!):** Earlier 150-demo runs on the old camera/scene contract (e.g., ResNet18 30K `TE=0.01`: `RW 2/5` nominal, `0/5` random, `strict 0/5`; ResNet34 80K cluttered room: `0/5`) are strictly segregated and excluded from the `clean100` benchmark table.
+
+## Diffusion DAgger Status
+- **No positive verified Diffusion DAgger checkpoint exists yet** ([results/diffusion_dagger_pending.json](../results/diffusion_dagger_pending.json)).
+- An earlier 512-step off-center fine-tune from 16K regressed on `dev8` (control `4/8` strict, mix `3/8` strict vs frozen 16K `6/8`) due to ResNet18 BatchNorm running-stat coupling across 60 BN layers / 180 buffers and broad suffix sampling; it was rolled back and never promoted to `locked40`.
+- A frozen 28K passive trace on 8 fresh seeds (`996500..996503`, `996600..996603`) scored `6/8` strict/RW+retreat and is diagnostic-only (`training_permitted=false`).

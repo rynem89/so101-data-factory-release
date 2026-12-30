@@ -1,0 +1,94 @@
+{
+  "schema_version": "so101_hf_publish_manifest_template_v1",
+  "published": false,
+  "owner_upload_required": true,
+  "license_status": "OWNER_LICENSE_DECISION_REQUIRED",
+  "environment_domain": "simulation",
+  "dataset": {
+    "repo_id_placeholder": "<OWNER_HF_NAMESPACE>/so101-bimanual-handover-clean100",
+    "card_path": "docs/hf_cards/DATASET_CARD_clean100.md",
+    "dataset_manifest_sha256": "2e7b59275c1c3d38de100942d33f8eb0b90dc3a41135aa4998eff1f06bdaadfc",
+    "sha256_manifest_sha256": "73a92981b7c1a3e047f0689e1cc613b5f6043783b150d43c72266560f48cf037",
+    "stats_json_sha256": "11b88fce609410f1da03069aff3bbbeab75f77423c5dd4b215e145ea411bcc39",
+    "parquet_shard0_sha256": "d4541d50d4fa22001c4a3008efd3995909b7de63bb6a99d49953cf39b9e26077",
+    "file_count": 306,
+    "payload_bytes": 562484690,
+    "episodes": 100,
+    "frames": 82527,
+    "fps": 20,
+    "causal_36d_status": "HOLD_CURRENT_TARGET_IN_LAST_12",
+    "causal_36d_audit": {
+      "same_row_action_exact_rows": 82527,
+      "previous_action_exact_noninitial_rows": 15428,
+      "noninitial_rows": 82427,
+      "used_by_released_ema_models": false
+    }
+  },
+  "dataset_causal12_derivative": {
+    "repo_id_placeholder": "<OWNER_HF_NAMESPACE>/so101-bimanual-handover-clean100-causal12",
+    "schema_mode": "causal12_only",
+    "state_36d_status": "inapplicable_absent_in_causal12_schema",
+    "release_manifest_sha256": "ce7e63dcd7fe7e1c693fd52861bde2f8d2e31283a6e20fd30967c88a3628ba35",
+    "derivation_receipt_sha256": "981e2f72eeacd90a26a901c141fb76e692fdb4a8554ac49498d58c8ac53f9c4e",
+    "native_reader_receipt_sha256": "5e7488c86bda6a04ecab1c0a153b9570992ed7d1d87b165704f50f047e4e8b9a",
+    "retained_arrow_ipc_stream_sha256": "24f2fa44eeb7311198d396a24fba2d4fb42237046506e16afa5681b890f604ce",
+    "private_ema_staging_release_manifest_sha256": "02bb861b8fb0754c3ece4994e0342180b7faecce66a5f17bc6a3192a616b4e66",
+    "file_count": 306,
+    "unchanged_files": 302,
+    "mp4_unchanged": 300,
+    "payload_bytes": 551321232,
+    "episodes": 100,
+    "frames": 82527,
+    "fps": 20,
+    "qualifies_new_stage2_36d_export": false
+  },
+  "models": [
+    {
+      "model_id": "diffusion_028000_ema",
+      "repo_id_placeholder": "<OWNER_HF_NAMESPACE>/so101-diffusion-28k-ema-clean100",
+      "card_path": "docs/hf_cards/MODEL_CARD_diffusion_28k_ema.md",
+      "config_path": "configs/diffusion_clean100.json",
+      "payload_file_count": 6,
+      "payload_bytes": 1172412934,
+      "offline_cpu_strict_load_peak_rss_kib": 3313592,
+      "ema_model_sha256": "bdd5f5b41679a3a8e9077b39a1a8606767febe9639803a3716e2009465c98a3b",
+      "eval_summary_sha256": "825f96b8c99d2b4f23d41a3a2c633f28a803992aba41bf779577404d2fa213b5",
+      "locked40_rw_retreat": "28/40",
+      "locked40_strict1050": "28/40",
+      "locked40_strict900": "25/40"
+    },
+    {
+      "model_id": "act_adaptive_v2_d1792000_u018667_ema",
+      "repo_id_placeholder": "<OWNER_HF_NAMESPACE>/so101-act-adaptive-1792k-ema-clean100",
+      "card_path": "docs/hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md",
+      "config_path": "configs/act_adaptive_1792k_clean100.json",
+      "payload_file_count": 6,
+      "payload_bytes": 206477290,
+      "offline_cpu_strict_load_peak_rss_kib": 1417228,
+      "ema_model_sha256": "559441ef364e737d657caa19436fdd7531ebc3605e2ed61b00c7072c2ef9d21c",
+      "eval_receipt_sha256": "987e54a766df668a15667ffd6fa40773d8f562cfbe53f458fd30f509ec02480a",
+      "checkpoint_receipt_sha256": "d94c3a684ec4a89728e6e27eb939aa7188e491b74282541df6907a8fdef6e698",
+      "dev8_selection_receipt_sha256": "853a0935dde7f5554ab256d2249c62973d7b51929f3b98a5547528021a75c913",
+      "capacity_matrix_receipt_sha256": "be1202772f9b61037556918b81af97c0e500b4f04c2c9ff48cd6974d1228adc5",
+      "locked40_rw_retreat": "20/40",
+      "locked40_strict1050": "18/40",
+      "locked40_strict900": "17/40"
+    }
+  ],
+  "rights_review_pending": [
+    "Root repository LICENSE selection by owner",
+    "NVIDIA Isaac Sim Asset License terms for 6.2 RobotStudio SO-101 & SysID inputs governing rendered dataset outputs",
+    "TorchVision IMAGENET1K_V1 pretrained ResNet-18 & ImageNet terms governing derived fine-tuned EMA weights",
+    "Legacy cloth_folding.py (rev 550056d) ownership clearance or removal"
+  ],
+  "backbone_reference_only": {
+    "name": "ResNet18_Weights.IMAGENET1K_V1",
+    "sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec",
+    "bundled": false
+  },
+  "excluded_from_upload": [
+    "NVIDIA-derived SO-101 USD binaries and OmniPBR.mdl shaders",
+    "src/bimanual_so101/factory/tasks/cloth_folding.py (pending owner license confirmation)",
+    "Raw credentials, local absolute paths, and unverified/parked DAgger runs"
+  ]
+}

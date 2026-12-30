@@ -1,0 +1,125 @@
+{
+  "schema_version": "so101_isolated_canonical_n1_reference_v1",
+  "evidence_status": "isolated_canonical_n1_reference_not_staging_head",
+  "scope_disclaimer": {
+    "derived_from_base_commit": "0676e2f09f563e9063e8aaa5a4571a5c61cab51d",
+    "sealed_source_manifest_sha256": "f77fbfece46731a1cbd7864e1c01b30ac1c490411b0d6afb2a70e5b699084aa2",
+    "is_staging_head_live_pass": false,
+    "is_multi_env_qualified": false,
+    "inter_env_parity_claimed": false,
+    "is_production_dataset": false,
+    "training_permitted": false,
+    "is_public_release_approved": false,
+    "note": "Isolated canonical N=1 reference executed on a sealed 0676e2f-derived dual-asset checkout on seed 1006100. NOT a live GPU pass on current staging HEAD, NOT multi-env qualified (N > 1, inter_env_checks=0), NOT a production or training-permitted dataset, and NOT public release approval."
+  },
+  "configuration": {
+    "task_id": "cube_handover_v1",
+    "environment_profile": "m16_hybrid_legacy_overhead_v1",
+    "physics_backend": "ov_physx",
+    "renderer_variant": "ovrtx_pathtraced",
+    "motor_profile": "ov_physx_fallback",
+    "profile_id": "canonical_n1",
+    "num_cert_envs": 1,
+    "num_render_envs": 1,
+    "category": "cat1_normal",
+    "seed": 1006100,
+    "dart_applied_ticks": 0,
+    "cube_init_provenance": {
+      "cube_dx_m": 0.003359967141487473,
+      "cube_dy_m": -0.0037232809818544786,
+      "cube_yaw_deg": -10.890323067080187
+    }
+  },
+  "dual_asset_identity": {
+    "physical_robot_usd_sha256": "0750e2d969d0515be9c4770a74b46ff95a10805572649f70eb4118cc8de101b9",
+    "analytical_usd_sha256": "00b495bae428252d4683036117e0f551f46e82d197bd16755ea90b9547d6b6a3",
+    "analytical_manifest_sha256": "01a2d0f0bf552e93f1dbbcad39bd7084b7d9bcb884ea4894dd1a73579998819c",
+    "verified_dependency_count": 21,
+    "composed_layers": 19,
+    "analytical_meshes": 17,
+    "exact_joint_parity": true,
+    "tcp_position_gripper_m": [
+      0.014100000381469786,
+      0.0,
+      -0.09
+    ]
+  },
+  "stage1_certification": {
+    "stage1_cert_receipt_sha256": "12f48902a4bd5ff70953b71337c455c126bce814eabde57fdf7d8ce6a0b7a6d6",
+    "stage1_cert_receipt_bytes": 15034,
+    "owner_receipt_sha256": "9e3e1a059c3788febb0e1480ceb80ce93f23d1eed1edaae549aa39c12d3e22b2",
+    "owner_receipt_bytes": 6528,
+    "cert_npz_sha256": "9e02a9217a97724e36e4fcb26647b74fe09d2f2a559bb324f3f2045ecf921da4",
+    "attempted_count": 1,
+    "accepted_count": 1,
+    "rejected_count": 0,
+    "steps_executed": 826,
+    "planned_steps": 826,
+    "strict_passed": true,
+    "relaxed_passed": true,
+    "retreat_bonus": true,
+    "terminal_phase": "placement_home_settled",
+    "guard_failure": null,
+    "row_guard_outcome": "pass",
+    "contact_closure_verified": true,
+    "contact_closure_substeps_checked": 2479,
+    "torque_guard_substeps_checked": 2478,
+    "max_contact_residual_n": 0.0,
+    "max_computed_minus_applied_torque_nm": 0.0,
+    "pgid_reaped": true,
+    "post_idle_verified": true,
+    "cleanup_completed": true,
+    "owner_signal": null
+  },
+  "stage2_render_and_export": {
+    "dataset_manifest_sha256": "8aeeaad8ddbecdc06fc89edbeaab1efccb7545f43a13d0001cf4848d02a4961d",
+    "dataset_manifest_bytes": 8405,
+    "owner_receipt_sha256": "bb24f626b1bff20924d12ca7c37687716bdb307311c83e64d8d245ef1aa3f459",
+    "owner_receipt_bytes": 6493,
+    "sha256_manifest_sha256": "893d07d499389fdbe20c14fbdfbf80ab28d9d3511784d8b01fb626cfa930b883",
+    "export_summary_sha256": "a55230e1a0f67beab9afdbf811ffb8937a9822ce7cc8b8b08d2621646eac2af2",
+    "sha256_manifest_verified_files": 9,
+    "sha256_manifest_missing": 0,
+    "sha256_manifest_mismatch": 0,
+    "total_episodes": 1,
+    "total_frames": 826,
+    "total_frames_rendered": 826,
+    "fps": 20,
+    "resolution_hw": [
+      480,
+      480
+    ],
+    "cameras": [
+      "overview",
+      "left_wrist",
+      "right_wrist"
+    ],
+    "max_q_readback_err": 0.0,
+    "max_cube_readback_err": 0.0,
+    "min_sampled_luma": 207.792,
+    "min_sampled_std": 18.869,
+    "ffprobe_verified": true,
+    "ffprobe_mismatches": 0,
+    "inter_env_checks": 0,
+    "min_inter_env_mae": null,
+    "causality_and_bitwise_parity": {
+      "action_bitwise_equal_stage1_npz": true,
+      "observation_state_12d_bitwise_equal_stage1_npz": true,
+      "q_prefix_max_abs_err": 0.0,
+      "prev_action_max_abs_err": 0.0,
+      "same_tick_action_max_abs_err": 0.029160022735595703,
+      "same_tick_leak_detected": false,
+      "causal_prev_action_verified": true
+    },
+    "pgid_reaped": true,
+    "post_idle_verified": true,
+    "cleanup_completed": true,
+    "owner_signal": null,
+    "independent_verify_n1_stage2_passed": true
+  },
+  "publication_projection": {
+    "native_performance_fields_withheld": true,
+    "original_private_record_sha256": "faf170b262d94309c9e556ef032801719f1f3c91de9bc67a948a13b2115636f0",
+    "scope": "Accuracy/task/validation summary only; native software timing, hardware utilization and latency withheld. Not the original immutable receipt. Training-only metadata retained."
+  }
+}

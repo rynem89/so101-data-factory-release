@@ -1,0 +1,734 @@
+{
+  "schema_version": "so101_arm_layout_presets_v1",
+  "default_arm_layout_preset": "tabletop_parallel_v1",
+  "valid_arm_layout_presets": [
+    "tabletop_parallel_v1",
+    "tabletop_convergent_v1",
+    "side_opposed_aloha_v1",
+    "humanoid_shoulder_v1"
+  ],
+  "presets": {
+    "tabletop_parallel_v1": {
+      "name": "tabletop_parallel_v1",
+      "display_name": "Tabletop Parallel (Default)",
+      "description": "Exact legacy scene.py bimanual tabletop mounting at x=+-0.25 m, y=-0.30 m facing +Y with mid-air handover at (0.0, -0.27, 0.18) m.",
+      "left_arm": {
+        "pos_m": [
+          -0.25,
+          -0.3,
+          -0.030081
+        ],
+        "quat_wxyz": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "quat_xyzw": [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        "euler_deg_xyz": [
+          0.0,
+          0.0,
+          180.0
+        ],
+        "base_xy_m": [
+          -0.25,
+          -0.3
+        ]
+      },
+      "right_arm": {
+        "pos_m": [
+          0.25,
+          -0.3,
+          -0.030081
+        ],
+        "quat_wxyz": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "quat_xyzw": [
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        "euler_deg_xyz": [
+          0.0,
+          0.0,
+          180.0
+        ],
+        "base_xy_m": [
+          0.25,
+          -0.3
+        ]
+      },
+      "handover_center_m": [
+        0.0,
+        -0.27,
+        0.18
+      ],
+      "handover_pos_sg_m": [
+        0.03,
+        0.0,
+        0.18
+      ],
+      "distractor_exclusion": {
+        "left_base_xy_m": [
+          -0.25,
+          -0.3
+        ],
+        "right_base_xy_m": [
+          0.25,
+          -0.3
+        ],
+        "handover_xy_m": [
+          0.0,
+          -0.27
+        ],
+        "base_exclusion_radius_m": 0.15,
+        "handover_exclusion_radius_m": 0.11
+      },
+      "pedestal_boxes": [],
+      "visual_mount_brackets": [],
+      "verified_cpu_metrics": {
+        "val_random_27_passed": 27,
+        "val_random_27_total": 27,
+        "pickup_nominal_limit_margin_deg": 10.5,
+        "pickup_val27_min_limit_margin_deg": 6.1,
+        "handover_limit_margin_deg": 18.2,
+        "handover_pregrasp_limit_margin_deg": 5.9,
+        "handover_ik_residual_mm": 0.0,
+        "bin_drop_limit_margin_deg": 15.7,
+        "home_tcp_gap_mm": 500.0,
+        "home_min_wrist_cam_z_mm": 212.6
+      }
+    },
+    "tabletop_convergent_v1": {
+      "name": "tabletop_convergent_v1",
+      "display_name": "Tabletop Convergent (Ergonomic +-28 deg)",
+      "description": "Ergonomic human-desk bimanual layout with bases widened to x=+-0.33 m, y=-0.26 m and yawed 28 deg inward toward workspace center, opening the central ego corridor with 2.6x higher handover margin.",
+      "left_arm": {
+        "pos_m": [
+          -0.33,
+          -0.26,
+          -0.030081
+        ],
+        "quat_wxyz": [
+          0.24192189559966767,
+          0.0,
+          0.0,
+          0.9702957262759965
+        ],
+        "quat_xyzw": [
+          0.0,
+          0.0,
+          0.9702957262759965,
+          0.24192189559966767
+        ],
+        "euler_deg_xyz": [
+          0.0,
+          0.0,
+          152.0
+        ],
+        "base_xy_m": [
+          -0.33,
+          -0.26
+        ]
+      },
+      "right_arm": {
+        "pos_m": [
+          0.33,
+          -0.26,
+          -0.030081
+        ],
+        "quat_wxyz": [
+          0.24192189559966767,
+          0.0,
+          0.0,
+          -0.9702957262759965
+        ],
+        "quat_xyzw": [
+          0.0,
+          0.0,
+          -0.9702957262759965,
+          0.24192189559966767
+        ],
+        "euler_deg_xyz": [
+          0.0,
+          0.0,
+          -152.0
+        ],
+        "base_xy_m": [
+          0.33,
+          -0.26
+        ]
+      },
+      "handover_center_m": [
+        0.0,
+        -0.2402,
+        0.18
+      ],
+      "handover_pos_sg_m": [
+        0.0598,
+        0.0,
+        0.18
+      ],
+      "distractor_exclusion": {
+        "left_base_xy_m": [
+          -0.33,
+          -0.26
+        ],
+        "right_base_xy_m": [
+          0.33,
+          -0.26
+        ],
+        "handover_xy_m": [
+          0.0,
+          -0.2402
+        ],
+        "base_exclusion_radius_m": 0.15,
+        "handover_exclusion_radius_m": 0.11
+      },
+      "pedestal_boxes": [],
+      "visual_mount_brackets": [],
+      "verified_cpu_metrics": {
+        "val_random_27_passed": 27,
+        "val_random_27_total": 27,
+        "pickup_nominal_limit_margin_deg": 15.2,
+        "pickup_val27_min_limit_margin_deg": 11.2,
+        "handover_limit_margin_deg": 47.9,
+        "handover_pregrasp_limit_margin_deg": 29.8,
+        "handover_ik_residual_mm": 0.0,
+        "bin_drop_limit_margin_deg": 10.4,
+        "home_tcp_gap_mm": 316.0,
+        "home_min_wrist_cam_z_mm": 212.6
+      }
+    },
+    "side_opposed_aloha_v1": {
+      "name": "side_opposed_aloha_v1",
+      "display_name": "Side-Opposed ALOHA (+-70 deg)",
+      "description": "ALOHA / Trossen side-opposed bimanual mounting at x=+-0.42 m, y=-0.22 m facing 70 deg inward (+X/+Y and -X/+Y) for a wide-open central torso corridor and 63 deg handover margin.",
+      "left_arm": {
+        "pos_m": [
+          -0.42,
+          -0.22,
+          -0.030081
+        ],
+        "quat_wxyz": [
+          0.573576436351046,
+          0.0,
+          0.0,
+          0.8191520442889918
+        ],
+        "quat_xyzw": [
+          0.0,
+          0.0,
+          0.8191520442889918,
+          0.573576436351046
+        ],
+        "euler_deg_xyz": [
+          0.0,
+          0.0,
+          110.0
+        ],
+        "base_xy_m": [
+          -0.42,
+          -0.22
+        ]
+      },
+      "right_arm": {
+        "pos_m": [
+          0.42,
+          -0.22,
+          -0.030081
+        ],
+        "quat_wxyz": [
+          0.573576436351046,
+          0.0,
+          0.0,
+          -0.8191520442889918
+        ],
+        "quat_xyzw": [
+          0.0,
+          0.0,
+          -0.8191520442889918,
+          0.573576436351046
+        ],
+        "euler_deg_xyz": [
+          0.0,
+          0.0,
+          -110.0
+        ],
+        "base_xy_m": [
+          0.42,
+          -0.22
+        ]
+      },
+      "handover_center_m": [
+        0.0,
+        -0.2125,
+        0.18
+      ],
+      "handover_pos_sg_m": [
+        0.0875,
+        0.0,
+        0.18
+      ],
+      "distractor_exclusion": {
+        "left_base_xy_m": [
+          -0.42,
+          -0.22
+        ],
+        "right_base_xy_m": [
+          0.42,
+          -0.22
+        ],
+        "handover_xy_m": [
+          0.0,
+          -0.2125
+        ],
+        "base_exclusion_radius_m": 0.15,
+        "handover_exclusion_radius_m": 0.11
+      },
+      "pedestal_boxes": [],
+      "visual_mount_brackets": [],
+      "verified_cpu_metrics": {
+        "val_random_27_passed": 27,
+        "val_random_27_total": 27,
+        "pickup_nominal_limit_margin_deg": 16.5,
+        "pickup_val27_min_limit_margin_deg": 14.6,
+        "handover_limit_margin_deg": 63.4,
+        "handover_pregrasp_limit_margin_deg": 59.2,
+        "handover_ik_residual_mm": 0.0,
+        "bin_drop_limit_margin_deg": 9.1,
+        "home_tcp_gap_mm": 154.0,
+        "home_min_wrist_cam_z_mm": 212.6
+      }
+    },
+    "humanoid_shoulder_v1": {
+      "name": "humanoid_shoulder_v1",
+      "display_name": "Humanoid Shoulder (+25 cm, 35 deg Cant)",
+      "description": "Elevated & forward-canted humanoid shoulder mounting at x=+-0.32 m, y=-0.26 m, z=+0.22 m pitched +35 deg downward on real kinematic studio shoulder pedestal stands with flush angled mounting brackets and chest-height handover at (0.0, -0.1898, 0.28) m.",
+      "left_arm": {
+        "pos_m": [
+          -0.32,
+          -0.26,
+          0.22
+        ],
+        "quat_wxyz": [
+          0.0,
+          0.0,
+          0.3007057995042731,
+          0.9537169507482269
+        ],
+        "quat_xyzw": [
+          0.0,
+          0.3007057995042731,
+          0.9537169507482269,
+          0.0
+        ],
+        "euler_deg_xyz": [
+          35.0,
+          0.0,
+          180.0
+        ],
+        "base_xy_m": [
+          -0.32,
+          -0.26
+        ]
+      },
+      "right_arm": {
+        "pos_m": [
+          0.32,
+          -0.26,
+          0.22
+        ],
+        "quat_wxyz": [
+          0.0,
+          0.0,
+          0.3007057995042731,
+          0.9537169507482269
+        ],
+        "quat_xyzw": [
+          0.0,
+          0.3007057995042731,
+          0.9537169507482269,
+          0.0
+        ],
+        "euler_deg_xyz": [
+          35.0,
+          0.0,
+          180.0
+        ],
+        "base_xy_m": [
+          0.32,
+          -0.26
+        ]
+      },
+      "handover_center_m": [
+        0.0,
+        -0.1898,
+        0.28
+      ],
+      "handover_pos_sg_m": [
+        0.1102,
+        0.0,
+        0.28
+      ],
+      "distractor_exclusion": {
+        "left_base_xy_m": [
+          -0.34,
+          -0.285
+        ],
+        "right_base_xy_m": [
+          0.3,
+          -0.285
+        ],
+        "handover_xy_m": [
+          0.0,
+          -0.1898
+        ],
+        "base_exclusion_radius_m": 0.16,
+        "handover_exclusion_radius_m": 0.11
+      },
+      "pedestal_boxes": [
+        {
+          "name": "left_shoulder_pedestal_column",
+          "prim_name": "LeftShoulderPedestalColumn",
+          "center_m": [
+            -0.34,
+            -0.285,
+            0.104
+          ],
+          "size_m": [
+            0.116,
+            0.11,
+            0.208
+          ],
+          "quat_wxyz": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "quat_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "color_rgb": [
+            0.16,
+            0.17,
+            0.19
+          ],
+          "roughness": 0.55,
+          "center_sg_m": [
+            0.015,
+            0.34,
+            0.104
+          ],
+          "size_sg_m": [
+            0.11,
+            0.116,
+            0.208
+          ]
+        },
+        {
+          "name": "left_shoulder_pedestal_foot",
+          "prim_name": "LeftShoulderPedestalFoot",
+          "center_m": [
+            -0.34,
+            -0.285,
+            0.009
+          ],
+          "size_m": [
+            0.146,
+            0.14,
+            0.018
+          ],
+          "quat_wxyz": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "quat_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "color_rgb": [
+            0.11,
+            0.12,
+            0.14
+          ],
+          "roughness": 0.45,
+          "center_sg_m": [
+            0.015,
+            0.34,
+            0.009
+          ],
+          "size_sg_m": [
+            0.14,
+            0.146,
+            0.018
+          ]
+        },
+        {
+          "name": "left_shoulder_pedestal_back",
+          "prim_name": "LeftShoulderPedestalBack",
+          "center_m": [
+            -0.34,
+            -0.322,
+            0.15
+          ],
+          "size_m": [
+            0.116,
+            0.044,
+            0.3
+          ],
+          "quat_wxyz": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "quat_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "color_rgb": [
+            0.22,
+            0.23,
+            0.26
+          ],
+          "roughness": 0.5,
+          "center_sg_m": [
+            -0.022,
+            0.34,
+            0.15
+          ],
+          "size_sg_m": [
+            0.044,
+            0.116,
+            0.3
+          ]
+        },
+        {
+          "name": "right_shoulder_pedestal_column",
+          "prim_name": "RightShoulderPedestalColumn",
+          "center_m": [
+            0.3,
+            -0.285,
+            0.104
+          ],
+          "size_m": [
+            0.116,
+            0.11,
+            0.208
+          ],
+          "quat_wxyz": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "quat_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "color_rgb": [
+            0.16,
+            0.17,
+            0.19
+          ],
+          "roughness": 0.55,
+          "center_sg_m": [
+            0.015,
+            -0.3,
+            0.104
+          ],
+          "size_sg_m": [
+            0.11,
+            0.116,
+            0.208
+          ]
+        },
+        {
+          "name": "right_shoulder_pedestal_foot",
+          "prim_name": "RightShoulderPedestalFoot",
+          "center_m": [
+            0.3,
+            -0.285,
+            0.009
+          ],
+          "size_m": [
+            0.146,
+            0.14,
+            0.018
+          ],
+          "quat_wxyz": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "quat_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "color_rgb": [
+            0.11,
+            0.12,
+            0.14
+          ],
+          "roughness": 0.45,
+          "center_sg_m": [
+            0.015,
+            -0.3,
+            0.009
+          ],
+          "size_sg_m": [
+            0.14,
+            0.146,
+            0.018
+          ]
+        },
+        {
+          "name": "right_shoulder_pedestal_back",
+          "prim_name": "RightShoulderPedestalBack",
+          "center_m": [
+            0.3,
+            -0.322,
+            0.15
+          ],
+          "size_m": [
+            0.116,
+            0.044,
+            0.3
+          ],
+          "quat_wxyz": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "quat_xyzw": [
+            0.0,
+            0.0,
+            0.0,
+            1.0
+          ],
+          "color_rgb": [
+            0.22,
+            0.23,
+            0.26
+          ],
+          "roughness": 0.5,
+          "center_sg_m": [
+            -0.022,
+            -0.3,
+            0.15
+          ],
+          "size_sg_m": [
+            0.044,
+            0.116,
+            0.3
+          ]
+        }
+      ],
+      "visual_mount_brackets": [
+        {
+          "name": "left_shoulder_mount_cradle",
+          "prim_name": "LeftShoulderMountCradle",
+          "center_m": [
+            -0.3408,
+            -0.25229793,
+            0.22925625
+          ],
+          "size_m": [
+            0.116,
+            0.106,
+            0.036
+          ],
+          "quat_wxyz": [
+            0.0,
+            0.0,
+            0.3007057995042731,
+            0.9537169507482269
+          ],
+          "quat_xyzw": [
+            0.0,
+            0.3007057995042731,
+            0.9537169507482269,
+            0.0
+          ],
+          "color_rgb": [
+            0.86,
+            0.87,
+            0.89
+          ],
+          "roughness": 0.42
+        },
+        {
+          "name": "right_shoulder_mount_cradle",
+          "prim_name": "RightShoulderMountCradle",
+          "center_m": [
+            0.2992,
+            -0.25229793,
+            0.22925625
+          ],
+          "size_m": [
+            0.116,
+            0.106,
+            0.036
+          ],
+          "quat_wxyz": [
+            0.0,
+            0.0,
+            0.3007057995042731,
+            0.9537169507482269
+          ],
+          "quat_xyzw": [
+            0.0,
+            0.3007057995042731,
+            0.9537169507482269,
+            0.0
+          ],
+          "color_rgb": [
+            0.86,
+            0.87,
+            0.89
+          ],
+          "roughness": 0.42
+        }
+      ],
+      "verified_cpu_metrics": {
+        "val_random_27_passed": 27,
+        "val_random_27_total": 27,
+        "pickup_nominal_limit_margin_deg": 49.0,
+        "pickup_val27_min_limit_margin_deg": 42.9,
+        "handover_limit_margin_deg": 18.2,
+        "handover_pregrasp_limit_margin_deg": 17.7,
+        "handover_ik_residual_mm": 0.0,
+        "bin_drop_limit_margin_deg": 61.4,
+        "home_tcp_gap_mm": 640.0,
+        "home_min_wrist_cam_z_mm": 224.5
+      }
+    }
+  }
+}

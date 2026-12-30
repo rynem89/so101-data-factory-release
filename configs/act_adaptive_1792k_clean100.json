@@ -1,0 +1,93 @@
+{
+  "policy_type": "act",
+  "recipe_id": "act_adaptive_v2_d1792000_clean100",
+  "dataset_id": "clean100_normal_only",
+  "environment_profile": "m16_hybrid_legacy_overhead_v1",
+  "fps": 20,
+  "input_features": {
+    "observation.images.overview": [3, 480, 480],
+    "observation.images.left_wrist": [3, 480, 480],
+    "observation.images.right_wrist": [3, 480, 480],
+    "observation.state": [12]
+  },
+  "output_features": {
+    "action": [12]
+  },
+  "n_obs_steps": 1,
+  "chunk_size": 30,
+  "n_action_steps": 8,
+  "drop_n_last_frames": 29,
+  "vision_backbone": "resnet18",
+  "pretrained_backbone_weights": "ResNet18_Weights.IMAGENET1K_V1",
+  "resnet18_weights_sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec",
+  "dim_model": 512,
+  "n_heads": 8,
+  "dim_feedforward": 3200,
+  "n_encoder_layers": 4,
+  "n_decoder_layers": 1,
+  "n_vae_encoder_layers": 4,
+  "latent_dim": 32,
+  "kl_weight": 10.0,
+  "dropout": 0.1,
+  "temporal_ensemble_coeff": null,
+  "normalization": {
+    "VISUAL": "MEAN_STD (ImageNet)",
+    "STATE": "MEAN_STD",
+    "ACTION": "MEAN_STD"
+  },
+  "training": {
+    "optimizer": "AdamW",
+    "precision": "bf16_fp32loss",
+    "kernel_mode": "fast_equiv",
+    "video_backend": "torchcodec",
+    "loader_mode": "fast_equiv",
+    "physical_batch_size": 24,
+    "grad_accum_steps": 4,
+    "effective_batch_size": 96,
+    "workers": 8,
+    "prefetch": 2,
+    "target_draws": 1792000,
+    "optimizer_steps": 18667,
+    "partial_final_step_draws": 64,
+    "step_draw_breakdown": "18666 * 96 + 64 = 1792000",
+    "lr_scale_mode": "sqrt",
+    "lr_main_peak": 6.123724356957945e-05,
+    "lr_backbone_peak": 1.224744871391589e-05,
+    "weight_decay": 0.0001,
+    "schedule": "draw_indexed_wsd",
+    "wsd_draws_schedule": {
+      "warmup_draws": 32000,
+      "stable_draws": 1504000,
+      "decay_draws": 512000,
+      "total_wsd_draws": 2048000,
+      "min_lr_ratio": 0.1
+    },
+    "ema": {
+      "enabled": true,
+      "decay": 0.9985003750625234,
+      "update_after_step": 334,
+      "half_life_draws": 44339.23514742401
+    },
+    "seed": 1000
+  },
+  "selection_protocol": {
+    "selection_split": "dev8",
+    "dev8_nominal_seeds": [961100, 961101, 961102, 961103],
+    "dev8_random_seeds": [961000, 961001, 961002, 961003],
+    "locked40_untouched_at_selection": true
+  },
+  "expected_trainable_params": 51573644,
+  "expected_complete_windows_clean100": 79627,
+  "measured_reference_evidence": {
+    "evidence_file": "docs/reference_evidence/act_adaptive_1792k_locked40_verified.json",
+    "capacity_matrix_file": "docs/reference_evidence/act_adaptive_v2_capacity_matrix_measured.json",
+    "capacity_matrix_receipt_sha256": "be1202772f9b61037556918b81af97c0e500b4f04c2c9ff48cd6974d1228adc5",
+    "checkpoint_receipt_sha256": "d94c3a684ec4a89728e6e27eb939aa7188e491b74282541df6907a8fdef6e698",
+    "ema_model_safetensors_sha256": "559441ef364e737d657caa19436fdd7531ebc3605e2ed61b00c7072c2ef9d21c",
+    "eval_receipt_sha256": "987e54a766df668a15667ffd6fa40773d8f562cfbe53f458fd30f509ec02480a",
+    "locked40_rw_retreat": "20/40",
+    "locked40_strict1050": "18/40",
+    "locked40_strict900": "17/40",
+    "simulation_only": true
+  }
+}

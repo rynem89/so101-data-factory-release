@@ -1,0 +1,105 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bimanual-so101-act-diffusion-benchmark"
+version = "2.0.0"
+description = "Reproducible bimanual SO-101 mid-air handover simulation benchmark for ACT and Diffusion policies (Isaac Lab 3.1 OVPhysX/OVRTX + ScheduleGen + LeRobot v0.7.1)."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = "Apache-2.0"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "assets/camera_mount/LICENSE", "docs/licenses/SimScale-MIT.txt"]
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.18.0",
+    "pyarrow>=18.0",
+    "pillow>=13.0.0",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+# Simulation & closed-loop evaluation environment (separate from LeRobot env due to torch 2.11 vs 2.15).
+# See configs/requirements-sim.txt for exact qualified versions and proprietary NVIDIA wheel notices.
+sim = [
+    "isaaclab==3.1.0",
+    "isaaclab[ovphysx]",
+    "isaaclab[ovrtx]",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
+    "websockets>=17.3",
+    "msgpack>=1.2.4",
+]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.11",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bimanual_so101"]
+
+[tool.uv]
+index-strategy = "unsafe-best-match"
+prerelease = "allow"
+# Mirrors Isaac Lab v3.1.0 overrides for Newton/OVPhysX/OVRTX alignment when installing [sim].
+override-dependencies = [
+    "newton[sim]==1.9.0",
+    "usd-exchange==3.0.1",
+    "torch==2.11.0",
+    "torchvision==0.26.0",
+    "fsspec>=2026.6.0",
+    "packaging>=26.3,<27",
+    "urllib3>=2.8.0",
+    "scipy>=1.18.0",
+    "pillow>=13.0.0",
+    "aiohttp>=3.14.5",
+    "yarl>=1.25.1",
+    "websockets>=17.3",
+    "newton-usd-schemas>=0.9.0",
+]
+
+[tool.uv.sources]
+isaaclab = { git = "https://github.com/isaac-sim/IsaacLab.git", tag = "v3.1.0", subdirectory = "tools/wheel_builder" }
+newton = { index = "pypi-public" }
+ovstorage = { index = "pypi-public" }
+ovphysx = { index = "pypi-public" }
+ovrtx = { index = "pypi-public" }
+ovstage = { index = "pypi-public" }
+physx-usd-schemas = { index = "pypi-public" }
+torch = { index = "pytorch-cu130" }
+torchvision = { index = "pytorch-cu130" }
+
+[[tool.uv.index]]
+name = "nvidia"
+url = "https://pypi.nvidia.com"
+explicit = false
+
+[[tool.uv.index]]
+name = "pypi-public"
+url = "https://pypi.org/simple"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/__init__.py" = ["F401", "F403"]
+"scripts/**/*.py" = ["E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = [
+    "unit: isolated CPU-only unit test (no GPU, no simulator)",
+    "cpu_slow: slower pure-CPU planning/MILP test",
+    "sim_required: requires Isaac Lab 3.1 / OVPhysX / OVRTX runtime and local robot USD",
+]

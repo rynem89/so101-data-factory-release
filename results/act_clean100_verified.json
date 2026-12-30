@@ -1,0 +1,1879 @@
+{
+  "schema_version": "benchmark_result_v1",
+  "record_id": "act_clean100_verified",
+  "display_name": "ACT (clean100, 32K dev4-selected, H30/H8, ImageNet R18)",
+  "policy_family": "act",
+  "environment_domain": "simulation",
+  "environment_profile": "m16_hybrid_legacy_overhead_v1",
+  "status": "verified",
+  "dataset": {
+    "dataset_id": "clean100_normal_only",
+    "episodes": 100,
+    "frames": 82527,
+    "complete_h30_windows": 79627,
+    "drop_n_last_frames": 29,
+    "fps": 20,
+    "manifest_path": "manifests/clean100_manifest.json",
+    "features_consumed": [
+      "observation.images.overview",
+      "observation.images.left_wrist",
+      "observation.images.right_wrist",
+      "observation.state (12D rad)"
+    ]
+  },
+  "model": {
+    "framework": "lerobot==0.7.1",
+    "architecture": "ACTPolicy (ResNet18 IMAGENET1K_V1 + CVAE latent 32 + Transformer d512 h8 ff3200, 4 enc / 1 dec)",
+    "trainable_params": 51573644,
+    "n_obs_steps": 1,
+    "chunk_size": 30,
+    "execution_horizon": 8,
+    "kl_weight": 10.0,
+    "latent_dim": 32,
+    "ema": false,
+    "temporal_ensemble_coeff": null,
+    "resnet18_weights_sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec"
+  },
+  "training": {
+    "optimizer": "AdamW(lr=1e-5, lr_backbone=1e-5, wd=1e-4)",
+    "scheduler": null,
+    "seed": 1000,
+    "learned_training_completed": true,
+    "milestone_1k_actual": {
+      "status": "pass",
+      "updates": 1000,
+      "sample_count": 8000,
+      "batch_size": 8,
+      "workers": 8,
+      "learning_wall_s": 61.22,
+      "owner_wall_s": 67.76,
+      "peak_total_vram_mib": 7625.0,
+      "after_idle_vram_mib": 2446.0,
+      "cleanup_completed": true,
+      "owner_exit_code": 0,
+      "strict_reload_equal": true,
+      "owner_receipt_sha256": "4c2a8bafd79c63c31f1202ae0022b0bdcdbe4d049486c42caa8d4f451552f7b9",
+      "phase_receipt_sha256": "992198291a1d8285bf62763c3db3c501196a260024f5df772bbc5f25f6136df2",
+      "checkpoint_receipt_sha256": "f5fea9b213d8553dba38980d2d44f80517fa0d804f6407ff0e169844c93f4dd9",
+      "next_continuation_milestone": "8K completed (see milestone_8k_actual)"
+    },
+    "milestone_8k_actual": {
+      "status": "pass",
+      "start": 1000,
+      "target": 8000,
+      "updates_total": 8000,
+      "sample_count": 64000,
+      "batch_size": 8,
+      "workers": 8,
+      "learning_wall_s": 433.655,
+      "owner_wall_s": 440.598,
+      "peak_total_vram_mib": 8725.0,
+      "peak_reserved_mib": 4404.0,
+      "after_idle_vram_mib": 3076.0,
+      "cleanup_completed": true,
+      "owner_exit_code": 0,
+      "strict_reload_equal": true,
+      "resume_rng_verified": true,
+      "adam_parameter_states": 153,
+      "every_adam_step": 8000,
+      "owner_receipt_sha256": "54501922aaba205102a67271d5e453ed6e5688f19d4eec93e656cae33bfec1c5",
+      "phase_receipt_sha256": "8c924277d0f453e626eb83e6fa1ff2838fd4581c5ceeba540d5454ade30c992a",
+      "checkpoint_receipt_sha256": "227ba897903d56a4440ded7dca013cae7760de9da2513fb7ebdfe15c36152e67",
+      "resume_cpu_proof_sha256": "773540ba0bd13a92a66c2f42b91e9a4fa6f565ea9fcc49e739d9eaaf6ef30ea4"
+    },
+    "disposable_25_update_capacity_probes": {
+      "batch_8": {
+        "updates": 25,
+        "steady_updates_per_s": 16.138,
+        "peak_reserved_mib": 4360.0,
+        "note": "Disposable capacity check only; no checkpoint saved, no policy score.",
+        "receipt_sha256": "be7416245e720920ca5fa06a274dfd52d55c586055096d7e4e70ee518e8209b6"
+      },
+      "batch_16": {
+        "updates": 25,
+        "steady_updates_per_s": 7.493,
+        "peak_reserved_mib": 7804.0,
+        "note": "Disposable capacity check only; no checkpoint saved, no policy score.",
+        "receipt_sha256": "1b929f50e029d2b11ad8f53ec3aa95c7d871d9ae7609c3c9789c305dea051a46"
+      }
+    },
+    "total_updates": 32000,
+    "batch_size": 8,
+    "workers": 8,
+    "sample_exposure": {
+      "sampled_anchors": 256000,
+      "eligible_complete_h30_windows": 79627,
+      "nominal_window_equivalent_epochs": 3.2149898903638214,
+      "complete_unpadded_h30": true,
+      "same_data_does_not_mean_compute_or_exposure_matched": true
+    },
+    "milestone_16k_actual": {
+      "status": "pass",
+      "start": 8000,
+      "target": 16000,
+      "updates_total": 16000,
+      "sample_count": 128000,
+      "batch_size": 8,
+      "workers": 8,
+      "learning_wall_s": 472.188,
+      "owner_wall_s": 478.683,
+      "peak_total_vram_mib": 8052.0,
+      "peak_reserved_mib": 4404.0,
+      "after_idle_vram_mib": 2741.0,
+      "cleanup_completed": true,
+      "owner_exit_code": 0,
+      "strict_reload_equal": true,
+      "resume_rng_verified": true,
+      "adam_parameter_states": 153,
+      "every_adam_step": 16000,
+      "owner_receipt_sha256": "0e82c4e6886c8237ef8957b86344b39572dffd71e358b1d9500a2682ad3ee4cd",
+      "phase_receipt_sha256": "03f09f27b4c96cc55d34b2aa9c98e183fa514d767e7e2c84e553f1b3a9938b2d",
+      "checkpoint_receipt_sha256": "89b7a78ab8e32ba559ee74ea32eb328b9fa084ee00d77055313f13ec2ad8eee6",
+      "resume_cpu_proof_sha256": "8b05c32991c07fdb5319623c25135c693df7f9e9b14794839eeeaea7669e5e40",
+      "finite_negative_loss_count": 0
+    },
+    "milestone_24k_actual": {
+      "status": "pass",
+      "start": 16000,
+      "target": 24000,
+      "updates_total": 24000,
+      "sample_count": 192000,
+      "batch_size": 8,
+      "workers": 8,
+      "learning_wall_s": 469.181,
+      "owner_wall_s": 475.807,
+      "peak_total_vram_mib": 7904.0,
+      "peak_reserved_mib": 4404.0,
+      "after_idle_vram_mib": 2708.0,
+      "cleanup_completed": true,
+      "owner_exit_code": 0,
+      "strict_reload_equal": true,
+      "resume_rng_verified": true,
+      "adam_parameter_states": 153,
+      "every_adam_step": 24000,
+      "owner_receipt_sha256": "8a4057f37921f1371a2a2270a6051efb0cb2d89bdcfa4f963cf2a6acce7c4eb6",
+      "phase_receipt_sha256": "76e7fcba1d0c28d5ada918989002367de696c4befacd8b5328762a2888cb7785",
+      "checkpoint_receipt_sha256": "d1266f5ea2d69996d2e401584eda1e3104414316fb1c9468aaf7af342ff960b4",
+      "resume_cpu_proof_sha256": "17cec72e174784c55fec959d5080c8e62bdcfcc5c6ed6370de469774a20a0386",
+      "finite_negative_loss_count": 0
+    },
+    "milestone_28k_actual": {
+      "status": "pass",
+      "start": 24000,
+      "target": 28000,
+      "updates_total": 28000,
+      "sample_count": 224000,
+      "batch_size": 8,
+      "workers": 8,
+      "learning_wall_s": 242.915,
+      "owner_wall_s": 249.405,
+      "peak_total_vram_mib": 8030.0,
+      "peak_reserved_mib": 4404.0,
+      "after_idle_vram_mib": 2710.0,
+      "cleanup_completed": true,
+      "owner_exit_code": 0,
+      "strict_reload_equal": true,
+      "resume_rng_verified": true,
+      "adam_parameter_states": 153,
+      "every_adam_step": 28000,
+      "owner_receipt_sha256": "f09088d87ff12109d73cfe30bb45ea0f39169a41cba53cbdb3f18ebaf0c5fda2",
+      "phase_receipt_sha256": "714d1fb480af48abdc289c84ae174c5e9cd68d7623bb0dec33260516f27b953b",
+      "checkpoint_receipt_sha256": "914f507a9df35c771794e30381d624c66903cc122cd99e48211f08f11f06e73d",
+      "resume_cpu_proof_sha256": "0deb59f36fc08374fc0d06df50b1447fe8d9ac1d649846b3fe316215b643f0d9",
+      "finite_negative_loss_count": 1
+    },
+    "milestone_32k_actual": {
+      "status": "pass",
+      "start": 28000,
+      "target": 32000,
+      "updates_total": 32000,
+      "sample_count": 256000,
+      "batch_size": 8,
+      "workers": 8,
+      "learning_wall_s": 253.514,
+      "owner_wall_s": 260.524,
+      "peak_total_vram_mib": 8546.0,
+      "peak_reserved_mib": 4404.0,
+      "after_idle_vram_mib": 3217.0,
+      "cleanup_completed": true,
+      "owner_exit_code": 0,
+      "strict_reload_equal": true,
+      "resume_rng_verified": true,
+      "adam_parameter_states": 153,
+      "every_adam_step": 32000,
+      "owner_receipt_sha256": "362f1daa46d0e2e7826e50adc78730d9a41aa34c517970e4a7af6041f170c134",
+      "phase_receipt_sha256": "b11d48987fa6ebc07375e3f84abe15b350852a7974c2e57cb43db1ecd9bf50ba",
+      "checkpoint_receipt_sha256": "5fb5028944e2c2ba5b2593d870737ea9b314f8d893b7141364abde1ca62cf2a5",
+      "resume_cpu_proof_sha256": "fd039e0eccb018160c8dca53d78a23a68c86dc7cd77bca2967df5ad4a9429986",
+      "finite_negative_loss_count": 1
+    },
+    "all_milestone_owner_wall_s": 1972.777,
+    "max_measured_total_vram_mib": 8725.0
+  },
+  "evaluation": {
+    "locked40": [
+      {
+        "checkpoint_id": "act_032000",
+        "label": "ACT 32K (dev4-selected, H8)",
+        "checkpoint_receipt_sha256": "5fb5028944e2c2ba5b2593d870737ea9b314f8d893b7141364abde1ca62cf2a5",
+        "model_weights_sha256": "382cdcf919a273481755f73fcbffc82786b4335d601348bf0d6d4822852e0258",
+        "summary_sha256": "d8a13a3a2901f6132ee754e49ff5274a674fa5494928c4273cf330eb13d43205",
+        "external_exit_sha256": "d8f5df286bcb97db31fd746ed10976efba306ff515564e1351dd7777d19f1c2a",
+        "total_episodes": 40,
+        "execution_horizon": 8,
+        "n_obs_steps": 1,
+        "flow_seed": 0,
+        "flow_replicate": 0,
+        "eval_semantics_version": "dual_st900_st1050_rw1650_v2",
+        "training_segment": {
+          "cumulative_owner_wall_s": 1972.777,
+          "peak_total_train_vram_mib": 8725.0
+        },
+        "rw_retreat": {
+          "passed": 0,
+          "nominal": 0,
+          "random": 0
+        },
+        "rw_basket": {
+          "passed": 0,
+          "nominal": 0,
+          "random": 0
+        },
+        "strict1050": {
+          "passed": 0,
+          "nominal": 0,
+          "random": 0
+        },
+        "strict900": {
+          "passed": 0,
+          "nominal": 0,
+          "random": 0
+        },
+        "strict_stages": {
+          "pickup": 3,
+          "lift": 3,
+          "handover": 0,
+          "placement": 0
+        },
+        "rw_stages": {
+          "pickup": 3,
+          "lift": 3,
+          "handover": 0,
+          "basket_settled": 0,
+          "retreat_bonus": 0
+        },
+        "strict_failures": {
+          "stable_grasp_slip": 0,
+          "torque_guard": 12,
+          "carried_object_env_contact": 0,
+          "distractor_contact": 0,
+          "forbidden_contact": 4,
+          "timeout": 24,
+          "other": 0
+        },
+        "rw_failures": {
+          "stable_grasp_slip": 0,
+          "torque_guard": 13,
+          "carried_object_env_contact": 0,
+          "distractor_contact": 0,
+          "forbidden_contact": 4,
+          "timeout": 23,
+          "other": 0
+        },
+        "strict_failure_counts_native": {
+          "timeout": 24,
+          "total_torque_guard_prestep_exceeded": 12,
+          "forbidden_contact:left/gripper:table": 4
+        },
+        "rw_reason_counts_native": {
+          "timeout": 23,
+          "guard": 13,
+          "forbidden": 4
+        },
+        "native_guard_failure_count": 13,
+        "minor_slip_retained_and_placed": 0,
+        "per_seed": [
+          {
+            "seed": 5000,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5001,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "total_torque_guard_prestep_exceeded",
+            "relaxed_failure": "total_torque_guard_prestep_exceeded",
+            "guard_failure": "total_torque_guard_prestep_exceeded",
+            "distractor_contact": null,
+            "rw_reason": "guard",
+            "control_steps": 185
+          },
+          {
+            "seed": 5002,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "total_torque_guard_prestep_exceeded",
+            "relaxed_failure": "total_torque_guard_prestep_exceeded",
+            "guard_failure": "total_torque_guard_prestep_exceeded",
+            "distractor_contact": null,
+            "rw_reason": "guard",
+            "control_steps": 513
+          },
+          {
+            "seed": 5003,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "total_torque_guard_prestep_exceeded",
+            "relaxed_failure": "total_torque_guard_prestep_exceeded",
+            "guard_failure": "total_torque_guard_prestep_exceeded",
+            "distractor_contact": null,
+            "rw_reason": "guard",
+            "control_steps": 713
+          },
+          {
+            "seed": 5004,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5005,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5006,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": true,
+              "lift": true,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": true,
+              "lift": true,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5007,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "forbidden_contact:left/gripper:table",
+            "relaxed_failure": "forbidden_contact:left/gripper:table",
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "forbidden",
+            "control_steps": 150
+          },
+          {
+            "seed": 5008,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": "total_torque_guard_prestep_exceeded",
+            "guard_failure": "total_torque_guard_prestep_exceeded",
+            "distractor_contact": null,
+            "rw_reason": "guard",
+            "control_steps": 1377
+          },
+          {
+            "seed": 5009,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5010,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5011,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "forbidden_contact:left/gripper:table",
+            "relaxed_failure": "forbidden_contact:left/gripper:table",
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "forbidden",
+            "control_steps": 160
+          },
+          {
+            "seed": 5012,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "total_torque_guard_prestep_exceeded",
+            "relaxed_failure": "total_torque_guard_prestep_exceeded",
+            "guard_failure": "total_torque_guard_prestep_exceeded",
+            "distractor_contact": null,
+            "rw_reason": "guard",
+            "control_steps": 297
+          },
+          {
+            "seed": 5013,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "total_torque_guard_prestep_exceeded",
+            "relaxed_failure": "total_torque_guard_prestep_exceeded",
+            "guard_failure": "total_torque_guard_prestep_exceeded",
+            "distractor_contact": null,
+            "rw_reason": "guard",
+            "control_steps": 217
+          },
+          {
+            "seed": 5014,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5015,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "total_torque_guard_prestep_exceeded",
+            "relaxed_failure": "total_torque_guard_prestep_exceeded",
+            "guard_failure": "total_torque_guard_prestep_exceeded",
+            "distractor_contact": null,
+            "rw_reason": "guard",
+            "control_steps": 177
+          },
+          {
+            "seed": 5016,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "total_torque_guard_prestep_exceeded",
+            "relaxed_failure": "total_torque_guard_prestep_exceeded",
+            "guard_failure": "total_torque_guard_prestep_exceeded",
+            "distractor_contact": null,
+            "rw_reason": "guard",
+            "control_steps": 489
+          },
+          {
+            "seed": 5017,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5018,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5019,
+            "randomized": false,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5100,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "total_torque_guard_prestep_exceeded",
+            "relaxed_failure": "total_torque_guard_prestep_exceeded",
+            "guard_failure": "total_torque_guard_prestep_exceeded",
+            "distractor_contact": null,
+            "rw_reason": "guard",
+            "control_steps": 217
+          },
+          {
+            "seed": 5101,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5102,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5103,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5104,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": true,
+              "lift": true,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": true,
+              "lift": true,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "total_torque_guard_prestep_exceeded",
+            "relaxed_failure": "total_torque_guard_prestep_exceeded",
+            "guard_failure": "total_torque_guard_prestep_exceeded",
+            "distractor_contact": null,
+            "rw_reason": "guard",
+            "control_steps": 483
+          },
+          {
+            "seed": 5105,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "forbidden_contact:left/gripper:table",
+            "relaxed_failure": "forbidden_contact:left/gripper:table",
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "forbidden",
+            "control_steps": 150
+          },
+          {
+            "seed": 5106,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5107,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "forbidden_contact:left/gripper:table",
+            "relaxed_failure": "forbidden_contact:left/gripper:table",
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "forbidden",
+            "control_steps": 152
+          },
+          {
+            "seed": 5108,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": true,
+              "lift": true,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": true,
+              "lift": true,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "total_torque_guard_prestep_exceeded",
+            "relaxed_failure": "total_torque_guard_prestep_exceeded",
+            "guard_failure": "total_torque_guard_prestep_exceeded",
+            "distractor_contact": null,
+            "rw_reason": "guard",
+            "control_steps": 521
+          },
+          {
+            "seed": 5109,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5110,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5111,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5112,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5113,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "total_torque_guard_prestep_exceeded",
+            "relaxed_failure": "total_torque_guard_prestep_exceeded",
+            "guard_failure": "total_torque_guard_prestep_exceeded",
+            "distractor_contact": null,
+            "rw_reason": "guard",
+            "control_steps": 193
+          },
+          {
+            "seed": 5114,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5115,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5116,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5117,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          },
+          {
+            "seed": 5118,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": "total_torque_guard_prestep_exceeded",
+            "relaxed_failure": "total_torque_guard_prestep_exceeded",
+            "guard_failure": "total_torque_guard_prestep_exceeded",
+            "distractor_contact": null,
+            "rw_reason": "guard",
+            "control_steps": 177
+          },
+          {
+            "seed": 5119,
+            "randomized": true,
+            "strict900_crosscheck_passed": false,
+            "strict_passed": false,
+            "real_world_passed": false,
+            "retreat_bonus": false,
+            "strict_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "placement": false
+            },
+            "rw_stages": {
+              "pickup": false,
+              "lift": false,
+              "handover": false,
+              "basket_settled": false,
+              "retreat_bonus": false
+            },
+            "strict_failure": null,
+            "relaxed_failure": null,
+            "guard_failure": null,
+            "distractor_contact": null,
+            "rw_reason": "timeout",
+            "control_steps": 1650
+          }
+        ]
+      }
+    ],
+    "cpu_qualification": {
+      "status": "cpu_pass_live_hold",
+      "gpu_touched": false,
+      "single_row_forward_backward_finite": true,
+      "strict_reload_bitwise_equal": true,
+      "extra_36d_and_prompt_invariant": true,
+      "action_roundtrip_max_err_rad": 5.960464477539063e-08,
+      "socket_transport_tested": false,
+      "policy_score": null
+    },
+    "milestone_1k_actual_wire_cpu": {
+      "status": "pass",
+      "gpu_touched": false,
+      "fixture_training_row0_only": true,
+      "actual_direct_wire_bitwise": true,
+      "wire_shape": [
+        30,
+        12
+      ],
+      "receipt_sha256": "94a314c38e8a756cd2256d00e6118e106605be1b2edf1430b2ac4502eb583041",
+      "policy_score": null
+    },
+    "milestone_1k_guarded_native_prefix": {
+      "status": "hold",
+      "exit_code": 4,
+      "not_policy_score": true,
+      "native_reset_verified": true,
+      "no_step_proof": true,
+      "policy_controls_attempted": 1,
+      "error": "ValueError('native prefix guard/terminal')",
+      "exact_guard_subtype_persisted": false,
+      "note": "Triggered composite native guard/terminal on first attempted control; exact substep and guard subtype were not persisted by that prefix wrapper \u2014 do not infer torque vs collision; no task score.",
+      "outer_cleanup_completed": true,
+      "prefix_receipt_sha256": "2a60b08526e8a4683046e88a65d1a7962d05d1955446872603aebb340a968caa",
+      "exit_receipt_sha256": "e79d34c9c06b9e777cf5748e69c0a04f6d06b447952a8a80d1cb407efc88dc1b"
+    },
+    "milestone_8k_actual_wire_cpu": {
+      "status": "pass",
+      "gpu_touched": false,
+      "fixture_training_row0_only": true,
+      "actual_direct_wire_bitwise": true,
+      "wire_shape": [
+        30,
+        12
+      ],
+      "receipt_sha256": "fbbb98c78632c2a399d155ba80cce6305ea449905cfa97f3e657768693560b71",
+      "policy_score": null
+    },
+    "milestone_8k_guarded_native_prefix": {
+      "status": "prefix_pass",
+      "exit_code": 0,
+      "not_policy_score": true,
+      "native_reset_verified": true,
+      "no_step_proof": true,
+      "policy_controls": 8,
+      "native_substeps": 24,
+      "cleanup_completed": true,
+      "prefix_receipt_sha256": "317ab808a1ad7fff4ab34b33086ca1c89c7870aef60063bca3ec11da5e25b163",
+      "exit_receipt_sha256": "b814cee93bad223ea4a4547711fc1413d3ad859435914c6b7506b107bd3881ad"
+    },
+    "multistage_32k_selection_protocol": {
+      "status": "selected_locked40_verified",
+      "selected_step": 32000,
+      "primary_metric": "RW1650 basket settled AND retreat_bonus",
+      "secondary_metric": "strict1050",
+      "selection_basis": "all five dev4 checkpoints, no ACT locked40 accessed during selection",
+      "actual_selector_receipt_sha256": "bd7b642f54f9cb59652887ce46668972a8d47bb238e3faf5f4132d4a4e875c67",
+      "actual_selector_writer_sha256": "4198bfa8841fe6cbdf4ef61f193a2ce6c7b122fc48f5dfc560072c53c74f9289",
+      "portable_revalidated_manifest": "manifests/act_locked40_selection.json",
+      "portable_manifest_sha256": "7b4fe414d1a3c79624ed3c7f553128c340b032156d0b90cbb2ca3df83723b02c",
+      "selected_checkpoint_sha256": "5fb5028944e2c2ba5b2593d870737ea9b314f8d893b7141364abde1ca62cf2a5",
+      "selected_owner_sha256": "362f1daa46d0e2e7826e50adc78730d9a41aa34c517970e4a7af6041f170c134",
+      "not_task_score": true,
+      "locked40_bound_selection_verified": true,
+      "actual_locked40_receipt_sha256": "d8a13a3a2901f6132ee754e49ff5274a674fa5494928c4273cf330eb13d43205",
+      "actual_locked40_exit_sha256": "d8f5df286bcb97db31fd746ed10976efba306ff515564e1351dd7777d19f1c2a"
+    },
+    "historical_non_comparable_note": "Earlier legacy-environment ACT runs (150-demo old cameras / cluttered room, e.g. R18 30K TE0.01 RW 2/5 nominal, 0/5 random, strict 0/5) used a DIFFERENT scene/camera/environment contract and are strictly excluded from clean100 locked40 comparisons.",
+    "dev4_actual": [
+      {
+        "checkpoint_step": 8000,
+        "total_episodes": 4,
+        "seeds": [
+          962100,
+          962101,
+          962000,
+          962001
+        ],
+        "strict1050_passed": 0,
+        "strict900_passed": 0,
+        "rw_basket_passed": 0,
+        "rw_retreat_passed": 0,
+        "strict_stage_counts": {
+          "pickup": 0,
+          "lift": 0,
+          "handover": 0,
+          "placement": 0
+        },
+        "rw_stage_counts": {
+          "pickup": 0,
+          "lift": 0,
+          "handover": 0,
+          "basket_settled": 0,
+          "retreat_bonus": 0
+        },
+        "strict_failure_counts": {
+          "timeout": 2,
+          "total_torque_guard_prestep_exceeded": 2
+        },
+        "rw_reason_counts": {
+          "timeout": 2,
+          "guard": 2
+        },
+        "guard_failure_count": 2,
+        "distractor_contact_count": 0,
+        "actual_cpu_wire_sha256": "fbbb98c78632c2a399d155ba80cce6305ea449905cfa97f3e657768693560b71",
+        "prefix_receipt_sha256": "317ab808a1ad7fff4ab34b33086ca1c89c7870aef60063bca3ec11da5e25b163",
+        "prefix_exit_sha256": "b814cee93bad223ea4a4547711fc1413d3ad859435914c6b7506b107bd3881ad",
+        "dev_receipt_sha256": "40e3597cf13c679c5aa33e95c63e96462f96b787b7bfa70b3a014c531a7fea68",
+        "dev_exit_sha256": "21f38d1cfd184843a6349eef8527658bd72c389797529f45c6f5e545777a1904",
+        "primary_metric": "RW1650 with retreat",
+        "locked40_score": null
+      },
+      {
+        "checkpoint_step": 16000,
+        "total_episodes": 4,
+        "seeds": [
+          962100,
+          962101,
+          962000,
+          962001
+        ],
+        "strict1050_passed": 0,
+        "strict900_passed": 0,
+        "rw_basket_passed": 0,
+        "rw_retreat_passed": 0,
+        "strict_stage_counts": {
+          "pickup": 0,
+          "lift": 0,
+          "handover": 0,
+          "placement": 0
+        },
+        "rw_stage_counts": {
+          "pickup": 0,
+          "lift": 0,
+          "handover": 0,
+          "basket_settled": 0,
+          "retreat_bonus": 0
+        },
+        "strict_failure_counts": {
+          "timeout": 4
+        },
+        "rw_reason_counts": {
+          "guard": 1,
+          "timeout": 3
+        },
+        "guard_failure_count": 1,
+        "distractor_contact_count": 0,
+        "actual_cpu_wire_sha256": "7d3a0fd821f0c100a6516d73ccf38123eda5f7873a07e423e120be1adb51aabe",
+        "prefix_receipt_sha256": "57e1b0f58679f6854a2703cf8f07a1c295da2d34c74c274d4160a9fa53002817",
+        "prefix_exit_sha256": "0329f1cf00825785b531de922847be1bd1d9e3000c194f14b05746dcbd442cc2",
+        "dev_receipt_sha256": "dd97f14724993a66f75a3c3154c78a4f73e84516e6677ba009a936492985d808",
+        "dev_exit_sha256": "9c610bbfac135c15f47224c2a8e4a38e021c406b972d6c879d0af4339eb6f255",
+        "primary_metric": "RW1650 with retreat",
+        "locked40_score": null
+      },
+      {
+        "checkpoint_step": 24000,
+        "total_episodes": 4,
+        "seeds": [
+          962100,
+          962101,
+          962000,
+          962001
+        ],
+        "strict1050_passed": 0,
+        "strict900_passed": 0,
+        "rw_basket_passed": 0,
+        "rw_retreat_passed": 0,
+        "strict_stage_counts": {
+          "pickup": 0,
+          "lift": 0,
+          "handover": 0,
+          "placement": 0
+        },
+        "rw_stage_counts": {
+          "pickup": 0,
+          "lift": 0,
+          "handover": 0,
+          "basket_settled": 0,
+          "retreat_bonus": 0
+        },
+        "strict_failure_counts": {
+          "timeout": 3,
+          "forbidden_contact:left/gripper:table": 1
+        },
+        "rw_reason_counts": {
+          "timeout": 3,
+          "forbidden": 1
+        },
+        "guard_failure_count": 0,
+        "distractor_contact_count": 0,
+        "actual_cpu_wire_sha256": "5d670e8157b9463f46cc3315f45240993f0edb9112abe404b15f138290a97bf0",
+        "prefix_receipt_sha256": "4a092aaef9c497dd3ac2e49fe0c4261c40cc61003f7b929297935310f84c937f",
+        "prefix_exit_sha256": "432c3df6736938754523c13d5b97bce8989c32b2e29938cb2d15b7b07545a2e7",
+        "dev_receipt_sha256": "2fdad71d76edfac54ba5f7d29599426dfd65da16dd47f6b3343d1b33f2bdd9ee",
+        "dev_exit_sha256": "f9b30f41b49439217b25a5c7b969220feed57ec26deb86fe25ac247641a0bf78",
+        "primary_metric": "RW1650 with retreat",
+        "locked40_score": null
+      },
+      {
+        "checkpoint_step": 28000,
+        "total_episodes": 4,
+        "seeds": [
+          962100,
+          962101,
+          962000,
+          962001
+        ],
+        "strict1050_passed": 0,
+        "strict900_passed": 0,
+        "rw_basket_passed": 0,
+        "rw_retreat_passed": 0,
+        "strict_stage_counts": {
+          "pickup": 0,
+          "lift": 0,
+          "handover": 0,
+          "placement": 0
+        },
+        "rw_stage_counts": {
+          "pickup": 0,
+          "lift": 0,
+          "handover": 0,
+          "basket_settled": 0,
+          "retreat_bonus": 0
+        },
+        "strict_failure_counts": {
+          "timeout": 3,
+          "total_torque_guard_prestep_exceeded": 1
+        },
+        "rw_reason_counts": {
+          "timeout": 3,
+          "guard": 1
+        },
+        "guard_failure_count": 1,
+        "distractor_contact_count": 0,
+        "actual_cpu_wire_sha256": "9170bba4419fa6f2882323d3a6e05de2b2ead875cfc0990efec57fa94613ae21",
+        "prefix_receipt_sha256": "876542cc20563e8a0d10bedac70bb3828f99e9ce6ad8baaa62702990ffcf7247",
+        "prefix_exit_sha256": "9756a5fac6e106b4a6d86d5caaa0c16bee8365e8a6714d0f7b94c7eaff3ed30d",
+        "dev_receipt_sha256": "9c9fb7c5f30c7d1914f70e49a56f55e61a951c9af252ea2c7ad6e6770c8d8bff",
+        "dev_exit_sha256": "63db53f42a47f65cc85ff40d084bb1c3b30bc1272478f3e3ac79b1518b99105d",
+        "primary_metric": "RW1650 with retreat",
+        "locked40_score": null
+      },
+      {
+        "checkpoint_step": 32000,
+        "total_episodes": 4,
+        "seeds": [
+          962100,
+          962101,
+          962000,
+          962001
+        ],
+        "strict1050_passed": 0,
+        "strict900_passed": 0,
+        "rw_basket_passed": 1,
+        "rw_retreat_passed": 0,
+        "strict_stage_counts": {
+          "pickup": 1,
+          "lift": 1,
+          "handover": 0,
+          "placement": 0
+        },
+        "rw_stage_counts": {
+          "pickup": 1,
+          "lift": 1,
+          "handover": 1,
+          "basket_settled": 1,
+          "retreat_bonus": 0
+        },
+        "strict_failure_counts": {
+          "timeout": 3,
+          "total_torque_guard_prestep_exceeded": 1
+        },
+        "rw_reason_counts": {
+          "timeout": 2,
+          "success_placed": 1,
+          "guard": 1
+        },
+        "guard_failure_count": 1,
+        "distractor_contact_count": 0,
+        "actual_cpu_wire_sha256": "4a90e30ec8b026a80785499e5767d46d2afe62c545d2ba7f5b75c6efac1a2fd7",
+        "prefix_receipt_sha256": "40f19511a6ddd8b6e6b72af3120a7575bf60d0d1a16366638ca4126810efbb58",
+        "prefix_exit_sha256": "f9b2fb56af053151aff61d50837073eca28f7b5d047ecf35162cce183da77465",
+        "dev_receipt_sha256": "c1c99d55d23c9de532b9cb3983f03fdbef9239d7439de2bbabda0863f7b4dd6f",
+        "dev_exit_sha256": "24c4a03f2e953d263bdaa436ce859c35b53c8a6e7b6767d804128aefe89e0fe0",
+        "primary_metric": "RW1650 with retreat",
+        "locked40_score": null
+      }
+    ],
+    "paired_vs_diffusion_28k": {
+      "same_fixed_seed_ids": true,
+      "strict1050": {
+        "both_pass": 0,
+        "diffusion_only": 28,
+        "act_only": 0,
+        "neither_pass": 12
+      },
+      "rw_retreat": {
+        "both_pass": 0,
+        "diffusion_only": 28,
+        "act_only": 0,
+        "neither_pass": 12
+      },
+      "rw_basket": {
+        "both_pass": 0,
+        "diffusion_only": 28,
+        "act_only": 0,
+        "neither_pass": 12
+      },
+      "method": "Derived from matched fixed40 denominators and ACT zero passes; no claim of equal compute or blind Diffusion selection."
+    }
+  },
+  "evidence_citations": [
+    {
+      "id": "act_cpu_receipt_imagenet",
+      "receipt_sha256": "48baac0e3fd0580eed5d8f46c54677b61ac112bc3272920616df48d8ad819d50",
+      "source_role": "CPU qualification proof"
+    },
+    {
+      "id": "act_1k_owner_receipt",
+      "receipt_sha256": "4c2a8bafd79c63c31f1202ae0022b0bdcdbe4d049486c42caa8d4f451552f7b9",
+      "source_role": "1K milestone training owner receipt (1000 updates / 8000 rows, 67.76 s, peak 7625 MiB, exit 0)"
+    },
+    {
+      "id": "act_1k_phase_receipt",
+      "receipt_sha256": "992198291a1d8285bf62763c3db3c501196a260024f5df772bbc5f25f6136df2",
+      "source_role": "1K milestone training phase receipt (metrics & sample order SHA)"
+    },
+    {
+      "id": "act_1k_checkpoint_receipt",
+      "receipt_sha256": "f5fea9b213d8553dba38980d2d44f80517fa0d804f6407ff0e169844c93f4dd9",
+      "source_role": "1K milestone checkpoint receipt (strict reload equal, 8 files)"
+    },
+    {
+      "id": "act_1k_actual_wire_cpu",
+      "receipt_sha256": "94a314c38e8a756cd2256d00e6118e106605be1b2edf1430b2ac4502eb583041",
+      "source_role": "1K actual CPU PolicyWire bitwise parity proof (row 0, [30, 12], no score)"
+    },
+    {
+      "id": "act_1k_prefix_receipt",
+      "receipt_sha256": "2a60b08526e8a4683046e88a65d1a7962d05d1955446872603aebb340a968caa",
+      "source_role": "1K guarded native prefix receipt (HOLD on first attempted control, exact subtype not persisted)"
+    },
+    {
+      "id": "act_1k_prefix_exit_receipt",
+      "receipt_sha256": "e79d34c9c06b9e777cf5748e69c0a04f6d06b447952a8a80d1cb407efc88dc1b",
+      "source_role": "1K guarded native prefix external exit receipt (exit 4, outer cleanup true, peak 12213 MiB)"
+    },
+    {
+      "id": "act_8k_owner_receipt",
+      "receipt_sha256": "54501922aaba205102a67271d5e453ed6e5688f19d4eec93e656cae33bfec1c5",
+      "source_role": "8K milestone training owner receipt (1000->8000 / 64000 rows, 440.598 s, peak 8725 MiB, exit 0)"
+    },
+    {
+      "id": "act_8k_phase_receipt",
+      "receipt_sha256": "8c924277d0f453e626eb83e6fa1ff2838fd4581c5ceeba540d5454ade30c992a",
+      "source_role": "8K milestone phase receipt (7000 updates, 433.655 s learn, peak reserved 4404 MiB, resume_rng_verified true)"
+    },
+    {
+      "id": "act_8k_checkpoint_receipt",
+      "receipt_sha256": "227ba897903d56a4440ded7dca013cae7760de9da2513fb7ebdfe15c36152e67",
+      "source_role": "8K milestone checkpoint receipt (strict reload equal, 8 files)"
+    },
+    {
+      "id": "act_8k_resume_cpu_proof",
+      "receipt_sha256": "773540ba0bd13a92a66c2f42b91e9a4fa6f565ea9fcc49e739d9eaaf6ef30ea4",
+      "source_role": "8K Adam153/RNG CPU resume proof (153 states all step 8000, finite moments, GPU untouched)"
+    },
+    {
+      "id": "act_8k_actual_wire_cpu",
+      "receipt_sha256": "fbbb98c78632c2a399d155ba80cce6305ea449905cfa97f3e657768693560b71",
+      "source_role": "8K actual CPU PolicyWire bitwise parity proof (row 0, [30, 12], no score)"
+    },
+    {
+      "id": "act_8k_prefix_receipt",
+      "receipt_sha256": "317ab808a1ad7fff4ab34b33086ca1c89c7870aef60063bca3ec11da5e25b163",
+      "source_role": "8K guarded native prefix receipt (prefix_pass, 8 controls / 24 substeps, not_policy_score true)"
+    },
+    {
+      "id": "act_8k_prefix_exit_receipt",
+      "receipt_sha256": "b814cee93bad223ea4a4547711fc1413d3ad859435914c6b7506b107bd3881ad",
+      "source_role": "8K guarded native prefix exit receipt (exit 0, cleanup true, after VRAM 2810 MiB, peak 12637 MiB)"
+    },
+    {
+      "id": "act_multistage_32k_runbook",
+      "receipt_sha256": "c32bec9ca370462c193a3230e359c3e6d5ff04d2b834ef12701c4bcc9de0bf30",
+      "source_role": "ACT staged 8K/16K/24K/28K/32K continuation and predeclared dev4 RW+retreat selection runbook"
+    },
+    {
+      "id": "act_16k_owner_receipt",
+      "receipt_sha256": "0e82c4e6886c8237ef8957b86344b39572dffd71e358b1d9500a2682ad3ee4cd",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_16k_phase_receipt",
+      "receipt_sha256": "03f09f27b4c96cc55d34b2aa9c98e183fa514d767e7e2c84e553f1b3a9938b2d",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_16k_checkpoint_receipt",
+      "receipt_sha256": "89b7a78ab8e32ba559ee74ea32eb328b9fa084ee00d77055313f13ec2ad8eee6",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_16k_resume_cpu_proof",
+      "receipt_sha256": "8b05c32991c07fdb5319623c25135c693df7f9e9b14794839eeeaea7669e5e40",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_24k_owner_receipt",
+      "receipt_sha256": "8a4057f37921f1371a2a2270a6051efb0cb2d89bdcfa4f963cf2a6acce7c4eb6",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_24k_phase_receipt",
+      "receipt_sha256": "76e7fcba1d0c28d5ada918989002367de696c4befacd8b5328762a2888cb7785",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_24k_checkpoint_receipt",
+      "receipt_sha256": "d1266f5ea2d69996d2e401584eda1e3104414316fb1c9468aaf7af342ff960b4",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_24k_resume_cpu_proof",
+      "receipt_sha256": "17cec72e174784c55fec959d5080c8e62bdcfcc5c6ed6370de469774a20a0386",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_28k_owner_receipt",
+      "receipt_sha256": "f09088d87ff12109d73cfe30bb45ea0f39169a41cba53cbdb3f18ebaf0c5fda2",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_28k_phase_receipt",
+      "receipt_sha256": "714d1fb480af48abdc289c84ae174c5e9cd68d7623bb0dec33260516f27b953b",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_28k_checkpoint_receipt",
+      "receipt_sha256": "914f507a9df35c771794e30381d624c66903cc122cd99e48211f08f11f06e73d",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_28k_resume_cpu_proof",
+      "receipt_sha256": "0deb59f36fc08374fc0d06df50b1447fe8d9ac1d649846b3fe316215b643f0d9",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_32k_owner_receipt",
+      "receipt_sha256": "362f1daa46d0e2e7826e50adc78730d9a41aa34c517970e4a7af6041f170c134",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_32k_phase_receipt",
+      "receipt_sha256": "b11d48987fa6ebc07375e3f84abe15b350852a7974c2e57cb43db1ecd9bf50ba",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_32k_checkpoint_receipt",
+      "receipt_sha256": "5fb5028944e2c2ba5b2593d870737ea9b314f8d893b7141364abde1ca62cf2a5",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_32k_resume_cpu_proof",
+      "receipt_sha256": "fd039e0eccb018160c8dca53d78a23a68c86dc7cd77bca2967df5ad4a9429986",
+      "source_role": "actual local receipt; payload not included"
+    },
+    {
+      "id": "act_32k_development_selection",
+      "receipt_sha256": "bd7b642f54f9cb59652887ce46668972a8d47bb238e3faf5f4132d4a4e875c67",
+      "source_role": "actual selection receipt; portable sanitized revalidation in manifests"
+    },
+    {
+      "id": "act_32k_locked40_actual",
+      "receipt_sha256": "d8a13a3a2901f6132ee754e49ff5274a674fa5494928c4273cf330eb13d43205",
+      "source_role": "actual selected locked40 simulation receipt; raw payload not bundled"
+    },
+    {
+      "id": "act_32k_locked40_actual_exit",
+      "receipt_sha256": "d8f5df286bcb97db31fd746ed10976efba306ff515564e1351dd7777d19f1c2a",
+      "source_role": "actual bounded EXIT0/post-idle"
+    }
+  ],
+  "publication_projection": {
+    "native_performance_fields_withheld": true,
+    "original_private_record_sha256": "dc692147b3abc4db595aefd208069bdaba077565bacc01313173d2908fe0e787",
+    "scope": "Accuracy/task/validation summary only; native software timing, hardware utilization and latency withheld. Not the original immutable receipt. Training-only metadata retained."
+  }
+}

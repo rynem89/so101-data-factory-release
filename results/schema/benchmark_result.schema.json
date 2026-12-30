@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/bimanual-so101-act-diffusion-benchmark/benchmark_result.schema.json",
+  "title": "Bimanual SO-101 ACT & Diffusion Simulation Benchmark Result",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "record_id",
+    "policy_family",
+    "environment_domain",
+    "environment_profile",
+    "status",
+    "dataset",
+    "model",
+    "training",
+    "evaluation",
+    "evidence_citations"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "record_id": {
+      "type": "string"
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "policy_family": {
+      "enum": [
+        "act",
+        "diffusion",
+        "diffusion_dagger"
+      ]
+    },
+    "environment_domain": {
+      "const": "simulation"
+    },
+    "environment_profile": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "verified",
+        "milestone_32k_selected_locked40_pending",
+        "milestone_8k_no_score",
+        "milestone_1k_no_score",
+        "cpu_qualified_pending_train",
+        "pending"
+      ]
+    },
+    "dataset": {
+      "type": "object"
+    },
+    "model": {
+      "type": "object"
+    },
+    "training": {
+      "type": "object"
+    },
+    "evaluation": {
+      "type": "object"
+    },
+    "evidence_citations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    }
+  }
+}

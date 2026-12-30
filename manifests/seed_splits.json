@@ -1,0 +1,282 @@
+{
+  "schema_version": "so101_benchmark_seed_splits_v1",
+  "disjointness_policy": "Training, reserved, development, locked40 evaluation, and unseen holdout pools are strictly disjoint. Never tune hyperparameters, select checkpoints, or extract DAgger labels from locked40 or final_unseen_holdout.",
+  "pools": {
+    "clean100_train": {
+      "role": "training",
+      "seeds": [
+        940000,
+        940001,
+        940002,
+        940003,
+        940004,
+        940005,
+        940006,
+        940007,
+        940008,
+        940009,
+        940010,
+        940011,
+        940012,
+        940013,
+        940014,
+        940015,
+        940016,
+        940017,
+        940018,
+        940019,
+        940020,
+        940021,
+        940022,
+        940023,
+        940024,
+        940025,
+        940026,
+        940027,
+        940028,
+        940029,
+        940030,
+        940031,
+        940032,
+        940033,
+        940034,
+        940035,
+        940036,
+        940037,
+        940038,
+        940039,
+        940040,
+        940041,
+        940042,
+        940043,
+        940044,
+        940045,
+        940046,
+        940047,
+        940048,
+        940049,
+        940050,
+        940051,
+        940052,
+        940053,
+        940054,
+        940055,
+        940056,
+        940057,
+        940058,
+        940059,
+        940060,
+        940061,
+        940062,
+        940063,
+        940064,
+        940065,
+        940066,
+        940067,
+        940068,
+        940069,
+        940070,
+        940071,
+        940072,
+        940073,
+        940074,
+        940075,
+        940076,
+        940077,
+        940078,
+        940079,
+        940100,
+        940101,
+        940102,
+        940103,
+        940104,
+        940105,
+        940106,
+        940107,
+        940108,
+        940109,
+        940110,
+        940111,
+        940112,
+        940113,
+        940114,
+        940115,
+        940116,
+        940117,
+        940118,
+        940119
+      ],
+      "note": "100 normal cat1_normal DART-off episodes (940000..940079 and 940100..940119; 940080..940099 excluded)."
+    },
+    "reserved20_normal": {
+      "role": "reserved_eval_or_offline_val",
+      "ranges": [
+        [
+          940120,
+          940139
+        ]
+      ],
+      "note": "20 normal episodes held out from clean100 training."
+    },
+    "dev4_nominal_2": {
+      "role": "development",
+      "seeds": [
+        962100,
+        962101
+      ],
+      "note": "Shared nominal dev4 subset (e.g., ACT initial smoke / dev gate)."
+    },
+    "dev4_random_2": {
+      "role": "development",
+      "seeds": [
+        962000,
+        962001
+      ],
+      "note": "Shared randomized dev4 subset."
+    },
+    "dev8_nominal_4": {
+      "role": "development",
+      "ranges": [
+        [
+          961100,
+          961103
+        ]
+      ],
+      "note": "Diffusion dev8 nominal subset."
+    },
+    "dev8_random_4": {
+      "role": "development",
+      "ranges": [
+        [
+          961000,
+          961003
+        ]
+      ],
+      "note": "Diffusion dev8 randomized subset."
+    },
+    "dev8_independent_exp1_nominal_4": {
+      "role": "development_independent",
+      "ranges": [
+        [
+          986100,
+          986103
+        ]
+      ],
+      "note": "Disjoint secondary nominal dev8 pool."
+    },
+    "dev8_independent_exp1_random_4": {
+      "role": "development_independent",
+      "ranges": [
+        [
+          986000,
+          986003
+        ]
+      ],
+      "note": "Disjoint secondary randomized dev8 pool."
+    },
+    "val_nominal_20": {
+      "role": "locked40_eval",
+      "ranges": [
+        [
+          5000,
+          5019
+        ]
+      ],
+      "note": "Locked nominal 20-seed benchmark evaluation cohort."
+    },
+    "val_random_20": {
+      "role": "locked40_eval",
+      "ranges": [
+        [
+          5100,
+          5119
+        ]
+      ],
+      "note": "Locked randomized 20-seed benchmark evaluation cohort."
+    },
+    "val_random_unused_30": {
+      "role": "reserved_val_random_pool",
+      "ranges": [
+        [
+          5120,
+          5149
+        ]
+      ],
+      "note": "Remaining 30 seeds from legacy 50-seed random pool (not in locked40)."
+    },
+    "val_nominal_jitter_20": {
+      "role": "reserved_val_jitter",
+      "ranges": [
+        [
+          5020,
+          5039
+        ]
+      ],
+      "note": "Reserved nominal jitter evaluation pool."
+    },
+    "train_curriculum_legacy": {
+      "role": "forbidden_legacy_train",
+      "ranges": [
+        [
+          1000,
+          4999
+        ]
+      ],
+      "note": "Reserved legacy curriculum training ID range."
+    },
+    "final_unseen_holdout_nominal_100": {
+      "role": "final_holdout_locked",
+      "ranges": [
+        [
+          9000,
+          9099
+        ]
+      ],
+      "note": "Untouched final holdout nominal pool (never used for tuning or DAgger)."
+    },
+    "final_unseen_holdout_random_100": {
+      "role": "final_holdout_locked",
+      "ranges": [
+        [
+          9100,
+          9199
+        ]
+      ],
+      "note": "Untouched final holdout random pool (never used for tuning or DAgger)."
+    },
+    "shared_passive_fresh8_nominal_4": {
+      "role": "diagnostic_passive",
+      "ranges": [
+        [
+          996500,
+          996503
+        ]
+      ],
+      "note": "Non-training passive failure-capture diagnostic cohort."
+    },
+    "shared_passive_fresh8_random_4": {
+      "role": "diagnostic_passive",
+      "ranges": [
+        [
+          996600,
+          996603
+        ]
+      ],
+      "note": "Non-training passive failure-capture diagnostic cohort."
+    },
+    "future_dagger_precommit_24": {
+      "role": "future_dagger_dev",
+      "ranges": [
+        [
+          998300,
+          998311
+        ],
+        [
+          998400,
+          998411
+        ]
+      ],
+      "note": "Precommitted disjoint development cohort reserved for future qualified DAgger."
+    }
+  }
+}

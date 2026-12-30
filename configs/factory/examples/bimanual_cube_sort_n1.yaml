@@ -1,0 +1,22 @@
+# Simultaneous bimanual two-cube sorting (CPU-verified, GPU-unqualified — bounded N=1 candidate)
+schema_version: so101_factory_config_v1
+task_id: bimanual_cube_sort_v1
+generator_id: bimanual_ik_spline_v1
+profile_id: canonical_n1
+environment_profile: m16_hybrid_legacy_overhead_v1
+physics_backend: ov_physx
+renderer_variant: ovrtx_pathtraced
+resolution_hw: [480, 480]
+arm_layout_preset: tabletop_parallel_v1
+home_pose_preset: folded_home_v1
+category: randomized
+count: 3
+seed_base: 985300
+seed_purpose: fresh_generation
+cpu_workers: 2
+num_cert_envs: 1
+num_render_envs: 1
+allow_unqualified: true
+scene_overrides:
+  lift_z_m: 0.105
+notes: Dual-arm synchronized sorting example; requires live N=1 OVPhysX certification before Stage 2 render.

@@ -1,0 +1,260 @@
+{
+  "schema_version": "so101_act_adaptive_1792k_locked40_verified_v1",
+  "record_id": "act_adaptive_v2_d1792000_u018667_locked40_verified",
+  "display_name": "ACT Adaptive v2 1.792M EMA (dev8-selected, 24x4=96, bf16_fp32loss, H30/H8)",
+  "policy_family": "act",
+  "environment_domain": "simulation",
+  "environment_profile": "m16_hybrid_legacy_overhead_v1",
+  "status": "verified",
+  "dataset": {
+    "dataset_id": "clean100_normal_only",
+    "episodes": 100,
+    "frames": 82527,
+    "complete_h30_windows": 79627,
+    "drop_n_last_frames": 29,
+    "fps": 20,
+    "dataset_manifest_sha256": "2e7b59275c1c3d38de100942d33f8eb0b90dc3a41135aa4998eff1f06bdaadfc",
+    "features_consumed": [
+      "observation.images.overview",
+      "observation.images.left_wrist",
+      "observation.images.right_wrist",
+      "observation.state (12D rad)"
+    ]
+  },
+  "model": {
+    "framework": "lerobot==0.7.1",
+    "architecture": "ACTPolicy (ResNet18 IMAGENET1K_V1 + CVAE latent 32 + Transformer d512 h8 ff3200, 4 enc / 1 dec)",
+    "trainable_params": 51573644,
+    "n_obs_steps": 1,
+    "chunk_size": 30,
+    "execution_horizon": 8,
+    "kl_weight": 10.0,
+    "latent_dim": 32,
+    "ema": true,
+    "ema_decay": 0.9985003750625234,
+    "ema_update_after_step": 334,
+    "temporal_ensemble_coeff": null,
+    "seed": 1000,
+    "resnet18_weights_sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec"
+  },
+  "training": {
+    "checkpoint_id": "act_adaptive_v2_d1792000_u018667_ema",
+    "precision_mode": "bf16_fp32loss",
+    "min_kld_loss": 4.214e-05,
+    "zero_negative_losses": true,
+    "physical_batch_size": 24,
+    "grad_accum_steps": 4,
+    "effective_batch_size": 96,
+    "workers": 8,
+    "loader_mode": "fast_equiv",
+    "video_backend": "torchcodec",
+    "actual_sample_draws": 1792000,
+    "optimizer_steps": 18667,
+    "partial_final_step_draws": 64,
+    "step_draw_breakdown": "18666 * 96 + 64 = 1792000",
+    "window_equivalent_epochs": 22.504929,
+    "lr_scale_mode": "sqrt",
+    "lr_main_peak": 6.123724356957945e-05,
+    "lr_backbone_peak": 1.224744871391589e-05,
+    "schedule": "draw_indexed_wsd",
+    "wsd_schedule": {
+      "warmup_draws": 32000,
+      "stable_draws": 1504000,
+      "decay_draws": 512000,
+      "total_draws": 2048000,
+      "min_lr_ratio": 0.1
+    },
+    "owner_wall_s": 6030.75,
+    "steady_draws_per_s": 300.26,
+    "end_to_end_draws_per_s": 297.45,
+    "peak_reserved_mib": 9100.0
+  },
+  "selection_protocol": {
+    "selection_split": "dev8",
+    "dev8_nominal_seeds": [
+      961100,
+      961101,
+      961102,
+      961103
+    ],
+    "dev8_random_seeds": [
+      961000,
+      961001,
+      961002,
+      961003
+    ],
+    "locked40_untouched_at_selection": true,
+    "candidates_compared": [
+      {
+        "candidate": "d1536000_ema",
+        "full_passed": 0,
+        "total": 8
+      },
+      {
+        "candidate": "d1792000_u018667_ema",
+        "full_passed": 1,
+        "total": 8,
+        "pickup_lift_handover_passed": 2
+      }
+    ],
+    "selected_checkpoint": "d1792000_u018667",
+    "selected_subdir": "pretrained_model_ema"
+  },
+  "evaluation_locked40": {
+    "protocol": "dual_st900_st1050_rw1650_v2",
+    "cohort": "locked40",
+    "nominal_seeds": [
+      5000,
+      5001,
+      5002,
+      5003,
+      5004,
+      5005,
+      5006,
+      5007,
+      5008,
+      5009,
+      5010,
+      5011,
+      5012,
+      5013,
+      5014,
+      5015,
+      5016,
+      5017,
+      5018,
+      5019
+    ],
+    "random_seeds": [
+      5100,
+      5101,
+      5102,
+      5103,
+      5104,
+      5105,
+      5106,
+      5107,
+      5108,
+      5109,
+      5110,
+      5111,
+      5112,
+      5113,
+      5114,
+      5115,
+      5116,
+      5117,
+      5118,
+      5119
+    ],
+    "seeds_exact": true,
+    "execution_horizon": 8,
+    "dtype": "float32",
+    "inference_micro_batch": 1,
+    "rw_retreat": {
+      "passed": 20,
+      "total": 40,
+      "rate": 0.5,
+      "nominal": 8,
+      "random": 12
+    },
+    "rw_basket": {
+      "passed": 20,
+      "total": 40,
+      "rate": 0.5,
+      "nominal": 8,
+      "random": 12
+    },
+    "strict1050": {
+      "passed": 18,
+      "total": 40,
+      "rate": 0.45,
+      "nominal": 7,
+      "random": 11
+    },
+    "strict900": {
+      "passed": 17,
+      "total": 40,
+      "rate": 0.425,
+      "nominal": 7,
+      "random": 10
+    },
+    "rw_stages": {
+      "pickup": 25,
+      "lift": 25,
+      "handover": 21,
+      "basket_settled": 20,
+      "retreat_bonus": 20
+    },
+    "strict_stages": {
+      "pickup": 24,
+      "lift": 24,
+      "handover": 19,
+      "placement": 18
+    },
+    "rw_failures": {
+      "timeout": 12,
+      "torque_guard": 6,
+      "distractor_contact": 1,
+      "forbidden_contact": 1
+    },
+    "rw_failure_notes": {
+      "timeout_nom_rand": [
+        9,
+        3
+      ],
+      "torque_guard_nom_rand": [
+        2,
+        4
+      ],
+      "distractor_contact_seed": 5010,
+      "proven_distractor_closure_count": 0,
+      "forbidden_contact_detail": "forbidden_contact:left/gripper:cube (randomized)"
+    },
+    "strict1050_failures": {
+      "timeout": 15,
+      "stable_grasp_slip": 4,
+      "distractor_contact": 1,
+      "forbidden_contact": 1,
+      "torque_guard": 1
+    },
+    "strict1050_failure_notes": {
+      "timeout_nom_rand": [
+        10,
+        5
+      ],
+      "stable_grasp_slip_nom_rand": [
+        2,
+        2
+      ],
+      "distractor_contact_seed": 5010,
+      "forbidden_contact_detail": "forbidden_contact:left/gripper:cube (randomized)"
+    },
+    "mean_control_steps": 1049.5,
+    "pgid_reaped": true,
+    "post_idle_verified": true,
+    "cleanup_completed": true
+  },
+  "provenance_sha256": {
+    "eval_receipt_sha256": "987e54a766df668a15667ffd6fa40773d8f562cfbe53f458fd30f509ec02480a",
+    "eval_owner_exit_sha256": "d1ead69ccaf685f7bd46c167a47c222f7ac2dfe9d5b79426c509346f934d3ffd",
+    "dev8_selection_receipt_sha256": "853a0935dde7f5554ab256d2249c62973d7b51929f3b98a5547528021a75c913",
+    "checkpoint_receipt_sha256": "d94c3a684ec4a89728e6e27eb939aa7188e491b74282541df6907a8fdef6e698",
+    "ema_model_safetensors_sha256": "559441ef364e737d657caa19436fdd7531ebc3605e2ed61b00c7072c2ef9d21c",
+    "capacity_matrix_receipt_sha256": "be1202772f9b61037556918b81af97c0e500b4f04c2c9ff48cd6974d1228adc5",
+    "clean100_dataset_manifest_sha256": "2e7b59275c1c3d38de100942d33f8eb0b90dc3a41135aa4998eff1f06bdaadfc"
+  },
+  "non_claims": {
+    "simulation_only": true,
+    "physical_robot_transfer_claimed": false,
+    "legacy_act_32k_preserved_as_historical": true,
+    "legacy_act_32k_note": "Historical results/act_clean100_verified.json (0/40, 256,000 draws, B=8, all-BF16 negative-KL bug, dev4-selected) is preserved byte-identical as a historical record.",
+    "diffusion_dagger_parked_pending": true,
+    "comparison_caveat": "1,792,000 counted draws matches Diffusion 28K nominal anchor exposure (28,000 * 64) on the same clean100 corpus and locked40 seeds, but differs in selection cohort (disjoint dev8 vs reused locked40), architecture/parameter count (51.57M vs 293.05M), and observation history (n_obs=1 vs n_obs=2). No physical-robot or universal architecture claim."
+  },
+  "publication_projection": {
+    "native_performance_fields_withheld": true,
+    "original_private_record_sha256": "4d4157988621ef53aa54fdfe84c4b1c507190cb39e1e9a2d6672d19677d63fee",
+    "scope": "Accuracy/task/validation summary only; native software timing, hardware utilization and latency withheld. Not the original immutable receipt. Training-only metadata retained."
+  }
+}

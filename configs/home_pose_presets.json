@@ -1,0 +1,75 @@
+{
+  "schema_version": "so101_home_pose_presets_v1",
+  "default_home_pose_preset": "home_zero_v1",
+  "valid_home_pose_presets": [
+    "home_zero_v1",
+    "folded_home_v1"
+  ],
+  "home_pose_presets": {
+    "home_zero_v1": {
+      "name": "home_zero_v1",
+      "display_name": "Legacy Zero Home (Default)",
+      "description": "Legacy q=0 starting and return home pose (default everywhere for backward compatibility with existing datasets, checkpoints, and baselines).",
+      "q_left_rad": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "q_right_rad": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "return_jaw_rad": 0.7853981633974483,
+      "unfold_via_rad": null,
+      "timing_profile": {
+        "name": "home_zero_v1",
+        "max_plan_steps": 850,
+        "strict_max_steps": 900,
+        "realworld_max_steps": 1500
+      }
+    },
+    "folded_home_v1": {
+      "name": "folded_home_v1",
+      "display_name": "Compact Folded-Back Home (v1)",
+      "description": "Symmetric compact folded-back starting and return home pose clearing t=0 tabletop sightlines with >= 0.165 rad joint-limit margin, >= 8.8 mm self clearance, >= 29.4 mm non-wrist camera_mount clearance, and >= 23.3 mm table clearance.",
+      "q_left_rad": [
+        0.0,
+        -1.58,
+        1.46,
+        1.1,
+        0.0,
+        0.0
+      ],
+      "q_right_rad": [
+        0.0,
+        -1.58,
+        1.46,
+        1.1,
+        0.0,
+        0.0
+      ],
+      "return_jaw_rad": 0.0,
+      "unfold_via_rad": [
+        0.0,
+        -0.7,
+        0.65,
+        0.35,
+        0.0,
+        0.7853981633974483
+      ],
+      "timing_profile": {
+        "name": "folded_v1",
+        "max_plan_steps": 1000,
+        "strict_max_steps": 1050,
+        "realworld_max_steps": 1650
+      }
+    }
+  }
+}

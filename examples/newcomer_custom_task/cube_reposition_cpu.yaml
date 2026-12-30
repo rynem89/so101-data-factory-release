@@ -1,0 +1,11 @@
+# Standalone newcomer custom-task example (CPU-only, unqualified).
+# Demonstrates defining a custom rigid task + expert without modifying core factory code.
+schema_version: so101_newcomer_task_example_v1
+task_id: left_cube_reposition_example_v0
+category: nominal
+seed_base: 1007900
+count: 1
+source_cube_xy_usd: [-0.34, -0.10]
+target_xy_usd: [-0.04, -0.23]
+cube_yaw_deg: 0.0
+notes: "Author-your-own CPU example. Produces so101_expert_plan_artifact_v2 with stage1_handoff_supported=false."

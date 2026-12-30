@@ -1,0 +1,95 @@
+{
+  "policy_type": "diffusion",
+  "dataset_id": "clean100_normal_only",
+  "environment_profile": "m16_hybrid_legacy_overhead_v1",
+  "fps": 20,
+  "input_features": {
+    "observation.images.overview": [
+      3,
+      480,
+      480
+    ],
+    "observation.images.left_wrist": [
+      3,
+      480,
+      480
+    ],
+    "observation.images.right_wrist": [
+      3,
+      480,
+      480
+    ],
+    "observation.state": [
+      12
+    ]
+  },
+  "output_features": {
+    "action": [
+      12
+    ]
+  },
+  "n_obs_steps": 2,
+  "horizon": 32,
+  "n_action_steps": 8,
+  "drop_n_last_frames": 7,
+  "do_mask_loss_for_padding": false,
+  "vision_backbone": "resnet18",
+  "pretrained_backbone_weights": "ResNet18_Weights.IMAGENET1K_V1",
+  "use_group_norm": false,
+  "use_separate_rgb_encoder_per_camera": true,
+  "spatial_softmax_num_keypoints": 32,
+  "resize_shape": [
+    256,
+    256
+  ],
+  "crop_ratio": 1.0,
+  "crop_shape": null,
+  "crop_is_random": true,
+  "down_dims": [
+    512,
+    1024,
+    2048
+  ],
+  "kernel_size": 5,
+  "n_groups": 8,
+  "diffusion_step_embed_dim": 128,
+  "use_film_scale_modulation": true,
+  "noise_scheduler_type": "DDIM",
+  "num_train_timesteps": 100,
+  "num_inference_steps": 10,
+  "beta_schedule": "squaredcos_cap_v2",
+  "prediction_type": "epsilon",
+  "clip_sample": true,
+  "clip_sample_range": 1.0,
+  "normalization": {
+    "VISUAL": "MEAN_STD (ImageNet)",
+    "STATE": "MIN_MAX",
+    "ACTION": "MIN_MAX"
+  },
+  "training": {
+    "batch_size": 64,
+    "precision": "bf16",
+    "lr": 0.0001,
+    "betas": [
+      0.95,
+      0.999
+    ],
+    "weight_decay": 1e-06,
+    "grad_clip_norm": 10.0,
+    "warmup_steps": 500,
+    "initial_steps": 12500,
+    "cont_16k_steps": 16000,
+    "low_lr_tail_end_steps": 32000,
+    "low_lr_tail_peak_lr": 1.2e-05,
+    "low_lr_tail_warmup_steps": 500,
+    "ema": {
+      "inv_gamma": 1.0,
+      "power": 0.75,
+      "min_decay": 0.0,
+      "max_decay": 0.9999
+    },
+    "seed": 1000,
+    "video_backend": "pyav"
+  },
+  "expected_trainable_params": 293052524
+}

@@ -1,0 +1,25 @@
+# Native-ready concurrent bimanual 3-cube cooperative stack (UNQUALIFIED / LIVE GPU HOLD).
+# Stage 1 executes concurrent Stage 1 (Right places BlueBaseBlock while Left grasps/pre-stages RedCubeMid)
+# and MUST replan BOTH Stage 2 (from measured settled BlueBaseBlock) and Stage 3 (from measured settled
+# 2-cube BlueBaseBlock + RedCubeMid tower) online with fresh drift checks and digest-bound float64 tapes.
+schema_version: so101_factory_config_v1
+task_id: cooperative_stack_bimanual_v1
+generator_id: cooperative_bimanual_replan_v1
+profile_id: canonical_n1
+environment_profile: m16_hybrid_legacy_overhead_v1
+physics_backend: ov_physx
+renderer_variant: ovrtx_pathtraced
+resolution_hw: [480, 480]
+arm_layout_preset: tabletop_parallel_v1
+home_pose_preset: folded_home_v1
+category: randomized
+count: 1
+seed_base: 970400
+seed_purpose: fresh_generation
+cpu_workers: 1
+num_cert_envs: 1
+num_render_envs: 1
+scene_overrides: {}
+allow_unqualified: true
+quota_tight: false
+notes: "Concurrent 3-cube dual-replan cooperative stack N=1 example config; UNQUALIFIED / LIVE GPU HOLD until guarded OVPhysX receipt exists."

@@ -1,0 +1,41 @@
+{
+  "schema_version": "so101_asset_manifest_v1",
+  "redistribution_policy": "Only license-verified open assets are bundled in Git. NVIDIA-derived SO-101 USD binaries and @OmniPBR.mdl@ shader references are NOT redistributed and must be acquired locally under NVIDIA's Omniverse / Isaac Sim Asset License.",
+  "bundled_assets": [
+    {
+      "path": "assets/hex_prism.usda",
+      "role": "Distractor_3 procedural hex prism (UsdPreviewSurface, 0 MDL refs)",
+      "bytes": 1781,
+      "sha256": "3487c8d3bd0831167b170212784f3172985dc403edacd276c1c0c7cfaa6de2ba",
+      "license": "Original procedural geometry contributed with this repository"
+    },
+    {
+      "path": "assets/camera_mount/SO-ARM101_camera_wrist_mount.stl",
+      "role": "Reference wrist camera mount STL (not instantiated in physics scene)",
+      "bytes": 173884,
+      "sha256": "e17a626158951ac8cdf8d960962c1a3c8bf23b64635a02f88b62016fe895cef8",
+      "license": "Apache-2.0 (TheRobotStudio/SO-ARM100)",
+      "source_url": "https://github.com/TheRobotStudio/SO-ARM100/tree/main/Optional/SO101_Wrist_Cam_Hex-Nut_Mount_32x32_UVC_Module"
+    }
+  ],
+  "external_local_assets_not_redistributed": [
+    {
+      "local_target": "assets/local/source_physx_native_hulls_GEOMETRY_ONLY.usd",
+      "role": "Active production dual-arm SO-101 robot USD (197 cooked PhysX hulls/arm)",
+      "expected_bytes": 27855688,
+      "expected_sha256": "0750e2d969d0515be9c4770a74b46ff95a10805572649f70eb4118cc8de101b9",
+      "mdl_references": 24,
+      "license_note": "Derived from NVIDIA Isaac Sim 6.2 hosted S3 USD packs (Omniverse / Isaac Sim Asset License; not redistributable).",
+      "upstream_sources": [
+        {
+          "name": "Isaac Sim 6.2 Standard SO-101 USD",
+          "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/RobotStudio/so101_new_calib/so101_new_calib.usd"
+        },
+        {
+          "name": "Isaac Sim 6.2 Multiphysics SysID Camera SO-101 USD",
+          "url": "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots_Multiphysics/RobotStudio/so101_new_calib_SysID/so101_new_calib.usda"
+        }
+      ]
+    }
+  ]
+}

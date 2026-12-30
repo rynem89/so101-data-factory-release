@@ -1,0 +1,22 @@
+# Single-arm cube stacking on 8 GiB budget GPU candidate at 256x256 (CPU-validated, GPU-unqualified)
+schema_version: so101_factory_config_v1
+task_id: cube_stack_v1
+generator_id: scripted_ik_spline_v1
+profile_id: budget_8g_256_candidate
+environment_profile: m16_hybrid_legacy_overhead_v1
+physics_backend: ov_physx
+renderer_variant: ovrtx_pathtraced
+resolution_hw: [256, 256]
+arm_layout_preset: tabletop_parallel_v1
+home_pose_preset: folded_home_v1
+category: randomized
+count: 2
+seed_base: 985350
+seed_purpose: fresh_generation
+cpu_workers: 2
+num_cert_envs: 1
+num_render_envs: 1
+allow_unqualified: true
+scene_overrides:
+  lift_height_m: 0.115
+notes: Separately labeled 256x256 budget 8 GiB candidate; canonical 480x480 does not fit in 8 GiB. Never rank against 480x480.

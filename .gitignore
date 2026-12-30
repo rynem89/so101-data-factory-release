@@ -1,0 +1,53 @@
+# Python / tooling
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+build/
+dist/
+
+# Generated data, checkpoints, logs, outputs
+outputs/
+datasets/
+checkpoints/
+logs/
+assets/local/
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.onnx
+*.mp4
+*.mkv
+*.avi
+*.parquet
+*.npz
+*.npy
+*.h5
+*.hdf5
+*.log
+*.jsonl
+*.tmp
+
+# Proprietary/local USD assets (only procedural hex_prism.usda is tracked)
+*.usd
+*.usda
+*.usdc
+!assets/hex_prism.usda
+
+# Secrets, env, editor state
+.env
+.env.*
+*.key
+*.pem
+*.p12
+.vscode/
+.idea/
+imgui.ini
+.DS_Store

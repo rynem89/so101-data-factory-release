@@ -1,0 +1,21 @@
+# Canonical bimanual cube handover (ScheduleGen + OVPhysX + OVRTX RTPT)
+# Live GPU execution still requires external licensed robot USD and owner --execute --explicit-go.
+schema_version: so101_factory_config_v1
+task_id: cube_handover_v1
+generator_id: schedulegen_milp_v1
+profile_id: canonical_n16_32g
+environment_profile: m16_hybrid_legacy_overhead_v1
+physics_backend: ov_physx
+renderer_variant: ovrtx_pathtraced
+resolution_hw: [480, 480]
+arm_layout_preset: tabletop_parallel_v1
+home_pose_preset: folded_home_v1
+category: cat1_normal
+count: 2
+seed_base: 985100
+seed_purpose: fresh_generation
+cpu_workers: 2
+num_cert_envs: 16
+num_render_envs: 16
+allow_unqualified: false
+notes: Canonical benchmark recipe configuration (CPU planning/inspection only without live owner flags).

@@ -1,0 +1,36 @@
+{
+  "schema_version": "benchmark_result_v1",
+  "record_id": "diffusion_dagger_pending",
+  "display_name": "Diffusion DAgger (future verified)",
+  "policy_family": "diffusion_dagger",
+  "environment_domain": "simulation",
+  "environment_profile": "m16_hybrid_legacy_overhead_v1",
+  "status": "pending",
+  "dataset": {
+    "base_dataset_id": "clean100_normal_only",
+    "corrective_dataset_id": null,
+    "note": "No physically qualified positive Diffusion DAgger dataset/checkpoint exists yet."
+  },
+  "model": {
+    "base_checkpoint_id": "diffusion_028000_ema",
+    "trainable_params": 293052524,
+    "execution_horizon": 8,
+    "n_obs_steps": 2
+  },
+  "training": {
+    "status": "pending",
+    "known_negative_ablation_note": "An earlier 512-step off-center fine-tune from 16K regressed on dev8 (control 4/8 strict, mix 3/8 strict vs frozen 16K 6/8 strict) due to ResNet18 BatchNorm batch-coupling (60 BN layers / 180 buffers drifted) and broad suffix sampling. Rolled back; never promoted to locked40.",
+    "passive_diagnostic_note": "A frozen D28 passive diagnostic on 8 fresh seeds (996500..996503, 996600..996603) scored 6/8 strict/RW+retreat (non-training diagnostic; training_permitted=false)."
+  },
+  "evaluation": {
+    "locked40": null,
+    "insert_after_verification_checklist": [
+      "Physically qualify teacher recovery macro on disjoint dev cohort (never locked40).",
+      "Freeze or properly handle ResNet18 BatchNorm running stats when mixing distributions.",
+      "Verify causal prev_cmd and zero leakage with scripts/verify_dataset.py.",
+      "Run paired dev8 / dev4 gate before promoting to locked40.",
+      "Append verified receipt SHA-256 and update status='verified'."
+    ]
+  },
+  "evidence_citations": []
+}

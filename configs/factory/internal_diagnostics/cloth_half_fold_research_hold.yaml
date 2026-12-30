@@ -1,0 +1,22 @@
+# HOLD / EXCLUDED FROM PUBLIC RELEASE (cloth prototype rev 550056d has NO root LICENSE).
+# Unqualified deformable research blueprint ONLY: requires MJWarp + Newton VBD coupler.
+# Hard-blocked on ov_physx, newton_steel, and newton_optix (when cameras enabled).
+schema_version: so101_factory_config_v1
+task_id: cloth_half_fold_v0
+generator_id: soft_mimic_bilinear_v0
+profile_id: canonical_n1
+environment_profile: m16_hybrid_legacy_overhead_v1
+physics_backend: newton_mjwarp
+renderer_variant: newton_warp
+resolution_hw: [480, 480]
+arm_layout_preset: tabletop_parallel_v1
+home_pose_preset: folded_home_v1
+category: nominal
+count: 1
+seed_base: 985500
+seed_purpose: fresh_generation
+cpu_workers: 1
+num_cert_envs: 1
+num_render_envs: 1
+allow_unqualified: true
+notes: Research HOLD only; excluded from public release and hard-blocked on rigid backends.

@@ -1,0 +1,505 @@
+{
+  "schema_version": "benchmark_result_v1",
+  "record_id": "diffusion_clean100_verified",
+  "display_name": "Diffusion (clean100, EMA)",
+  "policy_family": "diffusion",
+  "environment_domain": "simulation",
+  "environment_profile": "m16_hybrid_legacy_overhead_v1",
+  "status": "verified",
+  "dataset": {
+    "dataset_id": "clean100_normal_only",
+    "episodes": 100,
+    "frames": 82527,
+    "fps": 20,
+    "manifest_path": "manifests/clean100_manifest.json",
+    "sha256_manifest_path": "manifests/clean100_sha256_manifest.json",
+    "features_consumed": [
+      "observation.images.overview",
+      "observation.images.left_wrist",
+      "observation.images.right_wrist",
+      "observation.state (12D rad)"
+    ],
+    "eligible_anchor_count": 81827,
+    "drop_n_last_frames": 7,
+    "windowing": "native LeRobot H32 sampling with eligible anchors after dropping last 7 frames per episode; native boundary padding may occur",
+    "complete_unpadded_h32_windows_not_claimed": true
+  },
+  "model": {
+    "framework": "lerobot==0.7.1",
+    "architecture": "DiffusionPolicy (3x separate ResNet18 + SpatialSoftmax 32 + 1D UNet [512,1024,2048])",
+    "trainable_params": 293052524,
+    "total_safetensors_elements": 293081768,
+    "n_obs_steps": 2,
+    "horizon": 32,
+    "execution_horizon": 8,
+    "ddim_train_steps": 100,
+    "ddim_infer_steps": 10,
+    "resize_shape": [
+      256,
+      256
+    ],
+    "crop_ratio": 1.0,
+    "use_group_norm": false,
+    "ema": true
+  },
+  "training": {
+    "hardware": "Single workstation GPU (32 GiB class, local)",
+    "precision": "bf16",
+    "batch_size": 64,
+    "optimizer": "Adam(lr=1e-4, betas=[0.95,0.999], wd=1e-6, grad_clip=10.0)",
+    "seed": 1000,
+    "total_wall_s_to_32k_approx": 6536.5,
+    "peak_total_train_vram_mib_range": [
+      18034.0,
+      18455.0
+    ],
+    "sample_exposure_28k": {
+      "optimizer_updates": 28000,
+      "batch_size": 64,
+      "sampled_eligible_anchors": 1792000,
+      "eligible_anchors_per_pass": 81827,
+      "nominal_anchor_equivalent_epochs": 21.899861903772592,
+      "not_necessarily_complete_unpadded_h32_windows": true,
+      "same_demonstrations_not_compute_or_exposure_matched": true
+    }
+  },
+  "evaluation": {
+    "headline_metric": "rw_retreat (Relaxed Real-World-Style Simulation Success + 3s retreat bonus)",
+    "secondary_metrics": [
+      "strict1050",
+      "strict900",
+      "rw_basket"
+    ],
+    "locked40_note": "The same fixed 40 simulation seeds were reused for Diffusion checkpoint comparison and D28 selection; D28 is the best observed on reused40, not an untouched/blind heldout result. ACT32K is selected separately on dev4 before its locked40. Both use same demonstration corpus but different anchor selection/exposure and compute budgets.",
+    "locked40": [
+      {
+        "checkpoint_id": "diffusion_028000_ema",
+        "label": "Diffusion 28K EMA (best)",
+        "ema_model_sha256": "bdd5f5b41679a3a8e9077b39a1a8606767febe9639803a3716e2009465c98a3b",
+        "summary_sha256": "825f96b8c99d2b4f23d41a3a2c633f28a803992aba41bf779577404d2fa213b5",
+        "total_episodes": 40,
+        "execution_horizon": 8,
+        "n_obs_steps": 2,
+        "flow_seed": 0,
+        "flow_replicate": 0,
+        "eval_semantics_version": "dual_st900_st1050_rw1650_v2",
+        "training_segment": {
+          "segment_wall_s": 891.0,
+          "segment_wall_note": "midpoint estimate inside 24K->32K segment (log 12:53:02 -> 13:07:53 UTC)",
+          "cumulative_wall_s_approx": 5640.0,
+          "peak_total_train_vram_mib": 18050.0,
+          "schedule": "clean100_low_lr_tail_16k_32k_v1 (LR 1.866e-6 @ 28K)"
+        },
+        "rw_retreat": {
+          "passed": 28,
+          "nominal": 17,
+          "random": 11
+        },
+        "rw_basket": {
+          "passed": 28,
+          "nominal": 17,
+          "random": 11
+        },
+        "strict1050": {
+          "passed": 28,
+          "nominal": 17,
+          "random": 11
+        },
+        "strict900": {
+          "passed": 25,
+          "nominal": 15,
+          "random": 10
+        },
+        "minor_slip_retained_and_placed": 0,
+        "strict_stages": {
+          "pickup": 37,
+          "lift": 37,
+          "handover": 28,
+          "placement": 28
+        },
+        "rw_stages": {
+          "pickup": 37,
+          "lift": 37,
+          "handover": 28,
+          "basket_settled": 28,
+          "retreat_bonus": 28
+        },
+        "strict_failures": {
+          "stable_grasp_slip": 7,
+          "torque_guard": 2,
+          "carried_object_env_contact": 1,
+          "distractor_contact": 0,
+          "timeout": 2,
+          "other": 0
+        },
+        "rw_failures": {
+          "torque_guard": 2,
+          "carried_object_env_contact": 6,
+          "distractor_contact": 0,
+          "timeout": 4,
+          "other": 0
+        }
+      },
+      {
+        "checkpoint_id": "diffusion_016000_ema",
+        "label": "Diffusion 16K EMA",
+        "ema_model_sha256": "3b85cb7203671529e84a03437d9e6d80a1a570ee9166937d7c8a3666f35bfcfc",
+        "summary_sha256": "f62fbbc8d668c86ee3c78d23145b4eaae32fa5d856f6f4a2ddb949895baa125a",
+        "total_episodes": 40,
+        "execution_horizon": 8,
+        "n_obs_steps": 2,
+        "flow_seed": 0,
+        "flow_replicate": 0,
+        "eval_semantics_version": "dual_st900_st1050_rw1650_v2",
+        "training_segment": {
+          "segment_wall_s": 807.0,
+          "cumulative_wall_s_approx": 2938.0,
+          "peak_total_train_vram_mib": 18034.0,
+          "schedule": "native extended cosine 12.5K->16K (re-entry peak 1.2055e-5 -> 0)"
+        },
+        "rw_retreat": {
+          "passed": 26,
+          "nominal": 16,
+          "random": 10
+        },
+        "rw_basket": {
+          "passed": 26,
+          "nominal": 16,
+          "random": 10
+        },
+        "strict1050": {
+          "passed": 25,
+          "nominal": 15,
+          "random": 10
+        },
+        "strict900": {
+          "passed": 21,
+          "nominal": 12,
+          "random": 9
+        },
+        "minor_slip_retained_and_placed": 0,
+        "strict_stages": {
+          "pickup": 37,
+          "lift": 37,
+          "handover": 26,
+          "placement": 25
+        },
+        "rw_stages": {
+          "pickup": 37,
+          "lift": 37,
+          "handover": 27,
+          "basket_settled": 26,
+          "retreat_bonus": 26
+        },
+        "strict_failures": {
+          "stable_grasp_slip": 9,
+          "torque_guard": 1,
+          "carried_object_env_contact": 1,
+          "distractor_contact": 0,
+          "timeout": 4,
+          "other": 0
+        },
+        "rw_failures": {
+          "torque_guard": 2,
+          "carried_object_env_contact": 9,
+          "distractor_contact": 0,
+          "timeout": 3,
+          "other": 0
+        }
+      },
+      {
+        "checkpoint_id": "diffusion_032000_ema",
+        "label": "Diffusion 32K EMA",
+        "ema_model_sha256": "03cb00b6c20c4653bc9ded8d76d13088609f70e22406128b1e91f8f58244a8b4",
+        "summary_sha256": "4b5bddcb9e1e463b12c472ef7295acf0ebbdc4a8367fbac647e090e52ddcc695",
+        "total_episodes": 40,
+        "execution_horizon": 8,
+        "n_obs_steps": 2,
+        "flow_seed": 0,
+        "flow_replicate": 0,
+        "eval_semantics_version": "dual_st900_st1050_rw1650_v2",
+        "training_segment": {
+          "segment_wall_s": 1787.39,
+          "segment_wall_note": "full 24K->32K segment",
+          "cumulative_wall_s_approx": 6536.5,
+          "peak_total_train_vram_mib": 18050.0,
+          "schedule": "clean100_low_lr_tail_16k_32k_v1 (LR 0.0 @ 32K)"
+        },
+        "rw_retreat": {
+          "passed": 27,
+          "nominal": 15,
+          "random": 12
+        },
+        "rw_basket": {
+          "passed": 27,
+          "nominal": 15,
+          "random": 12
+        },
+        "strict1050": {
+          "passed": 25,
+          "nominal": 15,
+          "random": 10
+        },
+        "strict900": {
+          "passed": 22,
+          "nominal": 15,
+          "random": 7
+        },
+        "minor_slip_retained_and_placed": 0,
+        "strict_stages": {
+          "pickup": 36,
+          "lift": 36,
+          "handover": 26,
+          "placement": 25
+        },
+        "rw_stages": {
+          "pickup": 36,
+          "lift": 36,
+          "handover": 27,
+          "basket_settled": 27,
+          "retreat_bonus": 27
+        },
+        "strict_failures": {
+          "stable_grasp_slip": 8,
+          "torque_guard": 2,
+          "carried_object_env_contact": 0,
+          "distractor_contact": 0,
+          "timeout": 5,
+          "other": 0
+        },
+        "rw_failures": {
+          "torque_guard": 2,
+          "carried_object_env_contact": 7,
+          "distractor_contact": 0,
+          "timeout": 4,
+          "other": 0
+        }
+      },
+      {
+        "checkpoint_id": "diffusion_012500_ema",
+        "label": "Diffusion 12.5K EMA",
+        "ema_model_sha256": "2f49f5c73521b078e36de2a9d29b38648949bea4a575a28e5dcecfe299a0a860",
+        "summary_sha256": "444ec262671ec44b20aea85c29079ad4adf0301cc7b087fe5903f9cee11af138",
+        "total_episodes": 40,
+        "execution_horizon": 8,
+        "n_obs_steps": 2,
+        "flow_seed": 0,
+        "flow_replicate": 0,
+        "eval_semantics_version": "dual_st900_st1050_rw1650_v2",
+        "training_segment": {
+          "segment_wall_s": 2131.0,
+          "cumulative_wall_s_approx": 2131.0,
+          "peak_total_train_vram_mib": 18349.0,
+          "schedule": "initial cosine 0->12.5K (500 warmup, peak 1e-4 -> 0)"
+        },
+        "rw_retreat": {
+          "passed": 24,
+          "nominal": 14,
+          "random": 10
+        },
+        "rw_basket": {
+          "passed": 24,
+          "nominal": 14,
+          "random": 10
+        },
+        "strict1050": {
+          "passed": 21,
+          "nominal": 11,
+          "random": 10
+        },
+        "strict900": {
+          "passed": 19,
+          "nominal": 9,
+          "random": 10
+        },
+        "minor_slip_retained_and_placed": 1,
+        "strict_stages": {
+          "pickup": 28,
+          "lift": 28,
+          "handover": 21,
+          "placement": 21
+        },
+        "rw_stages": {
+          "pickup": 28,
+          "lift": 28,
+          "handover": 24,
+          "basket_settled": 24,
+          "retreat_bonus": 24
+        },
+        "strict_failures": {
+          "stable_grasp_slip": 4,
+          "torque_guard": 7,
+          "carried_object_env_contact": 0,
+          "distractor_contact": 2,
+          "timeout": 6,
+          "other": 0
+        },
+        "rw_failures": {
+          "torque_guard": 7,
+          "carried_object_env_contact": 3,
+          "distractor_contact": 2,
+          "timeout": 4,
+          "other": 0
+        }
+      }
+    ],
+    "paired_strict1050_comparisons": {
+      "28k_vs_16k": {
+        "both_pass": 22,
+        "neither_pass": 9,
+        "gained_count": 6,
+        "lost_count": 3,
+        "gained_seeds": [
+          5008,
+          5009,
+          5015,
+          5108,
+          5115,
+          5119
+        ],
+        "lost_seeds": [
+          5000,
+          5107,
+          5118
+        ]
+      },
+      "32k_vs_28k": {
+        "both_pass": 22,
+        "neither_pass": 9,
+        "gained_count": 3,
+        "lost_count": 6,
+        "gained_seeds": [
+          5000,
+          5107,
+          5114
+        ],
+        "lost_seeds": [
+          5008,
+          5009,
+          5010,
+          5103,
+          5106,
+          5109
+        ]
+      },
+      "28k_vs_12p5k": {
+        "both_pass": 18,
+        "neither_pass": 9,
+        "gained_count": 10,
+        "lost_count": 3,
+        "gained_seeds": [
+          5002,
+          5005,
+          5006,
+          5008,
+          5010,
+          5014,
+          5019,
+          5103,
+          5108,
+          5119
+        ],
+        "lost_seeds": [
+          5000,
+          5107,
+          5118
+        ]
+      }
+    },
+    "dev8": [
+      {
+        "id": "16k_h8",
+        "execution_horizon": 8,
+        "total_episodes": 8,
+        "strict900_passed": 6,
+        "strict1050_passed": 6,
+        "rw_retreat_passed": 6,
+        "rw_basket_passed": 6,
+        "wave_batch_infer_ms_mean": null,
+        "summary_sha256": "7d4ae8d63a8cd10bd69eb691a1c7d8d5d3b0fa7e0a471976115459df53add6dc"
+      },
+      {
+        "id": "16k_h4",
+        "execution_horizon": 4,
+        "total_episodes": 8,
+        "strict900_passed": 2,
+        "strict1050_passed": 2,
+        "rw_retreat_passed": 2,
+        "rw_basket_passed": 2,
+        "wave_batch_infer_ms_mean": null,
+        "summary_sha256": "9126f63db7bcbff142a64e04e2ed6ca530753d50547e1b39c56bf01f3074971b"
+      },
+      {
+        "id": "20k_h8",
+        "execution_horizon": 8,
+        "total_episodes": 8,
+        "strict900_passed": 5,
+        "strict1050_passed": 6,
+        "rw_retreat_passed": 6,
+        "rw_basket_passed": 6,
+        "wave_batch_infer_ms_mean": null,
+        "summary_sha256": "201680bbdf35989f66bca69573f5fc30ef7a72bc04a4ef08d77e33b1ba86f275"
+      },
+      {
+        "id": "24k_h8",
+        "execution_horizon": 8,
+        "total_episodes": 8,
+        "strict900_passed": 4,
+        "strict1050_passed": 4,
+        "rw_retreat_passed": 4,
+        "rw_basket_passed": 4,
+        "wave_batch_infer_ms_mean": null,
+        "summary_sha256": "4cdab69fca833fec4ebe378d9912f85333f248896e315d2cfc53228fe61c08c0"
+      },
+      {
+        "id": "28k_h8",
+        "execution_horizon": 8,
+        "total_episodes": 8,
+        "strict900_passed": 6,
+        "strict1050_passed": 6,
+        "rw_retreat_passed": 6,
+        "rw_basket_passed": 6,
+        "wave_batch_infer_ms_mean": null,
+        "summary_sha256": "225148858fedd3012cde67e7f4a4ee378f399a1afeed05fc39d63a0e39ab87a6"
+      },
+      {
+        "id": "32k_h8",
+        "execution_horizon": 8,
+        "total_episodes": 8,
+        "strict900_passed": 4,
+        "strict1050_passed": 5,
+        "rw_retreat_passed": 6,
+        "rw_basket_passed": 6,
+        "wave_batch_infer_ms_mean": null,
+        "summary_sha256": "07f6a1b837ade2091371679084f31e86d07acb0c036f101ce7b38492ea3467b0"
+      }
+    ]
+  },
+  "evidence_citations": [
+    {
+      "id": "eval_12p5k",
+      "receipt_sha256": "444ec262671ec44b20aea85c29079ad4adf0301cc7b087fe5903f9cee11af138",
+      "source_role": "locked40 summary"
+    },
+    {
+      "id": "eval_16k",
+      "receipt_sha256": "f62fbbc8d668c86ee3c78d23145b4eaae32fa5d856f6f4a2ddb949895baa125a",
+      "source_role": "locked40 summary"
+    },
+    {
+      "id": "eval_28k_retry1",
+      "receipt_sha256": "825f96b8c99d2b4f23d41a3a2c633f28a803992aba41bf779577404d2fa213b5",
+      "source_role": "locked40 summary (best)"
+    },
+    {
+      "id": "eval_32k",
+      "receipt_sha256": "4b5bddcb9e1e463b12c472ef7295acf0ebbdc4a8367fbac647e090e52ddcc695",
+      "source_role": "locked40 summary"
+    }
+  ],
+  "publication_projection": {
+    "native_performance_fields_withheld": true,
+    "original_private_record_sha256": "88aa74f71b9c8da4e66d987de432be175844e2fdc054204dcdddc0027282630c",
+    "scope": "Accuracy/task/validation summary only; native software timing, hardware utilization and latency withheld. Not the original immutable receipt. Training-only metadata retained."
+  }
+}

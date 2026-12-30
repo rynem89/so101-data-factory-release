@@ -1,0 +1,22 @@
+# Qualified LeRobot training & PolicyWire serving environment versions (Python 3.12.16)
+# Isolated from Isaac Lab 3.1 simulation env due to torch / numpy / pyarrow version separation.
+
+lerobot==0.7.1
+torch==2.15.0
+torchvision==0.29.2
+diffusers==0.39.0
+transformers==5.22.2
+accelerate==1.16.0
+safetensors==0.8.0
+av==15.1.0
+torchcodec==0.17.0
+pyarrow==26.0.1
+datasets==5.2.0
+huggingface-hub==1.33.0
+numpy==2.5.5
+scipy==1.18.1
+einops==0.8.2
+opencv-python-headless==4.14.0.94
+pillow==13.0.0
+draccus==0.11.6
+packaging==26.4

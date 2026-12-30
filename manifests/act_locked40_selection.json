@@ -1,0 +1,173 @@
+{
+  "schema": "act_multistage_locked40_selection_v1",
+  "status": "selected",
+  "locked40_untouched_at_selection": true,
+  "checkpoint_files_verified": true,
+  "diagnostic_only": false,
+  "candidate_paths_relative_to_evidence_root": [
+    [
+      "b8_8k_live_v1/owner_receipt.json",
+      "b8_8k_prefix_live_v1/receipt.json",
+      "b8_8k_prefix_live_v1.exit.json",
+      "b8_8k_dev4_live_v1/receipt.json",
+      "b8_8k_dev4_live_v1.exit.json"
+    ],
+    [
+      "b8_16k_live_v1/owner_receipt.json",
+      "b8_16k_prefix_live_v1/receipt.json",
+      "b8_16k_prefix_live_v1.exit.json",
+      "b8_16k_dev4_live_v1/receipt.json",
+      "b8_16k_dev4_live_v1.exit.json"
+    ],
+    [
+      "b8_24k_live_v1/owner_receipt.json",
+      "b8_24k_prefix_live_v1/receipt.json",
+      "b8_24k_prefix_live_v1.exit.json",
+      "b8_24k_dev4_live_v1/receipt.json",
+      "b8_24k_dev4_live_v1.exit.json"
+    ],
+    [
+      "b8_28k_live_v1/owner_receipt.json",
+      "b8_28k_prefix_live_v1/receipt.json",
+      "b8_28k_prefix_live_v1.exit.json",
+      "b8_28k_dev4_live_v1/receipt.json",
+      "b8_28k_dev4_live_v1.exit.json"
+    ],
+    [
+      "b8_32k_live_v1/owner_receipt.json",
+      "b8_32k_prefix_live_v1/receipt.json",
+      "b8_32k_prefix_live_v1.exit.json",
+      "b8_32k_dev4_live_v1/receipt.json",
+      "b8_32k_dev4_live_v1.exit.json"
+    ]
+  ],
+  "selector_source_sha256": "b6e032b6eafd722455eab38cb67212aa8b4f45c0208592b0d23f8fb2cabfe6fc",
+  "primary_metric": "RW1650 basket settled AND retreat_bonus",
+  "secondary_metric": "strict1050",
+  "ranking_rule": "RW1650 with retreat, strict1050, RW basket-only-inclusive, RW basket/handover/lift/pickup, strict placement/handover/lift/pickup, fewer guards, earlier step on exact tie",
+  "milestones": [
+    {
+      "step": 8000,
+      "owner_sha": "54501922aaba205102a67271d5e453ed6e5688f19d4eec93e656cae33bfec1c5",
+      "checkpoint_sha": "227ba897903d56a4440ded7dca013cae7760de9da2513fb7ebdfe15c36152e67",
+      "prefix_sha": "317ab808a1ad7fff4ab34b33086ca1c89c7870aef60063bca3ec11da5e25b163",
+      "prefix_exit_sha": "b814cee93bad223ea4a4547711fc1413d3ad859435914c6b7506b107bd3881ad",
+      "prefix_status": "prefix_pass",
+      "dev_rank": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -2
+      ],
+      "dev_sha": "40e3597cf13c679c5aa33e95c63e96462f96b787b7bfa70b3a014c531a7fea68",
+      "dev_exit_sha": "21f38d1cfd184843a6349eef8527658bd72c389797529f45c6f5e545777a1904"
+    },
+    {
+      "step": 16000,
+      "owner_sha": "0e82c4e6886c8237ef8957b86344b39572dffd71e358b1d9500a2682ad3ee4cd",
+      "checkpoint_sha": "89b7a78ab8e32ba559ee74ea32eb328b9fa084ee00d77055313f13ec2ad8eee6",
+      "prefix_sha": "57e1b0f58679f6854a2703cf8f07a1c295da2d34c74c274d4160a9fa53002817",
+      "prefix_exit_sha": "0329f1cf00825785b531de922847be1bd1d9e3000c194f14b05746dcbd442cc2",
+      "prefix_status": "prefix_pass",
+      "dev_rank": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -1
+      ],
+      "dev_sha": "dd97f14724993a66f75a3c3154c78a4f73e84516e6677ba009a936492985d808",
+      "dev_exit_sha": "9c610bbfac135c15f47224c2a8e4a38e021c406b972d6c879d0af4339eb6f255"
+    },
+    {
+      "step": 24000,
+      "owner_sha": "8a4057f37921f1371a2a2270a6051efb0cb2d89bdcfa4f963cf2a6acce7c4eb6",
+      "checkpoint_sha": "d1266f5ea2d69996d2e401584eda1e3104414316fb1c9468aaf7af342ff960b4",
+      "prefix_sha": "4a092aaef9c497dd3ac2e49fe0c4261c40cc61003f7b929297935310f84c937f",
+      "prefix_exit_sha": "432c3df6736938754523c13d5b97bce8989c32b2e29938cb2d15b7b07545a2e7",
+      "prefix_status": "prefix_pass",
+      "dev_rank": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "dev_sha": "2fdad71d76edfac54ba5f7d29599426dfd65da16dd47f6b3343d1b33f2bdd9ee",
+      "dev_exit_sha": "f9b30f41b49439217b25a5c7b969220feed57ec26deb86fe25ac247641a0bf78"
+    },
+    {
+      "step": 28000,
+      "owner_sha": "f09088d87ff12109d73cfe30bb45ea0f39169a41cba53cbdb3f18ebaf0c5fda2",
+      "checkpoint_sha": "914f507a9df35c771794e30381d624c66903cc122cd99e48211f08f11f06e73d",
+      "prefix_sha": "876542cc20563e8a0d10bedac70bb3828f99e9ce6ad8baaa62702990ffcf7247",
+      "prefix_exit_sha": "9756a5fac6e106b4a6d86d5caaa0c16bee8365e8a6714d0f7b94c7eaff3ed30d",
+      "prefix_status": "prefix_pass",
+      "dev_rank": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        -1
+      ],
+      "dev_sha": "9c9fb7c5f30c7d1914f70e49a56f55e61a951c9af252ea2c7ad6e6770c8d8bff",
+      "dev_exit_sha": "63db53f42a47f65cc85ff40d084bb1c3b30bc1272478f3e3ac79b1518b99105d"
+    },
+    {
+      "step": 32000,
+      "owner_sha": "362f1daa46d0e2e7826e50adc78730d9a41aa34c517970e4a7af6041f170c134",
+      "checkpoint_sha": "5fb5028944e2c2ba5b2593d870737ea9b314f8d893b7141364abde1ca62cf2a5",
+      "prefix_sha": "40f19511a6ddd8b6e6b72af3120a7575bf60d0d1a16366638ca4126810efbb58",
+      "prefix_exit_sha": "f9b2fb56af053151aff61d50837073eca28f7b5d047ecf35162cce183da77465",
+      "prefix_status": "prefix_pass",
+      "dev_rank": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        -1
+      ],
+      "dev_sha": "c1c99d55d23c9de532b9cb3983f03fdbef9239d7439de2bbabda0863f7b4dd6f",
+      "dev_exit_sha": "24c4a03f2e953d263bdaa436ce859c35b53c8a6e7b6767d804128aefe89e0fe0"
+    }
+  ],
+  "selected_step": 32000,
+  "selected_checkpoint_sha": "5fb5028944e2c2ba5b2593d870737ea9b314f8d893b7141364abde1ca62cf2a5",
+  "selected_owner_sha": "362f1daa46d0e2e7826e50adc78730d9a41aa34c517970e4a7af6041f170c134"
+}

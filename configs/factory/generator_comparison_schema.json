@@ -1,0 +1,163 @@
+{
+  "schema_version": "so101_generator_benchmark_v2",
+  "title": "SO-101 Data Factory Matched Trajectory-Generator Comparison Receipt (v2)",
+  "description": "Strict fail-closed schema for comparing replaceable trajectory generators under identical task, scene_digest, embodiment_digest, seed_list_sha256, acceptance_criteria_id, physics_backend, renderer_variant, resolution_hw, export_contract_version, hardware_gpu, timing_boundary, eval_split, and parallelism. Duplicate generator_ids/receipts, empty/invalid metrics, tampered SHA-256 digests, and relabeled historical composites are strictly refused.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "receipt_id",
+    "receipt_sha256",
+    "generator_id",
+    "generator_family",
+    "evidence_status",
+    "task_id",
+    "scene_digest",
+    "embodiment_digest",
+    "seed_list_sha256",
+    "acceptance_criteria_id",
+    "physics_backend",
+    "renderer_variant",
+    "resolution_hw",
+    "export_contract_version",
+    "hardware_gpu",
+    "timing_boundary",
+    "eval_split",
+    "num_cert_envs",
+    "num_render_envs",
+    "cpu_workers",
+    "provenance",
+    "metrics"
+  ],
+  "properties": {
+    "schema_version": { "const": "so101_generator_benchmark_v2" },
+    "receipt_id": { "type": "string", "minLength": 4 },
+    "receipt_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "generator_id": { "type": "string", "minLength": 1 },
+    "generator_family": {
+      "type": "string",
+      "enum": [
+        "schedulegen_milp",
+        "scripted_ik_spline",
+        "soft_mimic_bilinear",
+        "isaaclab_mimic",
+        "skillgen_curobo",
+        "robotwin_mllm",
+        "other"
+      ]
+    },
+    "evidence_status": {
+      "type": "string",
+      "enum": ["historical_measured", "matched_live_measured", "cpu_only_plan", "unqualified_placeholder"]
+    },
+    "task_id": { "type": "string", "minLength": 1 },
+    "scene_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "embodiment_digest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "seed_list_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "acceptance_criteria_id": { "type": "string", "minLength": 1 },
+    "physics_backend": { "type": "string", "minLength": 1 },
+    "renderer_variant": { "type": "string", "minLength": 1 },
+    "resolution_hw": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 32, "maximum": 1024 },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "export_contract_version": { "type": "string", "minLength": 1 },
+    "hardware_gpu": { "type": "string", "minLength": 1 },
+    "timing_boundary": { "type": "string", "minLength": 1 },
+    "eval_split": { "type": "string", "minLength": 1 },
+    "num_cert_envs": { "type": "integer", "minimum": 1 },
+    "num_render_envs": { "type": "integer", "minimum": 1 },
+    "cpu_workers": { "type": "integer", "minimum": 1 },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "stage1_receipt_sha256",
+        "stage2_receipt_sha256",
+        "eval_receipt_sha256",
+        "owner_receipt_sha256",
+        "robot_usd_sha256",
+        "cohort_id",
+        "is_historical_composite",
+        "recorded_utc"
+      ],
+      "properties": {
+        "stage1_receipt_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "stage2_receipt_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "eval_receipt_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "owner_receipt_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "robot_usd_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+        "cohort_id": { "type": "string", "minLength": 1 },
+        "is_historical_composite": { "type": "boolean" },
+        "recorded_utc": { "type": "string", "minLength": 1 },
+        "evidence_files": {
+          "type": "object",
+          "description": "Optional on-disk owner-produced evidence artifact paths required for official ranking (rehashed and verified against provenance SHA-256 digests).",
+          "required": [
+            "owner_receipt_path",
+            "stage1_receipt_path",
+            "stage2_receipt_path",
+            "eval_receipt_path",
+            "robot_usd_path"
+          ],
+          "properties": {
+            "owner_receipt_path": { "type": "string", "minLength": 1 },
+            "stage1_receipt_path": { "type": "string", "minLength": 1 },
+            "stage2_receipt_path": { "type": "string", "minLength": 1 },
+            "eval_receipt_path": { "type": "string", "minLength": 1 },
+            "robot_usd_path": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "required": [
+        "exported_episodes",
+        "end_to_end_wall_s",
+        "certified_demos_per_min",
+        "peak_total_vram_mib",
+        "physical_attempts",
+        "physical_accepted",
+        "rejection_rate",
+        "mean_episode_ticks",
+        "diffusion_rw_retreat_success",
+        "diffusion_rw_retreat_numerator",
+        "diffusion_rw_retreat_denominator"
+      ],
+      "properties": {
+        "exported_episodes": { "type": "integer", "minimum": 1 },
+        "end_to_end_wall_s": { "type": "number", "exclusiveMinimum": 0 },
+        "certified_demos_per_min": { "type": "number", "exclusiveMinimum": 0 },
+        "peak_total_vram_mib": { "type": "number", "exclusiveMinimum": 0 },
+        "physical_attempts": { "type": "integer", "minimum": 1 },
+        "physical_accepted": { "type": "integer", "minimum": 0 },
+        "rejection_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "mean_episode_ticks": { "type": "number", "exclusiveMinimum": 0 },
+        "cpu_planned_count": { "type": ["integer", "null"], "minimum": 0 },
+        "diffusion_rw_retreat_success": { "type": "number", "minimum": 0, "maximum": 1 },
+        "diffusion_rw_retreat_numerator": { "type": "integer", "minimum": 0 },
+        "diffusion_rw_retreat_denominator": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "citation": { "type": "string" },
+    "notes": { "type": "string" }
+  },
+  "matching_keys": [
+    "task_id",
+    "scene_digest",
+    "embodiment_digest",
+    "seed_list_sha256",
+    "acceptance_criteria_id",
+    "physics_backend",
+    "renderer_variant",
+    "resolution_hw",
+    "export_contract_version",
+    "hardware_gpu",
+    "timing_boundary",
+    "eval_split",
+    "num_cert_envs",
+    "num_render_envs",
+    "cpu_workers"
+  ]
+}

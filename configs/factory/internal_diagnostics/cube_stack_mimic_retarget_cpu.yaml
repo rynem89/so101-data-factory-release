@@ -1,0 +1,19 @@
+# Pure-CPU MimicGen-style SE(3) subtask retargeting example (synthetic scripted ref demo)
+# Not human teleop; upstream isaaclab==3.1.0 PoseUtils bugs keep isaaclab_mimic_adapter blocked.
+schema_version: so101_factory_config_v1
+task_id: cube_stack_v1
+generator_id: mimic_se3_retarget_cpu_v1
+profile_id: cpu_dev_only
+environment_profile: m16_hybrid_legacy_overhead_v1
+physics_backend: none
+renderer_variant: none
+resolution_hw: [256, 256]
+arm_layout_preset: tabletop_parallel_v1
+home_pose_preset: folded_home_v1
+category: randomized
+count: 2
+seed_base: 985400
+seed_purpose: fresh_generation
+cpu_workers: 2
+allow_unqualified: true
+notes: Bounded CPU SE(3) retargeting candidate; no GPU certification or matched ranking claim.

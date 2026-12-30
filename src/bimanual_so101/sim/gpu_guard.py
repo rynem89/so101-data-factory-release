@@ -1,0 +1,648 @@
+"""GPU ownership guards, flock locking, strict resource telemetry, and PGID-safe subprocess owner.
+
+Never allocates CUDA memory, never signals external processes, and never acquires
+the GPU lock unless called inside an explicit ``--execute --explicit-go`` path.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import fcntl
+import json
+import math
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+DEFAULT_GPU_LOCK_PATH = "/tmp/so101_gpu_verify.lock"
+DEFAULT_MAX_TOTAL_VRAM_MIB: float = 28_672.0
+DEFAULT_MAX_IDLE_VRAM_MIB: float = 4_096.0
+DEFAULT_MIN_ADMISSION_RAM_GIB: float = 16.0
+DEFAULT_HARD_MIN_RAM_GIB: float = 6.0
+_CONFLICT_TOKENS = ("lerobot-train", "lerobot_train", "train_act.py", "train_diffusion.py")
+
+
+class InterruptFlag:
+    """Signal flag translating ``SIGTERM`` / ``SIGINT`` into deterministic owner holds."""
+
+    def __init__(self) -> None:
+        self.signum: int | None = None
+
+    def handler(self, signum: int, _frame: Any) -> None:
+        self.signum = int(signum)
+
+    def check(self) -> None:
+        if self.signum is not None:
+            raise InterruptedError(f"owner interrupted by signal {self.signum}")
+
+
+class WorkerExecutionError(RuntimeError):
+    """Raised by ``dispatch_isolated_worker`` preserving exact child returncode and result."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        returncode: int,
+        stdout_tail: str = "",
+        stderr_tail: str = "",
+        worker_result: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.returncode = int(returncode)
+        self.stdout_tail = stdout_tail
+        self.stderr_tail = stderr_tail
+        self.worker_result = worker_result
+
+
+def read_host_available_ram_gib(meminfo_path: Path = Path("/proc/meminfo")) -> float:
+    """Fail-closed reader of ``MemAvailable`` in GiB from ``/proc/meminfo``."""
+    text = Path(meminfo_path).read_text(encoding="utf-8")
+    for line in text.splitlines():
+        if line.startswith("MemAvailable:"):
+            parts = line.split()
+            if len(parts) >= 2:
+                val_kb = float(parts[1])
+                if math.isfinite(val_kb) and val_kb >= 0.0:
+                    return val_kb / (1024.0 * 1024.0)
+            raise RuntimeError(f"Invalid MemAvailable entry in {meminfo_path}: {line!r}")
+    raise RuntimeError(f"MemAvailable unavailable in {meminfo_path}")
+
+
+def read_shm_used_mib(shm_dir: Path = Path("/dev/shm")) -> float:
+    """Fail-closed reader of ``/dev/shm`` used bytes in MiB via ``os.statvfs``."""
+    st = os.statvfs(str(shm_dir))
+    used_bytes = max(0, (st.f_blocks - st.f_bavail) * st.f_frsize)
+    return float(used_bytes) / (1024.0 * 1024.0)
+
+
+def query_total_gpu_vram_mib_strict(
+    nvidia_smi_bin: str = "nvidia-smi",
+    timeout_s: float = 5.0,
+) -> float:
+    """Fail-closed single-GPU VRAM reading in MiB (raises on any telemetry failure)."""
+    proc = subprocess.run(
+        [str(nvidia_smi_bin), "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+        capture_output=True,
+        text=True,
+        timeout=float(timeout_s),
+        check=False,
+    )
+    if proc.returncode != 0:
+        tail = (proc.stderr or proc.stdout or "").strip()[-240:]
+        raise RuntimeError(f"nvidia-smi exited {proc.returncode}: {tail}")
+    lines = [ln.strip() for ln in (proc.stdout or "").splitlines() if ln.strip()]
+    if len(lines) != 1:
+        raise RuntimeError(f"Expected single-GPU telemetry line, got {len(lines)}: {lines!r}")
+    val = float(lines[0])
+    if not math.isfinite(val) or val < 0.0:
+        raise RuntimeError(f"Invalid GPU VRAM telemetry value: {lines[0]!r}")
+    return val
+
+
+def reap_owned_child_group(
+    child: subprocess.Popen[Any],
+    *,
+    term_seconds: float = 5.0,
+    kill_seconds: float = 3.0,
+) -> bool:
+    """Terminate ONLY ``child.pid``'s dedicated session process group and verify full exit."""
+
+    def _group_present() -> bool:
+        try:
+            os.killpg(child.pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
+
+    if not _group_present():
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            child.wait(timeout=float(kill_seconds))
+        return child.poll() is not None
+
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(child.pid, signal.SIGTERM)
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        child.wait(timeout=float(term_seconds))
+
+    deadline = time.monotonic() + float(term_seconds)
+    while _group_present() and time.monotonic() < deadline:
+        time.sleep(0.05)
+
+    if _group_present():
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(child.pid, signal.SIGKILL)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            child.wait(timeout=float(kill_seconds))
+        k_deadline = time.monotonic() + float(kill_seconds)
+        while _group_present() and time.monotonic() < k_deadline:
+            time.sleep(0.05)
+
+    return child.poll() is not None and not _group_present()
+
+
+def await_gpu_idle(
+    flag: InterruptFlag,
+    deadline: float,
+    *,
+    max_seconds: float = 30.0,
+    max_idle_vram_mib: float = DEFAULT_MAX_IDLE_VRAM_MIB,
+    min_ram_gib: float = DEFAULT_MIN_ADMISSION_RAM_GIB,
+    vram_fn: Callable[[], float] | None = None,
+    ram_fn: Callable[[], float] | None = None,
+    check_interrupt: bool = True,
+    poll_interval_s: float = 0.5,
+) -> tuple[float, float]:
+    """Wait until VRAM & RAM return to idle admission thresholds or fail closed."""
+    q_vram = query_total_gpu_vram_mib_strict if vram_fn is None else vram_fn
+    q_ram = read_host_available_ram_gib if ram_fn is None else ram_fn
+    end = min(float(deadline), time.monotonic() + float(max_seconds))
+    while True:
+        if check_interrupt:
+            flag.check()
+        vram = float(q_vram())
+        ram = float(q_ram())
+        if vram < float(max_idle_vram_mib) and ram >= float(min_ram_gib):
+            return vram, ram
+        if time.monotonic() >= end:
+            raise TimeoutError(
+                f"Owned resource release not verified before deadline "
+                f"(vram={vram:.1f} MiB, need < {max_idle_vram_mib:.1f}; ram={ram:.2f} GiB, need >= {min_ram_gib:.2f})"
+            )
+        time.sleep(float(poll_interval_s))
+
+
+def detect_conflicting_gpu_training_processes(
+    *,
+    ps_runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> list[dict[str, Any]]:
+    """Read-only ``ps`` scan detecting active LeRobot or simulator GPU training processes."""
+    try:
+        proc = ps_runner(
+            ["ps", "-eo", "pid,cmd"],
+            capture_output=True,
+            text=True,
+            timeout=5.0,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return []
+    if proc.returncode != 0:
+        return []
+
+    my_pid = os.getpid()
+    parent_pid = os.getppid()
+    conflicts: list[dict[str, Any]] = []
+    for raw_line in proc.stdout.splitlines()[1:]:
+        line = raw_line.strip()
+        if not line:
+            continue
+        parts = line.split(None, 1)
+        if len(parts) < 2:
+            continue
+        try:
+            pid = int(parts[0])
+        except ValueError:
+            continue
+        if pid in (my_pid, parent_pid):
+            continue
+        cmd = parts[1]
+        low = cmd.lower()
+        if (
+            "grep " in low
+            or "pytest" in low
+            or "verify_policy_and_dataset_compat" in low
+            or ("run_newton_policy_eval_and_train.py" in low and "--mode eval" in low)
+        ):
+            continue
+        if any(tok in low for tok in _CONFLICT_TOKENS) and (
+            "python" in low or "lerobot-train" in low or "train_m8_local" in low
+        ):
+            conflicts.append({"pid": pid, "cmd_preview": cmd[:200]})
+    return conflicts
+
+
+def enforce_live_gpu_guards(
+    *,
+    execute: bool,
+    explicit_go: bool,
+    device: str = "cuda:0",
+    lock_path: str = DEFAULT_GPU_LOCK_PATH,
+    check_conflicts: bool = True,
+    require_offline: bool = False,
+    ps_runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> dict[str, Any]:
+    """Fail-closed GPU guard evaluated before any live simulator/render/policy launch."""
+    if not execute:
+        return {"mode": "plan_only", "allowed": True, "gpu_guard_checked": False, "lock_path": lock_path}
+
+    if not explicit_go:
+        raise PermissionError(
+            "BLOCKED: --execute requires --explicit-go after exclusive GPU release from any other GPU job."
+        )
+
+    if require_offline and (
+        os.environ.get("HF_HUB_OFFLINE") != "1" or os.environ.get("TRANSFORMERS_OFFLINE") != "1"
+    ):
+        raise PermissionError(
+            "BLOCKED: live execution requires HF_HUB_OFFLINE=1 and TRANSFORMERS_OFFLINE=1."
+        )
+
+    dev = str(device).strip().lower()
+    if dev.startswith("cuda") and os.environ.get("CUDA_VISIBLE_DEVICES") == "":
+        raise PermissionError(
+            f"BLOCKED: device={device!r} requested while CUDA_VISIBLE_DEVICES is explicitly empty (''). "
+            "Do not override CPU-only safety mode until GPU is released."
+        )
+
+    conflicts: list[dict[str, Any]] = []
+    if check_conflicts and dev.startswith("cuda"):
+        conflicts = detect_conflicting_gpu_training_processes(ps_runner=ps_runner)
+        if conflicts:
+            summary = ", ".join(f"pid={c['pid']}" for c in conflicts)
+            raise PermissionError(
+                f"BLOCKED: conflicting active training process(es) detected ({summary}). "
+                "Wait until other GPU training jobs exit and release the GPU lock."
+            )
+
+    return {
+        "mode": "execute_authorized",
+        "allowed": True,
+        "gpu_guard_checked": True,
+        "device": device,
+        "lock_path": lock_path,
+        "conflicts_found": len(conflicts),
+    }
+
+
+@contextlib.contextmanager
+def acquire_gpu_lock(
+    lock_path: str = DEFAULT_GPU_LOCK_PATH,
+    *,
+    timeout_s: float = 60.0,
+    poll_interval_s: float = 0.25,
+) -> Iterator[str]:
+    """Acquire non-blocking ``fcntl.flock`` with bounded timeout (live execute paths only)."""
+    path = Path(lock_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(str(path), os.O_CREAT | os.O_RDWR, 0o644)
+    deadline = time.monotonic() + float(timeout_s)
+    acquired = False
+    try:
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                acquired = True
+                break
+            except BlockingIOError as exc:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"Timed out waiting {timeout_s:.1f}s for GPU lock {path}") from exc
+                time.sleep(poll_interval_s)
+        yield str(path)
+    finally:
+        if acquired:
+            with contextlib.suppress(OSError):
+                fcntl.flock(fd, fcntl.LOCK_UN)
+        with contextlib.suppress(OSError):
+            os.close(fd)
+
+
+def run_owned_gpu_subprocess(
+    cmd: Sequence[str],
+    *,
+    lock_path: str | Path = DEFAULT_GPU_LOCK_PATH,
+    lock_timeout_s: float = 60.0,
+    wall_s: float = 3600.0,
+    cap_vram_mib: float = DEFAULT_MAX_TOTAL_VRAM_MIB,
+    max_idle_vram_mib: float = DEFAULT_MAX_IDLE_VRAM_MIB,
+    min_admission_ram_gib: float = DEFAULT_MIN_ADMISSION_RAM_GIB,
+    hard_min_ram_gib: float = DEFAULT_HARD_MIN_RAM_GIB,
+    poll_interval_s: float = 0.5,
+    env: Mapping[str, str] | None = None,
+    cwd: str | Path | None = None,
+    log_path: str | Path | None = None,
+    require_offline: bool = True,
+    require_idle_release: bool = True,
+    post_idle_timeout_s: float = 30.0,
+    vram_fn: Callable[[], float] | None = None,
+    ram_fn: Callable[[], float] | None = None,
+    ps_runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+    check_conflicts: bool = True,
+    device: str = "cuda:0",
+    owner_pid_env_key: str = "SO101_OWNER_PID",
+) -> dict[str, Any]:
+    """Run one owned child subprocess under exclusive flock, admission checks, caps, and PGID reaping.
+
+    Returns a telemetry dict with ``status`` (``"pass"`` or ``"hold"``), ``exit_code``,
+    ``idle_vram_mib``, ``peak_vram_mib``, ``min_host_ram_gib``, ``after_vram_mib``,
+    ``after_host_ram_gib``, ``wall_s``, ``cleanup_completed``, ``owner_signal``, and ``error``.
+    """
+    enforce_live_gpu_guards(
+        execute=True,
+        explicit_go=True,
+        device=device,
+        lock_path=str(lock_path),
+        check_conflicts=check_conflicts,
+        require_offline=require_offline,
+        ps_runner=ps_runner,
+    )
+    q_vram = query_total_gpu_vram_mib_strict if vram_fn is None else vram_fn
+    q_ram = read_host_available_ram_gib if ram_fn is None else ram_fn
+
+    result: dict[str, Any] = {
+        "status": "hold",
+        "exit_code": None,
+        "idle_vram_mib": None,
+        "peak_vram_mib": 0.0,
+        "min_host_ram_gib": None,
+        "after_vram_mib": None,
+        "after_host_ram_gib": None,
+        "wall_s": 0.0,
+        "pgid_reaped": False,
+        "post_idle_verified": None,
+        "post_idle_error": None,
+        "cleanup_completed": False,
+        "owner_signal": None,
+        "lock_path": str(lock_path),
+        "cap_vram_mib": float(cap_vram_mib),
+        "error": None,
+    }
+    flag = InterruptFlag()
+    prev_handlers = {sig: signal.signal(sig, flag.handler) for sig in (signal.SIGTERM, signal.SIGINT)}
+    t0 = time.monotonic()
+    deadline = t0 + float(wall_s)
+    peak_vram = 0.0
+    min_ram = float("inf")
+    child: subprocess.Popen[Any] | None = None
+    log_fh = None
+
+    try:
+        with acquire_gpu_lock(str(lock_path), timeout_s=float(lock_timeout_s)):
+            flag.check()
+            idle_vram = float(q_vram())
+            idle_ram = float(q_ram())
+            result["idle_vram_mib"] = idle_vram
+            peak_vram = idle_vram
+            min_ram = idle_ram
+            if idle_vram >= float(max_idle_vram_mib):
+                raise RuntimeError(
+                    f"GPU not idle at admission: {idle_vram:.1f} MiB >= {max_idle_vram_mib:.1f} MiB"
+                )
+            if idle_ram < float(min_admission_ram_gib):
+                raise RuntimeError(
+                    f"Host RAM below admission floor: {idle_ram:.2f} GiB < {min_admission_ram_gib:.2f} GiB"
+                )
+
+            child_env = dict(os.environ)
+            if env:
+                child_env.update({str(k): str(v) for k, v in env.items()})
+            child_env[owner_pid_env_key] = str(os.getpid())
+            child_env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+            child_env.setdefault("SO101_IDLE_MIB", f"{idle_vram:.3f}")
+
+            stdout_target: Any = None
+            stderr_target: Any = None
+            if log_path is not None:
+                lp = Path(log_path)
+                lp.parent.mkdir(parents=True, exist_ok=True)
+                log_fh = lp.open("x", encoding="utf-8")
+                stdout_target = log_fh
+                stderr_target = subprocess.STDOUT
+
+            child = subprocess.Popen(
+                list(cmd),
+                env=child_env,
+                cwd=str(cwd) if cwd is not None else None,
+                stdout=stdout_target,
+                stderr=stderr_target,
+                start_new_session=True,
+            )
+            primary_exc: Exception | None = None
+            try:
+                while child.poll() is None:
+                    flag.check()
+                    v_now = float(q_vram())
+                    r_now = float(q_ram())
+                    peak_vram = max(peak_vram, v_now)
+                    min_ram = min(min_ram, r_now)
+                    if v_now > float(cap_vram_mib):
+                        raise RuntimeError(f"Total GPU VRAM cap exceeded: {v_now:.1f} > {cap_vram_mib:.1f} MiB")
+                    if r_now < float(hard_min_ram_gib):
+                        raise RuntimeError(f"Host RAM hard floor breached: {r_now:.2f} < {hard_min_ram_gib:.2f} GiB")
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(f"Owned subprocess exceeded wall budget ({wall_s:.1f} s)")
+                    time.sleep(float(poll_interval_s))
+                flag.check()
+                result["exit_code"] = int(child.returncode)
+                if int(child.returncode) != 0:
+                    raise RuntimeError(f"Owned child exited non-zero: {child.returncode}")
+            except Exception as exc:
+                primary_exc = exc
+            finally:
+                # Reap owned PGID and verify post-idle release BEFORE releasing flock.
+                cleaned = reap_owned_child_group(child)
+                result["pgid_reaped"] = cleaned
+                if require_idle_release:
+                    try:
+                        after_v, after_r = await_gpu_idle(
+                            flag,
+                            time.monotonic() + float(post_idle_timeout_s),
+                            max_seconds=float(post_idle_timeout_s),
+                            max_idle_vram_mib=max_idle_vram_mib,
+                            min_ram_gib=min_admission_ram_gib,
+                            vram_fn=q_vram,
+                            ram_fn=q_ram,
+                            check_interrupt=False,
+                            poll_interval_s=min(0.5, float(poll_interval_s)),
+                        )
+                        result["after_vram_mib"] = after_v
+                        result["after_host_ram_gib"] = after_r
+                        result["post_idle_verified"] = True
+                        peak_vram = max(peak_vram, after_v)
+                        min_ram = min(min_ram, after_r)
+                    except Exception as idle_exc:
+                        result["post_idle_verified"] = False
+                        result["post_idle_error"] = f"{type(idle_exc).__name__}: {idle_exc}"
+                result["cleanup_completed"] = bool(
+                    cleaned and (not require_idle_release or result["post_idle_verified"] is True)
+                )
+
+            if primary_exc is not None:
+                raise primary_exc
+            if not result["cleanup_completed"]:
+                raise RuntimeError(
+                    result["post_idle_error"] or "Owned child PGID cleanup or post-idle verification failed"
+                )
+            result["status"] = "pass"
+    except Exception as exc:
+        result["status"] = "hold"
+        result["error"] = f"{type(exc).__name__}: {exc}"
+    finally:
+        if log_fh is not None:
+            with contextlib.suppress(OSError):
+                log_fh.close()
+        result["peak_vram_mib"] = round(peak_vram, 2)
+        result["min_host_ram_gib"] = round(min_ram, 3) if math.isfinite(min_ram) else None
+        result["wall_s"] = round(time.monotonic() - t0, 3)
+        result["owner_signal"] = flag.signum
+        if flag.signum is not None:
+            result["status"] = "hold"
+        for sig, handler in prev_handlers.items():
+            signal.signal(sig, handler)
+    return result
+
+
+def dispatch_isolated_worker(
+    script_path: str | Path,
+    worker_spec: Mapping[str, Any],
+    result_out: str | Path,
+    *,
+    extra_env: Mapping[str, str] | None = None,
+    timeout_s: float = 1800.0,
+    python_exe: str | None = None,
+    runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> dict[str, Any]:
+    """Run one backend/task worker inside a fresh isolated child subprocess."""
+    script = Path(script_path).resolve()
+    out_path = Path(result_out).resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    spec_fd, spec_tmp = tempfile.mkstemp(prefix="so101_worker_spec_", suffix=".json", dir=str(out_path.parent))
+    spec_path = Path(spec_tmp)
+    try:
+        with os.fdopen(spec_fd, "w", encoding="utf-8") as f:
+            json.dump(dict(worker_spec), f, indent=2)
+        env = os.environ.copy()
+        if extra_env:
+            env.update({str(k): str(v) for k, v in extra_env.items()})
+        cmd = [
+            python_exe or sys.executable,
+            str(script),
+            "--_worker-spec-json",
+            str(spec_path),
+            "--_worker-result-out",
+            str(out_path),
+        ]
+        proc = runner(cmd, env=env, capture_output=True, text=True, timeout=float(timeout_s))
+        if proc.returncode != 0:
+            partial_res: dict[str, Any] | None = None
+            if out_path.is_file():
+                with contextlib.suppress(Exception):
+                    loaded = json.loads(out_path.read_text(encoding="utf-8"))
+                    if isinstance(loaded, dict):
+                        partial_res = loaded
+            raise WorkerExecutionError(
+                f"Isolated worker {script.name} failed (rc={proc.returncode}): "
+                f"stderr={proc.stderr[-1500:]!r} stdout={proc.stdout[-800:]!r}",
+                returncode=int(proc.returncode),
+                stdout_tail=proc.stdout[-1500:],
+                stderr_tail=proc.stderr[-1500:],
+                worker_result=partial_res,
+            )
+        if not out_path.is_file():
+            raise RuntimeError(f"Isolated worker {script.name} exited 0 but did not write {out_path}")
+        return json.loads(out_path.read_text(encoding="utf-8"))
+    finally:
+        with contextlib.suppress(OSError):
+            spec_path.unlink()
+
+
+def _query_nvidia_smi_pid_mib(pid: int) -> float | None:
+    try:
+        proc = subprocess.run(
+            ["nvidia-smi", "--query-compute-apps=pid,used_memory", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=5.0,
+        )
+        if proc.returncode != 0:
+            return None
+        total = 0.0
+        found = False
+        for line in proc.stdout.splitlines():
+            parts = [p.strip() for p in line.split(",")]
+            if len(parts) < 2:
+                continue
+            try:
+                if int(parts[0]) == pid:
+                    total += float(parts[1])
+                    found = True
+            except ValueError:
+                continue
+        return total if found else None
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return None
+
+
+class ProcessVramMonitor:
+    """PID-scoped peak GPU VRAM tracker across PyTorch, Warp, OptiX, and OVRTX allocations."""
+
+    def __init__(self, interval_s: float = 0.15) -> None:
+        self._pid = os.getpid()
+        self._interval_s = float(interval_s)
+        self._stop = threading.Event()
+        self._lock = threading.Lock()
+        self.peak_nvml_mib: float = 0.0
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+
+    def sample(self) -> None:
+        val = _query_nvidia_smi_pid_mib(self._pid)
+        if val is not None:
+            with self._lock:
+                if val > self.peak_nvml_mib:
+                    self.peak_nvml_mib = val
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            self.sample()
+            self._stop.wait(self._interval_s)
+
+    def peak_mib(self) -> float:
+        torch_peak = 0.0
+        with contextlib.suppress(Exception):
+            import torch
+
+            if torch.cuda.is_available():
+                torch_peak = float(torch.cuda.max_memory_allocated()) / (1024.0 * 1024.0)
+        with self._lock:
+            return max(self.peak_nvml_mib, torch_peak)
+
+    def __enter__(self) -> ProcessVramMonitor:
+        self.sample()
+        self._thread.start()
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self._stop.set()
+        self._thread.join(timeout=2.0)
+        self.sample()
+
+
+__all__ = [
+    "DEFAULT_GPU_LOCK_PATH",
+    "DEFAULT_HARD_MIN_RAM_GIB",
+    "DEFAULT_MAX_IDLE_VRAM_MIB",
+    "DEFAULT_MAX_TOTAL_VRAM_MIB",
+    "DEFAULT_MIN_ADMISSION_RAM_GIB",
+    "InterruptFlag",
+    "ProcessVramMonitor",
+    "WorkerExecutionError",
+    "acquire_gpu_lock",
+    "await_gpu_idle",
+    "detect_conflicting_gpu_training_processes",
+    "dispatch_isolated_worker",
+    "enforce_live_gpu_guards",
+    "query_total_gpu_vram_mib_strict",
+    "read_host_available_ram_gib",
+    "read_shm_used_mib",
+    "reap_owned_child_group",
+    "run_owned_gpu_subprocess",
+]

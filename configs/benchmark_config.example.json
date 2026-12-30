@@ -1,0 +1,40 @@
+{
+  "environment_profile": "m16_hybrid_legacy_overhead_v1",
+  "physics_backend": "ov_physx",
+  "renderer_variant": "ovrtx_pathtraced",
+  "robot_usd_path": "assets/local/source_physx_native_hulls_GEOMETRY_ONLY.usd",
+  "lerobot_python": "${LEROBOT_PYTHON}",
+  "dataset_dir": "datasets/clean100/lerobot_v3_dataset",
+  "schedulegen": {
+    "cpu_workers": 2,
+    "workspace_mode": "coverage_20mm_15deg",
+    "categories": [
+      "cat1_normal",
+      "cat2_pickup_corr",
+      "cat3_handover_corr",
+      "cat4_dual_corr"
+    ],
+    "remote_workers_supported": false
+  },
+  "factory": {
+    "num_cert_envs": 16,
+    "num_render_envs": 16,
+    "render_warmup_frames": 8,
+    "max_total_vram_mib": 28672
+  },
+  "evaluation": {
+    "split": "locked40",
+    "execution_horizon": 8,
+    "flow_seed": 0,
+    "flow_replicate": 0,
+    "num_envs": 16,
+    "render_every_tick": true,
+    "taa_flush_renders": 0,
+    "inference_micro_batch": 1,
+    "strict_900_steps": 900,
+    "strict_max_steps": 1050,
+    "max_rw_steps": 1650,
+    "host": "127.0.0.1",
+    "port": 5557
+  }
+}

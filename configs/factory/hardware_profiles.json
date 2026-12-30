@@ -1,0 +1,584 @@
+{
+  "schema_version": "so101_hardware_profiles_v1",
+  "notes": "Structured hardware and parallelism profiles. The canonical historical physical/renderer task acceptance is scoped to the reference configuration; measured native software performance is withheld from this release projection. Unseen hardware must be independently qualified.",
+  "profiles": {
+    "cpu_dev_only": {
+      "profile_id": "cpu_dev_only",
+      "display_name": "CPU Development Only (Zero GPU)",
+      "target_hardware": "Any Linux x86_64/arm64 CPU host (no GPU required)",
+      "gpu_memory_gib": 0,
+      "cpu_workers": 2,
+      "num_cert_envs": 1,
+      "num_render_envs": 1,
+      "max_total_vram_mib": 1,
+      "max_idle_vram_mib": 1,
+      "min_admission_ram_gib": 4,
+      "hard_min_ram_gib": 2,
+      "wall_s": 900,
+      "default_physics_backend": "none",
+      "default_renderer_variant": "none",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "cpu",
+      "render_fidelity_tier": "none",
+      "gpu_count": 1,
+      "qualification": {
+        "status": "cpu_verified_only",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "Bounded CPU planning, contract inspection, adapter conversion, and unit tests only (max 2 workers).",
+        "blockers": [
+          "No GPU execution; cannot run physical certification or camera rendering."
+        ]
+      }
+    },
+    "canonical_n1": {
+      "profile_id": "canonical_n1",
+      "display_name": "Canonical Single-World Qualification (N=1)",
+      "target_hardware": "Local NVIDIA GPU host (VRAM fit must be measured live)",
+      "gpu_memory_gib": null,
+      "cpu_workers": 1,
+      "num_cert_envs": 1,
+      "num_render_envs": 1,
+      "max_total_vram_mib": 28672,
+      "max_idle_vram_mib": 4096,
+      "min_admission_ram_gib": 16,
+      "hard_min_ram_gib": 8,
+      "wall_s": 900,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "workstation",
+      "render_fidelity_tier": "canonical_480",
+      "gpu_count": 1,
+      "qualification": {
+        "status": "cpu_verified_only",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "CPU planning profile matching canonical_n1.json env counts (N=1/1, cpu_workers=1). Note: max_total_vram_mib=28672 is a 32 GiB reference default, NOT a 12/24 GiB OOM cap \u2014 pass an explicit smaller --max-total-vram-mib on smaller GPUs. NO two-stage N=1 live receipt or N=1 VRAM peak exists even on the reference RTX 5090 (historical N=1 row was single-stage serial_n1_rgb_export with unrecorded peak VRAM).",
+        "blockers": [
+          "Requires user-supplied licensed SO-101 robot USD and OVPhysX/OVRTX runtime.",
+          "No two-stage N=1 (num_cert_envs=1, num_render_envs=1) live qualification receipt or peak VRAM measurement recorded yet (even on RTX 5090).",
+          "max_total_vram_mib=28672 is a 32 GiB reference default; lower explicitly on 12/24 GiB GPUs."
+        ]
+      }
+    },
+    "canonical_n16_32g": {
+      "profile_id": "canonical_n16_32g",
+      "display_name": "Canonical Workstation N=16 (32 GiB Measured)",
+      "target_hardware": "RTX 5090 32 GiB workstation (historical reference machine)",
+      "gpu_memory_gib": 32,
+      "cpu_workers": 8,
+      "num_cert_envs": 16,
+      "num_render_envs": 16,
+      "max_total_vram_mib": 28672,
+      "max_idle_vram_mib": 4096,
+      "min_admission_ram_gib": 16,
+      "hard_min_ram_gib": 8,
+      "wall_s": 3600,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "high_end",
+      "render_fidelity_tier": "canonical_480",
+      "gpu_count": 1,
+      "measured_reference": {
+        "run_label": "mixed100",
+        "exported_episodes": 100,
+        "exported_frames": 85348,
+        "scope_note": "Historical native task acceptance/export counts, performance telemetry withheld. No guarantee on unseen GPUs.",
+        "native_performance_fields_withheld": true
+      },
+      "qualification": {
+        "status": "gpu_qualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": true,
+        "gpu_render_qualified": true,
+        "sim2real_qualified": false,
+        "evidence_summary": "Historical RTX 5090 32 GiB native task acceptance / export; combined physical attempts 218/220 accepted (128/128 normal). Native software performance withheld.",
+        "blockers": [
+          "Only qualified for cube_handover_v1 + schedulegen_milp_v1 + ov_physx + ovrtx_pathtraced + 480x480.",
+          "Unseen GPUs/clones require fresh N=1 -> N=4 -> N=8 -> N=16 live requalification.",
+          "No sim-to-real hardware qualification claimed."
+        ]
+      }
+    },
+    "workstation_24g_candidate": {
+      "profile_id": "workstation_24g_candidate",
+      "display_name": "24 GiB Workstation Candidate (N=8, Unqualified)",
+      "target_hardware": "24 GiB class GPU candidate (untested)",
+      "gpu_memory_gib": 24,
+      "cpu_workers": 4,
+      "num_cert_envs": 8,
+      "num_render_envs": 8,
+      "max_total_vram_mib": 21504,
+      "max_idle_vram_mib": 4096,
+      "min_admission_ram_gib": 16,
+      "hard_min_ram_gib": 8,
+      "wall_s": 3600,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "workstation",
+      "render_fidelity_tier": "canonical_480",
+      "gpu_count": 1,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "Candidate planning profile only; no live qualification run recorded on a 24 GiB GPU.",
+        "blockers": [
+          "Requires live N1 -> N4 -> N8 VRAM, guard-free acceptance, and throughput measurement before use."
+        ]
+      }
+    },
+    "entry_12g_candidate": {
+      "profile_id": "entry_12g_candidate",
+      "display_name": "12 GiB Entry GPU Candidate (N=1..2, Unqualified)",
+      "target_hardware": "12 GiB class GPU candidate (untested)",
+      "gpu_memory_gib": 12,
+      "cpu_workers": 2,
+      "num_cert_envs": 2,
+      "num_render_envs": 1,
+      "max_total_vram_mib": 10240,
+      "max_idle_vram_mib": 2048,
+      "min_admission_ram_gib": 12,
+      "hard_min_ram_gib": 6,
+      "wall_s": 3600,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "entry",
+      "render_fidelity_tier": "canonical_480",
+      "gpu_count": 1,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "Candidate planning only; 12 GiB fit is NOT proven.",
+        "blockers": [
+          "Unproven VRAM fit (historical N=4 prototype peaked at 12,200 MiB incl. desktop on RTX 5090).",
+          "Requires live N=1 headroom probe before attempting multi-world batches."
+        ]
+      }
+    },
+    "custom_gpu_candidate": {
+      "profile_id": "custom_gpu_candidate",
+      "display_name": "Custom GPU Candidate (Explicit N=1..16, Unqualified)",
+      "target_hardware": "User-configured local NVIDIA GPU candidate (explicit num_cert_envs/num_render_envs in 1..16; unmeasured)",
+      "gpu_memory_gib": null,
+      "cpu_workers": 2,
+      "num_cert_envs": 1,
+      "num_render_envs": 1,
+      "max_total_vram_mib": 16384,
+      "max_idle_vram_mib": 4096,
+      "min_admission_ram_gib": 16,
+      "hard_min_ram_gib": 8,
+      "wall_s": 900,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "custom",
+      "render_fidelity_tier": "canonical_480",
+      "gpu_count": 1,
+      "max_custom_envs": 16,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "Explicit custom hardware candidate profile permitting user-supplied num_cert_envs/num_render_envs in [1, 16] on CPU planning/inspection. Fixed profiles (e.g. canonical_n1) reject mismatched env counts early.",
+        "blockers": [
+          "Custom env-count combination has no live GPU qualification receipt.",
+          "Requires user-supplied licensed SO-101 dual assets, explicit --allow-unqualified, and live N=1 -> N=K VRAM/guard verification."
+        ]
+      }
+    },
+    "midrange_16g_candidate": {
+      "profile_id": "midrange_16g_candidate",
+      "display_name": "16 GiB Mid-Range GPU Candidate (Cert N=4, Render N=2, Unqualified)",
+      "target_hardware": "16 GiB class workstation/consumer GPU candidate (untested)",
+      "gpu_memory_gib": 16,
+      "cpu_workers": 4,
+      "num_cert_envs": 4,
+      "num_render_envs": 2,
+      "max_total_vram_mib": 13824,
+      "max_idle_vram_mib": 2048,
+      "min_admission_ram_gib": 16,
+      "hard_min_ram_gib": 8,
+      "wall_s": 3600,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "midrange",
+      "render_fidelity_tier": "canonical_480",
+      "gpu_count": 1,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "Lower-cost 16 GiB planning candidate; actual native fit requires fresh N1 qualification.",
+        "blockers": [
+          "No live qualification receipt recorded on a 16 GiB GPU.",
+          "Requalify N=1 -> N=2 -> N=4 within configured cap; no claim of measured headroom.",
+          "Requires user-supplied licensed SO-101 dual assets and explicit --allow-unqualified."
+        ]
+      }
+    },
+    "cloud_l4_24g_candidate": {
+      "profile_id": "cloud_l4_24g_candidate",
+      "display_name": "Cloud L4 24 GiB Candidate (Cert N=4, Render N=4, Unqualified)",
+      "target_hardware": "24 GiB cloud L4-class GPU candidate (untested; requires compatible native runtime container)",
+      "gpu_memory_gib": 24,
+      "cpu_workers": 4,
+      "num_cert_envs": 4,
+      "num_render_envs": 4,
+      "max_total_vram_mib": 20480,
+      "max_idle_vram_mib": 2048,
+      "min_admission_ram_gib": 16,
+      "hard_min_ram_gib": 8,
+      "wall_s": 3600,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "workstation",
+      "render_fidelity_tier": "canonical_480",
+      "gpu_count": 1,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "Lower-cost cloud 24 GiB planning candidate only; prior public L4 browser runtime probe lacked the required Isaac Lab 3.1 / Python 3.12.16 / OVPhysX+OVRTX native stack.",
+        "blockers": [
+          "No live Stage 1/2 qualification receipt on an L4 GPU.",
+          "Requires compatible Isaac Lab 3.1 + Python 3.12.16 + proprietary NVIDIA OVPhysX/OVRTX runtime stack (missing in standard public notebook runtimes).",
+          "Requires user-supplied licensed SO-101 dual assets and explicit --allow-unqualified."
+        ]
+      }
+    },
+    "budget_8g_256_candidate": {
+      "profile_id": "budget_8g_256_candidate",
+      "display_name": "8 GiB Budget GPU Candidate (256x256, N=1, Unqualified)",
+      "target_hardware": "8 GiB class budget GPU candidate (untested; non-canonical 256x256 only)",
+      "gpu_memory_gib": 8,
+      "cpu_workers": 2,
+      "num_cert_envs": 1,
+      "num_render_envs": 1,
+      "max_total_vram_mib": 6912,
+      "max_idle_vram_mib": 1024,
+      "min_admission_ram_gib": 12,
+      "hard_min_ram_gib": 6,
+      "wall_s": 1800,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        256,
+        256
+      ],
+      "tier": "entry",
+      "render_fidelity_tier": "low_256",
+      "gpu_count": 1,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "Budget 8 GiB planning candidate at separately labeled 256x256 only; no runtime fit claim.",
+        "blockers": [
+          "256x256 fit is unproven and separately labeled (never ranked against 480x480).",
+          "Native physics must fit the configured cap in independent local qualification.",
+          "Requires user-supplied licensed SO-101 dual assets, explicit --allow-unqualified, and live N=1 headroom probe."
+        ]
+      }
+    },
+    "rtx5090_32g_high_throughput_candidate": {
+      "profile_id": "rtx5090_32g_high_throughput_candidate",
+      "display_name": "RTX 5090 32 GiB High-Throughput Candidate (Cert N=32, Render N=16, Unqualified)",
+      "target_hardware": "RTX 5090 32 GiB class GPU candidate (untested above N=16)",
+      "gpu_memory_gib": 32,
+      "cpu_workers": 16,
+      "num_cert_envs": 32,
+      "num_render_envs": 16,
+      "max_total_vram_mib": 28672,
+      "max_idle_vram_mib": 4096,
+      "min_admission_ram_gib": 32,
+      "hard_min_ram_gib": 16,
+      "wall_s": 3600,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "high_end",
+      "render_fidelity_tier": "canonical_480",
+      "gpu_count": 1,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "High-throughput 32 GiB planning candidate, Stage 1 N32 / render N16. Historical evidence only covers qualified N16.",
+        "blockers": [
+          "No live Stage 1 N=32 qualification receipt or VRAM/throughput ceiling measurement recorded yet.",
+          "Requires identical task semantics, native guards, and Layer-1 parity check when scaling beyond N=16.",
+          "Requires user-supplied licensed SO-101 dual assets and explicit --allow-unqualified."
+        ]
+      }
+    },
+    "rtx5090_32g_high_fidelity_720_candidate": {
+      "profile_id": "rtx5090_32g_high_fidelity_720_candidate",
+      "display_name": "RTX 5090 32 GiB High-Fidelity 720x720 Candidate (Cert N=16, Render N=8, Unqualified)",
+      "target_hardware": "RTX 5090 32 GiB class GPU candidate (untested at 720x720)",
+      "gpu_memory_gib": 32,
+      "cpu_workers": 8,
+      "num_cert_envs": 16,
+      "num_render_envs": 8,
+      "max_total_vram_mib": 28672,
+      "max_idle_vram_mib": 4096,
+      "min_admission_ram_gib": 32,
+      "hard_min_ram_gib": 16,
+      "wall_s": 3600,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        720,
+        720
+      ],
+      "tier": "high_end",
+      "render_fidelity_tier": "high_720",
+      "gpu_count": 1,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "High-fidelity 720x720 OVRTX RealTimePathTracing candidate on 32 GiB hardware with identical OVPhysX certification and guards; separately labeled from canonical 480x480 (never ranked across resolutions).",
+        "blockers": [
+          "No live 720x720 Stage 2 render/readback/VRAM/throughput receipt recorded yet.",
+          "Separately labeled from canonical 480x480; never mix rankings across resolutions.",
+          "Requires user-supplied licensed SO-101 dual assets and explicit --allow-unqualified."
+        ]
+      }
+    },
+    "pro_48g_high_throughput_candidate": {
+      "profile_id": "pro_48g_high_throughput_candidate",
+      "display_name": "48 GiB Pro GPU High-Throughput Candidate (Cert N=32, Render N=24, Unqualified)",
+      "target_hardware": "48 GiB class pro/cloud GPU candidate (e.g. L40S / RTX 6000 Ada / PRO class; untested)",
+      "gpu_memory_gib": 48,
+      "cpu_workers": 16,
+      "num_cert_envs": 32,
+      "num_render_envs": 24,
+      "max_total_vram_mib": 43008,
+      "max_idle_vram_mib": 4096,
+      "min_admission_ram_gib": 32,
+      "hard_min_ram_gib": 16,
+      "wall_s": 3600,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "high_end",
+      "render_fidelity_tier": "canonical_480",
+      "gpu_count": 1,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "48 GiB high-throughput candidate without artificial 32 GiB clamping; scales OVPhysX/OVRTX beyond RTX 5090 N=16 defaults while keeping identical certification and guards.",
+        "blockers": [
+          "No live qualification receipt recorded on a 48 GiB GPU.",
+          "Requires compatible Isaac Lab 3.1 + Python 3.12.16 + proprietary NVIDIA OVPhysX/OVRTX runtime stack.",
+          "Requires live N=1 -> N=16 -> N=24 -> N=32 ceiling sweep, licensed dual assets, and explicit --allow-unqualified."
+        ]
+      }
+    },
+    "datacenter_80g_high_throughput_candidate": {
+      "profile_id": "datacenter_80g_high_throughput_candidate",
+      "display_name": "80 GiB Datacenter High-Throughput Candidate (Cert N=64, Render N=32, Unqualified)",
+      "target_hardware": "80+ GiB class datacenter/rented GPU candidate (e.g. A100/H100/PRO Blackwell class; untested)",
+      "gpu_memory_gib": 80,
+      "cpu_workers": 24,
+      "num_cert_envs": 64,
+      "num_render_envs": 32,
+      "max_total_vram_mib": 73728,
+      "max_idle_vram_mib": 4096,
+      "min_admission_ram_gib": 64,
+      "hard_min_ram_gib": 32,
+      "wall_s": 3600,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "datacenter",
+      "render_fidelity_tier": "canonical_480",
+      "gpu_count": 1,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "80 GiB datacenter high-throughput candidate scaling Stage 1 to N=64 and Stage 2 to N=32 on the same OVPhysX/OVRTX stack with zero simulator downgrade or guard weakening.",
+        "blockers": [
+          "No live qualification receipt recorded on an 80 GiB datacenter GPU.",
+          "Requires compatible Isaac Lab 3.1 + Python 3.12.16 + proprietary NVIDIA OVPhysX/OVRTX runtime stack (unverified on headless cloud containers).",
+          "Requires live N=1 -> N=16 -> N=32 -> N=64 ceiling sweep, licensed dual assets, and explicit --allow-unqualified."
+        ]
+      }
+    },
+    "datacenter_80g_high_fidelity_1024_candidate": {
+      "profile_id": "datacenter_80g_high_fidelity_1024_candidate",
+      "display_name": "80 GiB Datacenter Ultra-Fidelity 1024x1024 Candidate (Cert N=32, Render N=16, Unqualified)",
+      "target_hardware": "80+ GiB class datacenter/rented GPU candidate (untested at 1024x1024)",
+      "gpu_memory_gib": 80,
+      "cpu_workers": 16,
+      "num_cert_envs": 32,
+      "num_render_envs": 16,
+      "max_total_vram_mib": 73728,
+      "max_idle_vram_mib": 4096,
+      "min_admission_ram_gib": 64,
+      "hard_min_ram_gib": 32,
+      "wall_s": 3600,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        1024,
+        1024
+      ],
+      "tier": "datacenter",
+      "render_fidelity_tier": "ultra_1024",
+      "gpu_count": 1,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "Ultra-fidelity 1024x1024 OVRTX RealTimePathTracing candidate on 80+ GiB hardware with identical OVPhysX certification and guards; separately labeled from canonical 480x480.",
+        "blockers": [
+          "No live 1024x1024 Stage 2 render/readback/VRAM/throughput receipt recorded yet.",
+          "Separately labeled from canonical 480x480 and 720x720; never mix rankings across resolutions.",
+          "Requires user-supplied licensed SO-101 dual assets and explicit --allow-unqualified."
+        ]
+      }
+    },
+    "multi_gpu_sharded_candidate": {
+      "profile_id": "multi_gpu_sharded_candidate",
+      "display_name": "Multi-GPU Seed-Sharded Candidate (2x80 GiB Default, Cert N=32/GPU, Render N=16/GPU, Unqualified)",
+      "target_hardware": "Multi-GPU rented/workstation node (>= 2x 24+ GiB GPUs; disjoint per-GPU seed-sharded owners; untested)",
+      "gpu_memory_gib": 80,
+      "cpu_workers": 16,
+      "num_cert_envs": 32,
+      "num_render_envs": 16,
+      "max_total_vram_mib": 73728,
+      "max_idle_vram_mib": 4096,
+      "min_admission_ram_gib": 64,
+      "hard_min_ram_gib": 32,
+      "wall_s": 3600,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "multi_gpu",
+      "render_fidelity_tier": "canonical_480",
+      "gpu_count": 2,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "Disjoint per-GPU seed-sharded orchestration candidate (one isolated owner process and CUDA_VISIBLE_DEVICES per shard with independent Stage 1/2 receipts). No cross-GPU single-world PhysX distribution is claimed.",
+        "blockers": [
+          "No live multi-GPU sharded qualification receipt recorded yet.",
+          "Requires independent owner receipts per shard, disjoint seed ranges verified fail-closed, and compatible native Isaac Lab 3.1 + OVPhysX/OVRTX runtime on each GPU.",
+          "Requires user-supplied licensed SO-101 dual assets and explicit --allow-unqualified."
+        ]
+      }
+    },
+    "adaptive_high_end_custom_candidate": {
+      "profile_id": "adaptive_high_end_custom_candidate",
+      "display_name": "Adaptive High-End Custom GPU Candidate (Explicit N=1..256, Unqualified)",
+      "target_hardware": "High-end single or rented datacenter NVIDIA GPU (explicit num_cert_envs/num_render_envs in 1..256; unmeasured)",
+      "gpu_memory_gib": null,
+      "cpu_workers": 16,
+      "num_cert_envs": 16,
+      "num_render_envs": 16,
+      "max_total_vram_mib": 73728,
+      "max_idle_vram_mib": 4096,
+      "min_admission_ram_gib": 32,
+      "hard_min_ram_gib": 16,
+      "wall_s": 3600,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "custom",
+      "render_fidelity_tier": "canonical_480",
+      "gpu_count": 1,
+      "max_custom_envs": 256,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "High-ceiling custom candidate removing one-size-fits-all N=16 caps for 48/80/96+ GiB hardware while preserving identical task semantics, OVPhysX/OVRTX guards, and fail-closed qualification gates.",
+        "blockers": [
+          "Custom high-N env-count combination has no live GPU qualification receipt.",
+          "Requires user-supplied licensed SO-101 dual assets, explicit --allow-unqualified, explicit --max-total-vram-mib matching actual device ceiling, and incremental live N scaling with Layer-1 parity checks."
+        ]
+      }
+    }
+  }
+}

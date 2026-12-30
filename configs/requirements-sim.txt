@@ -1,0 +1,26 @@
+# Qualified simulation & closed-loop evaluation environment versions (Python 3.12.16)
+# Separate from LeRobot env (torch 2.11.0+cu130 vs 2.15.0); communicate over PolicyWire v1 TCP.
+#
+# PROPRIETARY NVIDIA WHEELS (NOT redistributable; governed by NVIDIA Omniverse / Proprietary licenses):
+#   ovphysx==0.8.1.45833638316       (LicenseRef-NVIDIA-Omniverse)
+#   ovrtx==0.7.0.1794596436          (LicenseRef-NvidiaProprietary)
+#   ovstage==0.4.0.1794520352        (LicenseRef-NvidiaProprietary)
+#   physx-usd-schemas==25.11.2.72696984 (LicenseRef-NVIDIA-Omniverse)
+#   warp-optix==0.3.3                (Apache-2.0 AND BSD-3-Clause AND NVIDIA OptiX/RTX SDK)
+
+isaaclab==3.1.0
+newton==1.9.0
+newton-usd-schemas==0.9.0
+ovphysx==0.8.1.45833638316
+ovrtx==0.7.0.1794596436
+ovstage==0.4.0.1794520352
+physx-usd-schemas==25.11.2.72696984
+warp-lang==1.20.1
+usd-exchange==3.0.1
+torch==2.11.0+cu130
+torchvision==0.26.0+cu130
+numpy==2.4.6
+scipy==2.0.0rc1
+pyarrow==27.0.0
+pillow==13.0.0
+gymnasium==1.4.0

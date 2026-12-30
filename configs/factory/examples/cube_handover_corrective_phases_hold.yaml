@@ -1,0 +1,23 @@
+schema_version: so101_factory_config_v1
+task_id: cube_handover_v1
+generator_id: schedulegen_milp_v1
+profile_id: canonical_n1
+environment_profile: m16_hybrid_legacy_overhead_v1
+physics_backend: ov_physx
+renderer_variant: ovrtx_pathtraced
+resolution_hw: [480, 480]
+arm_layout_preset: tabletop_parallel_v1
+home_pose_preset: folded_home_v1
+category: cat2_pickup_corr
+seed_base: 971000
+count: 10
+cpu_workers: 2
+num_cert_envs: 1
+num_render_envs: 1
+quota_tight: true
+allow_unqualified: false
+notes: >-
+  Example phase-targeted expert corrective trajectory config (cat2_pickup_corr;
+  also run cat3_handover_corr at seed_base 971020 and cat4_dual_corr at seed_base 971040).
+  Strictly separately labeled corrective data; requires Stage 1 physical certification
+  under identical 60 Hz guards. Closed-loop DAgger training remains PARKED / future release.
