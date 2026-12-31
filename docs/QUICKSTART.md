@@ -21,14 +21,26 @@ export PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES="" HF_HUB_OFFLINE=1 TRANSFORME
 python scripts/so101_factory.py doctor && python scripts/factory.py list
 ```
 
-### Windows 11 Native (Proposed — Awaiting RTX 4070 8 GB Test)
+### Windows 11 Native (Partially Tested — Stack/CUDA/Studio Verified; Sim & 8 GB Training Qualification In Progress)
 
-See **[Windows 11 Laptop Qualification Guide](WINDOWS11_LAPTOP_QUALIFICATION.md)** for full PowerShell steps and driver KB5074109 Vulkan advisory (`R580 >= 582.41` or `R595 >= 595.97`).
+See **[Windows 11 Laptop Qualification Guide](WINDOWS11_LAPTOP_QUALIFICATION.md)** for full PowerShell steps, driver KB5074109 Vulkan advisory (`R580 >= 582.41` or `R595 >= 595.97`), and Windows Long Paths check. Always pass `--no-config` to `uv` so `.venv-sim` (`cu130`, `torch==2.11.0`) and `.venv-train` (`cu132`, `torch==2.15.0`) stay isolated:
 
 ```powershell
 git clone https://github.com/rynem89/so101-data-factory-release so101-data-factory; cd so101-data-factory
-uv venv --python 3.12 .venv-cpu; .\.venv-cpu\Scripts\Activate.ps1; uv pip install -e ".[dev]"
-$env:PYTHONPATH="$PWD\src"; $env:CUDA_VISIBLE_DEVICES=""; python scripts\check_env.py; python scripts\factory.py list
+uv venv --python 3.12 .venv-cpu; uv --no-config pip install --python .\.venv-cpu\Scripts\python.exe -e ".[dev]"
+$env:PYTHONPATH="$PWD\src"; $env:CUDA_VISIBLE_DEVICES=""; .\.venv-cpu\Scripts\python.exe scripts\check_env.py; .\.venv-cpu\Scripts\python.exe scripts\factory.py list
+
+# Simulation environment (.venv-sim, cu130 / torch==2.11.0)
+uv venv --python 3.12 .venv-sim
+uv --no-config pip install --python .\.venv-sim\Scripts\python.exe --index-strategy unsafe-best-match --extra-index-url https://pypi.nvidia.com --extra-index-url https://download.pytorch.org/whl/cu130 -r configs\requirements-sim.txt -e .
+
+# Training environment (.venv-train, cu132 / torch==2.15.0)
+uv venv --python 3.12 .venv-train
+uv --no-config pip install --python .\.venv-train\Scripts\python.exe --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cu132 -r configs\requirements-lerobot.txt "torch==2.15.0+cu132" "torchvision==0.29.2+cu132" -e .
+
+# Real CUDA compute check (clear CPU-only env var before GPU work):
+Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
+.\.venv-train\Scripts\python.exe -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.ones(2, device='cuda') * 2)"
 ```
 
 ## Install LeRobot v0.7.1 Training Environment

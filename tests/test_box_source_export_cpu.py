@@ -16,7 +16,10 @@ def test_full_coverage_before_scope(tmp_path):
 
 def test_symlink_refused(tmp_path):
     p=tmp_path/'source_export_receipt.json';p.write_text(json.dumps({'files':{}}))
-    (tmp_path/'alias').symlink_to(p)
+    try:
+        (tmp_path/'alias').symlink_to(p)
+    except OSError:
+        pytest.skip("Symlink creation requires elevated privilege or Developer Mode on Windows")
     with pytest.raises(ValueError,match='symlink'):
         check_export(tmp_path,sha(p),'0'*64)
 

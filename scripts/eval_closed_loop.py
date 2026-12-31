@@ -67,6 +67,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=5557)
     p.add_argument("--max-total-vram-mib", type=float, default=DEFAULT_MAX_TOTAL_VRAM_MIB)
+    p.add_argument("--max-idle-vram-mib", type=float, default=4096.0)
+    p.add_argument("--min-admission-ram-gib", type=float, default=16.0)
+    p.add_argument("--hard-min-ram-gib", type=float, default=6.0)
     p.add_argument("--robot-usd-path", type=Path, default=None)
     p.add_argument("--analytical-usd-path", type=Path, default=None)
     p.add_argument("--analytical-manifest-path", type=Path, default=None)
@@ -158,6 +161,9 @@ def main(argv: list[str] | None = None) -> int:
             "inference_micro_batch": 1,
         },
         "max_total_vram_mib": float(args.max_total_vram_mib),
+        "max_idle_vram_mib": float(args.max_idle_vram_mib),
+        "min_admission_ram_gib": float(args.min_admission_ram_gib),
+        "hard_min_ram_gib": float(args.hard_min_ram_gib),
         "robot_usd_present": robot_usd.is_file(),
         "dual_asset_inputs_provided": all(dual_supplied),
         "dual_asset_contract_verified": dual_preview_verified,

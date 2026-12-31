@@ -24,7 +24,10 @@ import json
 import math
 import os
 import platform
-import resource
+try:
+    import resource
+except ImportError:  # Windows native
+    resource = None  # type: ignore[assignment]
 import shutil
 import subprocess
 import tempfile
@@ -219,7 +222,36 @@ def _load_json_strict(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_no_dups)
 
 
+def _read_windows_meminfo_mib() -> tuple[float | None, float | None]:
+    """Read total/available physical RAM in MiB via Win32 GlobalMemoryStatusEx."""
+    import ctypes
+
+    class _MEMORYSTATUSEX(ctypes.Structure):
+        _fields_ = [
+            ("dwLength", ctypes.c_ulong),
+            ("dwMemoryLoad", ctypes.c_ulong),
+            ("ullTotalPhys", ctypes.c_ulonglong),
+            ("ullAvailPhys", ctypes.c_ulonglong),
+            ("ullTotalPageFile", ctypes.c_ulonglong),
+            ("ullAvailPageFile", ctypes.c_ulonglong),
+            ("ullTotalVirtual", ctypes.c_ulonglong),
+            ("ullAvailVirtual", ctypes.c_ulonglong),
+            ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+        ]
+
+    stat = _MEMORYSTATUSEX()
+    stat.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+        return None, None
+    return (
+        round(float(stat.ullTotalPhys) / (1024.0 * 1024.0), 2),
+        round(float(stat.ullAvailPhys) / (1024.0 * 1024.0), 2),
+    )
+
+
 def _read_proc_meminfo_mib() -> tuple[float | None, float | None]:
+    if os.name == "nt":
+        return _read_windows_meminfo_mib()
     meminfo = Path("/proc/meminfo")
     if not meminfo.is_file():
         return None, None
@@ -239,8 +271,82 @@ def _read_proc_meminfo_mib() -> tuple[float | None, float | None]:
     return total_mib, avail_mib
 
 
+def _read_windows_peak_rss_mib(*, kernel32: Any = None, psapi: Any = None) -> float:
+    """Measure peak working-set / Job Object memory in MiB on native Windows via ctypes."""
+    import ctypes
+
+    class _PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+        _fields_ = [
+            ("cb", ctypes.c_uint32),
+            ("PageFaultCount", ctypes.c_uint32),
+            ("PeakWorkingSetSize", ctypes.c_size_t),
+            ("WorkingSetSize", ctypes.c_size_t),
+            ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+            ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+            ("PagefileUsage", ctypes.c_size_t),
+            ("PeakPagefileUsage", ctypes.c_size_t),
+        ]
+
+    class _IO_COUNTERS(ctypes.Structure):
+        _fields_ = [
+            ("ReadOperationCount", ctypes.c_uint64),
+            ("WriteOperationCount", ctypes.c_uint64),
+            ("OtherOperationCount", ctypes.c_uint64),
+            ("ReadTransferCount", ctypes.c_uint64),
+            ("WriteTransferCount", ctypes.c_uint64),
+            ("OtherTransferCount", ctypes.c_uint64),
+        ]
+
+    class _JOBOBJECT_BASIC_LIMIT_INFORMATION(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_int64),
+            ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", ctypes.c_uint32),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", ctypes.c_uint32),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", ctypes.c_uint32),
+            ("SchedulingClass", ctypes.c_uint32),
+        ]
+
+    class _JOBOBJECT_EXTENDED_LIMIT_INFORMATION(ctypes.Structure):
+        _fields_ = [
+            ("BasicLimitInformation", _JOBOBJECT_BASIC_LIMIT_INFORMATION),
+            ("IoInfo", _IO_COUNTERS),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    k32 = kernel32 if kernel32 is not None else ctypes.windll.kernel32
+    ps = psapi if psapi is not None else ctypes.windll.psapi
+
+    pmc = _PROCESS_MEMORY_COUNTERS()
+    pmc.cb = ctypes.sizeof(_PROCESS_MEMORY_COUNTERS)
+    proc_handle = k32.GetCurrentProcess()
+    if not ps.GetProcessMemoryInfo(proc_handle, ctypes.byref(pmc), pmc.cb):
+        raise RuntimeError("Win32 GetProcessMemoryInfo failed while measuring peak working set")
+    peak_bytes = int(pmc.PeakWorkingSetSize)
+
+    # Also capture peak child-tree memory when running inside a Win32 Job Object (info class 9).
+    jinfo = _JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+    with contextlib.suppress(Exception):
+        if k32.QueryInformationJobObject(None, 9, ctypes.byref(jinfo), ctypes.sizeof(jinfo), None):
+            job_peak = max(int(jinfo.PeakJobMemoryUsed), int(jinfo.PeakProcessMemoryUsed))
+            if job_peak > peak_bytes:
+                peak_bytes = job_peak
+
+    return round(float(peak_bytes) / (1024.0 * 1024.0), 2)
+
+
 def read_process_peak_rss_mib() -> float:
     """Return peak resident set size in MiB across self and largest waited child."""
+    if os.name == "nt" or resource is None:
+        return _read_windows_peak_rss_mib()
     self_ru = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     child_ru = float(resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss)
     scale = (1024.0 * 1024.0) if platform.system() == "Darwin" else 1024.0

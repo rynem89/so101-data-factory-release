@@ -21,6 +21,7 @@ import json
 import os
 import random
 import shlex
+import subprocess
 import sys
 from pathlib import Path
 
@@ -176,6 +177,7 @@ def asset_args(a: argparse.Namespace, required: bool = True) -> list[str]:
 def guard_args(a: argparse.Namespace, train: bool = False) -> list[str]:
     del train
     need(4096 < a.vram_cap <= 28672 and a.vram_cap > a.idle_cap, "Set a measured VRAM cap <=28672 MiB above idle cap")
+    need(4 <= a.hard_min_ram_gib <= a.min_admission_ram_gib <= 256, "Set host RAM bounds with 4 <= hard-min <= min-admission <= 256 GiB")
     need(60 <= a.wall <= 28800, "Bound wall clock to 60–28800 s")
     return [
         "--max-total-vram-mib",
@@ -183,9 +185,9 @@ def guard_args(a: argparse.Namespace, train: bool = False) -> list[str]:
         "--max-idle-vram-mib",
         str(a.idle_cap),
         "--min-admission-ram-gib",
-        "24",
+        str(a.min_admission_ram_gib),
         "--hard-min-ram-gib",
-        "20",
+        str(a.hard_min_ram_gib),
         "--wall-s",
         str(a.wall),
         "--lock-timeout-s",
@@ -407,8 +409,28 @@ def make_view(a: argparse.Namespace) -> dict:
     if a.task == "box":
         return make_box_view(a)
     need(60 <= a.wall <= 300 and 5 <= a.display_seconds <= 120 and a.wall >= a.display_seconds + 30 and a.idle_cap < a.vram_cap <= 28672, "Bound native viewer display and memory")
+    need(4 <= a.hard_min_ram_gib <= a.min_admission_ram_gib <= 256, "Set host RAM bounds with 4 <= hard-min <= min-admission <= 256 GiB")
     require(a, "out")
     seed = resolve_seed(a.seed, a.task)
+    asset_root = resolve_asset_root(a)
+    blocker = None
+    if asset_root is not None and (a.check or a.execute):
+        expected_files = (
+            "source_physx_native_hulls_GEOMETRY_ONLY.usd",
+            "camera_equipped/robotstudio_camera.usda",
+            "camera_equipped/portable_manifest.json",
+        )
+        missing = [rel for rel in expected_files if not (asset_root / rel).is_file()]
+        need(
+            not missing,
+            f"Local dual asset root {asset_root} is missing required file(s): {', '.join(missing)}. "
+            "See docs/ASSETS_AND_LICENSES.md for asset preparation.",
+        )
+    elif asset_root is None:
+        blocker = (
+            "Supply --asset-root (or set SO101_ASSET_ROOT) pointing to your local licensed dual SO-101 assets "
+            "(see docs/ASSETS_AND_LICENSES.md)."
+        )
     source_args: list[str] = []
     if a.plan_bundle is not None:
         source_args += ["--plan-bundle-dir", path(a.plan_bundle)]
@@ -417,7 +439,7 @@ def make_view(a: argparse.Namespace) -> dict:
     v = [
         "--task",
         TASKS[a.task][0],
-        *asset_args(a, required=a.execute),
+        *asset_args(a, required=a.check or a.execute),
         *source_args,
         "--seed",
         str(seed),
@@ -431,6 +453,10 @@ def make_view(a: argparse.Namespace) -> dict:
         str(a.vram_cap),
         "--max-idle-vram-mib",
         str(a.idle_cap),
+        "--min-admission-ram-gib",
+        str(a.min_admission_ram_gib),
+        "--hard-min-ram-gib",
+        str(a.hard_min_ram_gib),
     ]
     if a.show_controls:
         v.append("--show-controls")
@@ -439,13 +465,15 @@ def make_view(a: argparse.Namespace) -> dict:
     v += ["--view", a.view]
     if a.capture_sensors or a.view != "perspective":
         v.append("--capture-sensors")
+    live = ("preview_native_scene.py", [*v, "--execute", "--explicit-go"]) if asset_root is not None else None
     return plan(
         a,
         f"Static native scene inspector for {a.task} (view={a.view}, seed={seed}); no physics stepping.",
         ("preview_native_scene.py", v),
-        ("preview_native_scene.py", [*v, "--execute", "--explicit-go"]),
+        live,
         True,
         (path(a.out),),
+        blocker=blocker,
     )
 
 
@@ -705,10 +733,21 @@ def make_train(a: argparse.Namespace) -> dict:
 def make_evaluate(a: argparse.Namespace) -> dict:
     need(a.task == "handover", "Built-in closed-loop policy evaluator is currently handover; see docs/EVALUATION_AND_RESULTS.md to wire stack, sorting, box, or custom evaluators.")
     require(a, "checkpoint", "out", "lerobot_python")
+    need(1 <= a.num_envs <= 16, "Evaluation --num-envs must be in 1..16")
+    need(4 <= a.hard_min_ram_gib <= a.min_admission_ram_gib <= 256, "Set host RAM bounds with 4 <= hard-min <= min-admission <= 256 GiB")
     assets = asset_args(a, a.execute)
     if a.model == "cosmos":
         require(a, "dataset", "hub_cache")
-        v = ["--bundle", path(a.checkpoint), "--dataset", path(a.dataset), "--hub-cache", path(a.hub_cache), "--lerobot-python", interpreter(a.lerobot_python), "--split", a.split, "--record-videos", a.record_videos, "--out", path(a.out), *assets]
+        v = [
+            "--bundle", path(a.checkpoint), "--dataset", path(a.dataset), "--hub-cache", path(a.hub_cache),
+            "--lerobot-python", interpreter(a.lerobot_python), "--split", a.split, "--record-videos", a.record_videos,
+            "--num-envs", str(a.num_envs),
+            "--max-total-vram-mib", str(a.vram_cap),
+            "--max-idle-vram-mib", str(a.idle_cap),
+            "--min-admission-ram-gib", str(a.min_admission_ram_gib),
+            "--hard-min-ram-gib", str(a.hard_min_ram_gib),
+            "--out", path(a.out), *assets,
+        ]
         live = None
         if a.qualification or a.qualification_sha or a.approval or a.approval_sha:
             require(a, "qualification", "qualification_sha")
@@ -716,11 +755,22 @@ def make_evaluate(a: argparse.Namespace) -> dict:
             if a.approval or a.approval_sha:
                 require(a, "approval", "approval_sha")
                 live = ("eval_cosmos_portable.py", [*v, "--approval", path(a.approval), "--approval-sha", digest(a.approval_sha), "--execute", "--explicit-go"])
-        res = plan(a, f"Portable guarded Cosmos evaluation (split={a.split}: 20 nominal + 20 randomized for locked40).", ("eval_cosmos_portable.py", v), live, True, (path(a.out),))
+        res = plan(a, f"Portable guarded Cosmos evaluation (split={a.split}, num_envs={a.num_envs}: 20 nominal + 20 randomized for locked40).", ("eval_cosmos_portable.py", v), live, True, (path(a.out),))
         res["record_videos"] = a.record_videos
         res["studio_command"] = f"python scripts/factory.py studio --runs-dir {path(a.out)} --videos-dir {path(a.out / 'videos')}"
         return res
-    v = ["--policy-type", a.model, "--checkpoint-dir", path(a.checkpoint), "--split", a.split, "--record-videos", a.record_videos, "--execution-horizon", "8", "--flow-seed", "0", "--num-envs", "16", "--render-mode", "factory_exact", "--dtype", "float32" if a.model == "act" else "bfloat16", "--lerobot-python", interpreter(a.lerobot_python), "--output-dir", path(a.out), "--max-total-vram-mib", str(a.vram_cap), "--max-wall-s", str(a.wall), *assets]
+    v = [
+        "--policy-type", a.model, "--checkpoint-dir", path(a.checkpoint), "--split", a.split,
+        "--record-videos", a.record_videos, "--execution-horizon", "8", "--flow-seed", "0",
+        "--num-envs", str(a.num_envs), "--render-mode", "factory_exact",
+        "--dtype", "float32" if a.model == "act" else "bfloat16",
+        "--lerobot-python", interpreter(a.lerobot_python), "--output-dir", path(a.out),
+        "--max-total-vram-mib", str(a.vram_cap),
+        "--max-idle-vram-mib", str(a.idle_cap),
+        "--min-admission-ram-gib", str(a.min_admission_ram_gib),
+        "--hard-min-ram-gib", str(a.hard_min_ram_gib),
+        "--max-wall-s", str(a.wall), *assets,
+    ]
     if a.model == "act" and a.split == "locked40":
         if a.diagnostic:
             v.append("--unselected-diagnostic")
@@ -753,6 +803,8 @@ def global_opts(p: argparse.ArgumentParser, task: bool = True, resources: bool =
     if resources:
         p.add_argument("--vram-cap", type=int, default=16384)
         p.add_argument("--idle-cap", type=int, choices=(2048, 4096, 5120), default=4096)
+        p.add_argument("--min-admission-ram-gib", type=int, default=24)
+        p.add_argument("--hard-min-ram-gib", type=int, default=20)
         p.add_argument("--wall", type=int, default=900)
 
 
@@ -790,6 +842,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--dataset", type=Path)
     q.add_argument("--video-dir", type=Path)
     q.add_argument("--clip", type=int, default=0)
+    q.add_argument("--profile", choices=("laptop_8gb", "canonical_n1", "canonical_n16_32g"), default=None, help="Optional hardware preset (e.g., laptop_8gb caps VRAM at 7168 MiB and RAM at 12/6 GiB)")
     q.set_defaults(wall=120)
 
     for op in ("expert", "generate"):
@@ -877,6 +930,8 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--qualification-sha")
     q.add_argument("--approval", type=Path)
     q.add_argument("--approval-sha")
+    q.add_argument("--num-envs", type=int, default=16, help="Number of parallel eval environments (1..16; laptop_8gb sets 1)")
+    q.add_argument("--profile", choices=("laptop_8gb", "canonical_n1", "canonical_n16_32g"), default=None, help="Optional hardware preset (e.g., laptop_8gb runs N=1 sequential eval with 7168 MiB VRAM cap)")
     q.set_defaults(vram_cap=28672, wall=3600)
 
     q = s.add_parser("studio", help="Launch read-only Eval Studio v3 (leaderboard, video inspector & HTML export)")
@@ -914,23 +969,36 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         return 0
-    if a.op in ("expert", "generate") and getattr(a, "profile", None):
+    if a.op in ("view", "expert", "generate", "export", "evaluate") and getattr(a, "profile", None):
         prof_path = ROOT / "configs/data_factory_profiles" / f"{a.profile}.json"
         if prof_path.is_file():
             prof = json.loads(prof_path.read_text(encoding="utf-8"))
             provided = a._provided_options
-            if "--cert-envs" not in provided:
-                a.cert_envs = int(prof["num_cert_envs"])
-            if "--render-envs" not in provided:
-                a.render_envs = int(prof["num_render_envs"])
-            if "--workers" not in provided:
-                a.workers = int(prof["cpu_workers"])
             if "--vram-cap" not in provided:
                 a.vram_cap = int(prof["max_total_vram_mib"])
             if "--idle-cap" not in provided:
                 a.idle_cap = int(prof["max_idle_vram_mib"])
-            if "--wall" not in provided:
-                a.wall = int(prof["wall_s"])
+            if "--min-admission-ram-gib" not in provided:
+                a.min_admission_ram_gib = int(prof["min_admission_ram_gib"])
+            if "--hard-min-ram-gib" not in provided:
+                a.hard_min_ram_gib = int(prof["hard_min_ram_gib"])
+            if a.op in ("expert", "generate", "export"):
+                if "--cert-envs" not in provided:
+                    a.cert_envs = int(prof["num_cert_envs"])
+                if "--render-envs" not in provided:
+                    a.render_envs = int(prof["num_render_envs"])
+                if "--workers" not in provided:
+                    a.workers = int(prof["cpu_workers"])
+                if "--wall" not in provided:
+                    a.wall = int(prof["wall_s"])
+            elif a.op == "view":
+                if "--wall" not in provided:
+                    a.wall = min(int(prof["wall_s"]), 300)
+            elif a.op == "evaluate":
+                if "--num-envs" not in provided:
+                    a.num_envs = int(prof["num_cert_envs"])
+                if "--wall" not in provided:
+                    a.wall = int(prof["wall_s"])
     if a.op == "list":
         for key, (tid, desc, scope) in TASKS.items():
             print(f"{key:9} {tid}\n  {desc}\n  {scope}")
@@ -1032,6 +1100,8 @@ def main(argv: list[str] | None = None) -> int:
             PYTHONDONTWRITEBYTECODE="1",
         )
         os.chdir(ROOT)
+        if os.name == "nt":
+            return int(subprocess.run(cmd, env=env, cwd=str(ROOT), check=False).returncode)
         os.execve(cmd[0], cmd, env)
     except (Held, KeyError, ValueError, OSError) as e:
         print("HOLD: " + str(e), file=sys.stderr)

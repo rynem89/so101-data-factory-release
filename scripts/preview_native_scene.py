@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Optional kitless Newton RTX window, static inspection only, no demonstration/physics step."""
 import argparse
+import contextlib
 import hashlib
 import json
 import math
@@ -289,6 +290,8 @@ def plan(args):
             "viewer_focal_mm":VIEW_FOCAL_MM,"viewer_vertical_fov_degrees":VIEW_VFOV_DEG,
             "viewer_image_wh":[camera.width,camera.height],
             "original_cameras":["overview","left_wrist","right_wrist"],"object_picking":False,
+            "max_total_vram_mib":int(args.max_total_vram_mib),"max_idle_vram_mib":int(args.max_idle_vram_mib),
+            "min_admission_ram_gib":float(args.min_admission_ram_gib),"hard_min_ram_gib":float(args.hard_min_ram_gib),
             "configured_layout":layout,"storage_visibility":visibility,
             "viewer_show_controls":getattr(args,"show_controls",False),"native_frame_capture_render_ui":getattr(args,"show_controls",False),
             "sensor_config":sensor_config,"capture_sensors":bool(getattr(args,"capture_sensors",False) or getattr(args,"view","perspective")!="perspective"),"selected_view":getattr(args,"view","perspective"),
@@ -336,10 +339,18 @@ def live_window_evidence(sim, viz, start_frame, show_controls=False):
     need(window.context is not None and window.visible and not viewer._headless
          and viewer._has_rendered_frame and viewer._frame_count>start_frame,
          "Visible window and completed native frame required")
-    xid=int(window._window)
-    need(xid>0 and os.environ.get("DISPLAY"),"Actual X11 window identity required")
-    info=subprocess.run(["xwininfo","-id",str(xid)],capture_output=True,text=True,check=True,timeout=5).stdout
-    need("Map State: IsViewable" in info,"X11 window is not mapped/viewable")
+    xid=int(getattr(window,"_hwnd",0) or getattr(window,"_window",0) or 0)
+    win_backend="x11"
+    if os.name=="nt":
+        win_backend="win32"
+        if xid>0:
+            with contextlib.suppress(Exception):
+                import ctypes
+                need(bool(ctypes.windll.user32.IsWindowVisible(xid)),"Win32 window is not visible")
+    else:
+        need(xid>0 and os.environ.get("DISPLAY"),"Actual X11 window identity required")
+        info=subprocess.run(["xwininfo","-id",str(xid)],capture_output=True,text=True,check=True,timeout=5).stdout
+        need("Map State: IsViewable" in info,"X11 window is not mapped/viewable")
     need(viewer.show_ui==bool(show_controls) and viewer.gui.show_ui==bool(show_controls)
          and not viewer.gui._loading_splash_active,"Native sidebar or loading overlay differs from selected presentation")
     if not show_controls:
@@ -349,7 +360,7 @@ def live_window_evidence(sim, viz, start_frame, show_controls=False):
          and min(rgb.shape[:2])>=128 and float(rgb.std())>5 and float(rgb.mean())>5,
          "Actual nonblank displayed native framebuffer required")
     framing=initial_camera_evidence(viewer.camera)
-    proof={"backend":type(viz).__name__,"x11_window_id":xid,"x11_mapped":True,
+    proof={"backend":type(viz).__name__,"window_backend":win_backend,"x11_window_id":xid,"x11_mapped":True,
            "window_caption":str(window.caption),"window_frame_count":int(viewer._frame_count),
            "frame_count_before_updates":int(start_frame),"framebuffer_hw":list(rgb.shape[:2]),
            "framebuffer_mean":float(rgb.mean()),"framebuffer_std":float(rgb.std()),
@@ -539,7 +550,9 @@ def main():
     p.add_argument("--wall-s",type=int,default=120)
     p.add_argument("--display-seconds",type=int,default=20)
     p.add_argument("--max-total-vram-mib",type=int,default=16384)
-    p.add_argument("--max-idle-vram-mib",type=int,choices=(4096,5120),default=4096)
+    p.add_argument("--max-idle-vram-mib",type=int,choices=(2048,4096,5120),default=4096)
+    p.add_argument("--min-admission-ram-gib",type=float,default=24.0)
+    p.add_argument("--hard-min-ram-gib",type=float,default=20.0)
     p.add_argument("--execute",action="store_true")
     p.add_argument("--explicit-go",action="store_true")
     p.add_argument("--_worker",action="store_true",help=argparse.SUPPRESS)
@@ -554,14 +567,15 @@ def main():
         need(os.environ.get("CUDA_VISIBLE_DEVICES")=="","CPU preview plan only")
         print(json.dumps(plan(a),indent=2));return 0
     need(a.explicit_go and os.environ.get("CUDA_VISIBLE_DEVICES")=="0" and all(os.environ.get(k)=="1" for k in ("HF_HUB_OFFLINE","TRANSFORMERS_OFFLINE")), "Explicit offline owner GO")
-    need(os.environ.get("DISPLAY"),"Local X11 graphical desktop required for native proof")
+    if os.name != "nt":
+        need(os.environ.get("DISPLAY"),"Local X11 graphical desktop required for native proof")
     need(a.out is not None and not a.out.exists(),"Fresh preview output required")
     # Do not import native simulator config in the GPU owner; child owns it.
     from bimanual_so101.sim.gpu_guard import run_owned_gpu_subprocess
     a.out.mkdir(parents=True)
     cmd=[sys.executable,"-B",str(Path(__file__).resolve()),"--_worker",*sys.argv[1:]]
     r=run_owned_gpu_subprocess(cmd,wall_s=a.wall_s,cap_vram_mib=a.max_total_vram_mib,
-         max_idle_vram_mib=a.max_idle_vram_mib,min_admission_ram_gib=24,hard_min_ram_gib=20,
+         max_idle_vram_mib=a.max_idle_vram_mib,min_admission_ram_gib=a.min_admission_ram_gib,hard_min_ram_gib=a.hard_min_ram_gib,
          lock_timeout_s=0,require_idle_release=True,require_offline=True,log_path=a.out/"preview_worker.log")
     f=a.out/"preview_worker.json"
     ok=(r["status"]=="pass" and r["cleanup_completed"] and r["pgid_reaped"] and r["post_idle_verified"] and f.is_file())

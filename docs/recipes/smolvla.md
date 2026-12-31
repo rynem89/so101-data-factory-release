@@ -4,7 +4,7 @@
 
 ![SmolVLA Architecture](../../assets/media/arch/smolvla_architecture.svg)
 
-**SmolVLA** (`lerobot/smolvla_base`, SmolVLM2-500M backbone + `~100M` trainable Flow-Matching Action Expert) delivers the **best real-time VLA balance** on `handover` (`Clean100`, `locked40`, simulation only): **`26/40` `RW1650+retreat` (`25/40` `Strict1050`)** at **`89.89 ms` mean / `89.10 ms` p50** (`0.22×` of the `400 ms` `H=8` budget) and only **`14,490 MiB` peak VRAM**.
+**SmolVLA** (`lerobot/smolvla_base`, SmolVLM2-500M backbone + `~100M` trainable Flow-Matching Action Expert) delivers the **best real-time VLA balance** on `handover` (`Clean100`, `locked40`, simulation only): **`26/40` `RW1650+retreat` (`25/40` `Strict1050`)** at **`89.89 ms` mean / `89.10 ms` p50** (`0.22×` of the `400 ms` `H=8` budget), **`5.98 GiB` PyTorch training VRAM**, `906 MiB` server VRAM, and **`14,490 MiB` eval VRAM w/ `N=16` sim**.
 
 - **Base model:** [`lerobot/smolvla_base`](https://huggingface.co/lerobot/smolvla_base)
 - **Private Hugging Face model:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)
@@ -56,14 +56,14 @@ lerobot-train \
 |---|---:|---|---:|---|---|
 | **RTX 3090** | 24 GB | `8 × 2` or `16 × 1` | `16` | `BF16` + PowerEMA | Candidate (fits comfortably) |
 | **RTX 4090** | 24 GB | `16 × 1` | `16` | `BF16` + PowerEMA | Candidate |
-| **RTX 5090** | 32 GB | **`16 × 1`** | **`16`** | **`BF16` + PowerEMA** | **Reference qualified** (`5.98 GiB` PyTorch `mem_gb` @ `B16`; `14,490 MiB` eval w/ sim; `906 MiB` server) |
+| **RTX 5090** | 32 GB | **`16 × 1`** | **`16`** | **`BF16` + PowerEMA** | **Reference qualified** (`5.98 GiB` PyTorch `mem_gb` @ `B16`; total train GPU `Not recorded`; `14,490 MiB` eval w/ sim; `906 MiB` server) |
 | **A100 40–80 GB** | 40–80 GB | `16 × 1` or `32 × 1` | `16–32` | `BF16` + PowerEMA | Candidate |
 
 > **What Breaks If Changed:** Omitting `--rename_map` mismatches the pretrained `camera1/2/3` keys. Swapping camera order breaks wrist/overview grounding. Training past `32K` on `Clean100` slightly overfits (torque guards rose `8 → 13`, RW dropped `26/40 → 23/40` at `48K`).
 
 ## Verified `locked40` Progression (SIM Only)
 
-| Checkpoint | Exposure | `RW1650+retreat` | `Strict1050` | `Strict900` | Nom / Rnd (RW) | Policy Latency (`mean / p50`) | Peak VRAM |
+| Checkpoint | Exposure | `RW1650+retreat` | `Strict1050` | `Strict900` | Nom / Rnd (RW) | Policy Latency (`mean / p50`) | Eval Peak VRAM (w/ Sim) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | **SmolVLA 32K EMA (best)** | `512K` (`6.20×`) | **26/40 (65.0%)** | **25/40 (62.5%)** | `24/40` | `16/20 · 10/20` | **`89.89 / 89.10 ms`** (`0.22×` RT) | **`14,490 MiB`** |
 | SmolVLA 48K EMA | `768K` (`9.31×`) | `23/40 (57.5%)` | `22/40 (55.0%)` | `22/40` | `14/20 · 9/20` | `90.95 / 89.78 ms` | `14,970 MiB` |

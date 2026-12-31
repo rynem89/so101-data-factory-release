@@ -106,6 +106,20 @@ def _probe_nvidia_driver() -> tuple[str | None, str | None, int | None]:
         return None, None, None
 
 
+def _check_windows_long_paths() -> bool | None:
+    """Return Windows LongPathsEnabled registry flag (None on non-Windows hosts)."""
+    if platform.system().lower() != "windows":
+        return None
+    try:
+        import winreg  # type: ignore[import-not-found]
+
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as key:
+            val, _ = winreg.QueryValueEx(key, "LongPathsEnabled")
+            return bool(int(val) == 1)
+    except OSError:
+        return None
+
+
 def _probe_host_ram_gib() -> float | None:
     try:
         from bimanual_so101.sim.gpu_guard import read_host_available_ram_gib
@@ -159,6 +173,7 @@ def run_check(*, strict_assets: bool = False) -> dict[str, Any]:
             "gpu_name": gpu_name,
             "gpu_memory_mib": gpu_mib,
             "windows_kb5074109_vulkan_advisory": check_windows_driver_kb5074109(drv) if is_windows else None,
+            "windows_long_paths_enabled": _check_windows_long_paths() if is_windows else None,
         },
         "packages": {name: _pkg_version(name) for name in CHECKED_PACKAGES},
         "bundled_assets": bundled_checks,

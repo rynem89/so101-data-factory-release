@@ -64,12 +64,17 @@ def main():
     p.add_argument("--qualification",type=Path);p.add_argument("--qualification-sha");p.add_argument("--approval",type=Path);p.add_argument("--approval-sha")
     p.add_argument("--split",choices=("dev4","dev8","locked40"),default="dev4")
     p.add_argument("--record-videos",choices=("none","failed","passed","all"),default="none")
+    p.add_argument("--num-envs",type=int,default=16)
+    p.add_argument("--max-total-vram-mib",type=int,default=28672)
+    p.add_argument("--max-idle-vram-mib",type=int,default=4096)
+    p.add_argument("--min-admission-ram-gib",type=float,default=16.0)
+    p.add_argument("--hard-min-ram-gib",type=float,default=6.0)
     p.add_argument("--robot-usd-path",type=Path);p.add_argument("--analytical-usd-path",type=Path);p.add_argument("--analytical-manifest-path",type=Path);p.add_argument("--analytical-manifest-sha256")
     p.add_argument("--execute",action="store_true");p.add_argument("--explicit-go",action="store_true")
     p.add_argument("--_external_worker",action="store_true",help=argparse.SUPPRESS)
     x=p.parse_args();out=x.out.resolve()
     if x._external_worker:
-        r.require(out.is_dir() and not (out/"child").exists() and int(os.environ.get("COSMOS_DEV4_OWNER_PID","-1"))==os.getppid() and os.getpgrp()==os.getpid(),"exact externally owned child")
+        r.require(out.is_dir() and not (out/"child").exists() and int(os.environ.get("COSMOS_DEV4_OWNER_PID","-1"))==os.getppid() and (os.name=="nt" or os.getpgrp()==os.getpid()),"exact externally owned child")
     else:r.require(not out.exists(),"fresh eval output")
     bundle=x.bundle.resolve();files=verify_bundle(bundle);digest=manifest_sha(files)
     qsha=r.sha(x.qualification) if x.qualification else None
@@ -84,8 +89,8 @@ def main():
         r.require(q["status"]=="pass" and r.sha(prior_path)==q["plan_sha256"],"exact completed native qualification plan")
         prior=r.read(prior_path)
         r.require(prior["source_code"]==bound_source and prior["ema_manifest_sha256"]==digest,"exact same native source and EMA as no-motion")
-    seeds=resolve_split_seeds(x.split);wall_s=SPLIT_WALL_S[x.split];guard_cfg={**OWNER_GUARD,"wall_s":wall_s}
-    plan={"schema":"cosmos_portable_eval_plan_v2","split":x.split,"record_videos":x.record_videos,"videos_dir":str(out/"videos"),"studio_record_path":str(out/"eval_studio_record.json"),"studio_hint":f"python scripts/factory.py studio --runs-dir {out} --videos-dir {out/'videos'}","external_owner_guard":guard_cfg,"native_source_code":bound_source,"recipe_sha256":r.sha(r.RECIPE),"ema_manifest_sha256":digest,"qualification_sha256":qsha,"asset_contract_digest":dual_asset_contract_digest(assets) if assets else None,"dataset_manifest_sha256":r.recipe()["causal12_derivative_manifest_sha256"],"seeds":seeds,"scope":f"portable Cosmos {x.split} closed-loop evaluation","server_command":cmd,"wall_s":wall_s,"cap_vram_mib":28672,"out":str(out)}
+    seeds=resolve_split_seeds(x.split);wall_s=SPLIT_WALL_S[x.split];guard_cfg={**OWNER_GUARD,"wall_s":wall_s,"cap_vram_mib":int(x.max_total_vram_mib),"max_idle_vram_mib":int(x.max_idle_vram_mib),"min_admission_ram_gib":float(x.min_admission_ram_gib),"hard_min_ram_gib":float(x.hard_min_ram_gib)}
+    plan={"schema":"cosmos_portable_eval_plan_v2","split":x.split,"num_envs":int(x.num_envs),"record_videos":x.record_videos,"videos_dir":str(out/"videos"),"studio_record_path":str(out/"eval_studio_record.json"),"studio_hint":f"python scripts/factory.py studio --runs-dir {out} --videos-dir {out/'videos'}","external_owner_guard":guard_cfg,"native_source_code":bound_source,"recipe_sha256":r.sha(r.RECIPE),"ema_manifest_sha256":digest,"qualification_sha256":qsha,"asset_contract_digest":dual_asset_contract_digest(assets) if assets else None,"dataset_manifest_sha256":r.recipe()["causal12_derivative_manifest_sha256"],"seeds":seeds,"scope":f"portable Cosmos {x.split} closed-loop evaluation","server_command":cmd,"wall_s":wall_s,"cap_vram_mib":int(x.max_total_vram_mib),"out":str(out)}
     if not x.execute:
         r.require(os.getenv("CUDA_VISIBLE_DEVICES")=="","CPU-only plan")
         print(json.dumps(plan,indent=2));return 0
@@ -98,7 +103,7 @@ def main():
         return finalize_owner(out,plan,guard)
     r.require(r.read(out/"plan.json")==plan,"same owner plan")
     from bimanual_so101.evaluation.runner_v4_1 import run_closed_loop_eval_v4_1
-    result=run_closed_loop_eval_v4_1(policy_type="cosmos3_edge",policy_path=bundle,seeds=seeds,render_mode="factory_exact",num_envs=16,n_obs_steps=1,execution_horizon=8,flow_seed=0,flow_replicate=0,dtype="bfloat16",max_total_vram_mib=28672,max_wall_s=wall_s,out_dir=out/"child",robot_usd_path=x.robot_usd_path,dual_asset_contract=assets,lerobot_python=x.lerobot_python,execute=True,explicit_go=True,cosmos_hub_cache=x.hub_cache,cosmos_dataset=x.dataset,cosmos_qualification=x.qualification,cosmos_qualification_sha=qsha,cosmos_external_owner=True)
+    result=run_closed_loop_eval_v4_1(policy_type="cosmos3_edge",policy_path=bundle,seeds=seeds,render_mode="factory_exact",num_envs=int(x.num_envs),n_obs_steps=1,execution_horizon=8,flow_seed=0,flow_replicate=0,dtype="bfloat16",max_total_vram_mib=int(x.max_total_vram_mib),max_wall_s=wall_s,out_dir=out/"child",robot_usd_path=x.robot_usd_path,dual_asset_contract=assets,lerobot_python=x.lerobot_python,execute=True,explicit_go=True,cosmos_hub_cache=x.hub_cache,cosmos_dataset=x.dataset,cosmos_qualification=x.qualification,cosmos_qualification_sha=qsha,cosmos_external_owner=True)
     r.require(result.get("external_owner_pending") is True and result.get("post_idle_verified") is False and len(result["per_seed"])==len(seeds) and [v["seed"] for v in result["per_seed"]]==seeds,"actual complete guarded eval cohort only")
     print(json.dumps({k:v for k,v in result.items() if k!="per_seed"},indent=2));return 0
 if __name__=="__main__":raise SystemExit(main())

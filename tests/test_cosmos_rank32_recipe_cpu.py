@@ -15,7 +15,10 @@ def test_pinned_scope_and_schedule(tmp_path):
 def test_inventory_rejects_symlink(tmp_path):
     p=tmp_path/"ck";p.mkdir();(p/"f").write_bytes(b"a")
     assert set(r.checkpoint_inventory(p))=={"f"}
-    (p/"link").symlink_to(p/"f")
+    try:
+        (p/"link").symlink_to(p/"f")
+    except OSError:
+        pytest.skip("Symlink creation requires elevated privilege or Developer Mode on Windows")
     with pytest.raises(ValueError):r.checkpoint_inventory(p)
 
 def test_actual_native_parser_and_sampler(tmp_path,monkeypatch):

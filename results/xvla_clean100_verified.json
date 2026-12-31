@@ -43,7 +43,11 @@
     "peak_total_train_vram_mib_range": [
       24574.0,
       25943.0
-    ]
+    ],
+    "train_pytorch_mem_gb": 21.63,
+    "train_total_gpu_mib": 25134.0,
+    "eval_total_gpu_mib": 17347.0,
+    "policy_server_mib": 3378.0
   },
   "evaluation": {
     "headline_metric": "rw_retreat (Relaxed Real-World-Style Simulation Success + 3s retreat bonus)",

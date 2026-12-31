@@ -205,3 +205,206 @@ def test_eval_studio_record_roundtrip_into_studio_v31(tmp_path: Path) -> None:
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_gitattributes_enforces_byte_exact_lf_for_pinned_assets() -> None:
+    import hashlib
+
+    ga = REPO_ROOT / ".gitattributes"
+    assert ga.is_file(), ".gitattributes must exist at repo root"
+    txt = ga.read_text(encoding="utf-8")
+    for ext in ("*.usda text eol=lf", "*.usd text eol=lf", "*.json text eol=lf", "*.py text eol=lf", "*.stl binary", "*.png binary", "*.gif binary", "*.mp4 binary", "*.safetensors binary", "*.parquet binary"):
+        assert ext in txt, f".gitattributes missing rule: {ext}"
+
+    manifest = json.loads((REPO_ROOT / "configs/asset_manifest.json").read_text(encoding="utf-8"))
+    for entry in manifest["bundled_assets"]:
+        fp = REPO_ROOT / entry["path"]
+        assert fp.is_file(), f"Missing bundled asset {entry['path']}"
+        raw = fp.read_bytes()
+        assert hashlib.sha256(raw).hexdigest() == entry["sha256"], f"SHA mismatch for {entry['path']}"
+        if fp.suffix in {".usda", ".usd", ".json", ".yaml", ".yml", ".py", ".md", ".txt", ".toml", ".svg"}:
+            assert b"\r\n" not in raw, f"CRLF found in pinned text asset {entry['path']}"
+
+
+def test_no_unconditional_posix_only_imports_in_src_or_scripts() -> None:
+    import ast
+
+    posix_only = {"resource", "fcntl", "pwd", "grp", "termios", "pty", "syslog"}
+    offenders: list[str] = []
+    for folder in ("src", "scripts"):
+        for fp in sorted((REPO_ROOT / folder).rglob("*.py")):
+            tree = ast.parse(fp.read_text(encoding="utf-8"), filename=str(fp))
+            # Only top-level unconditional imports (not inside Try/If/FunctionDef) are forbidden.
+            for node in tree.body:
+                if isinstance(node, ast.Import):
+                    for alias in node.names:
+                        top = alias.name.split(".", 1)[0]
+                        if top in posix_only:
+                            offenders.append(f"{fp.relative_to(REPO_ROOT)}:{node.lineno}: import {alias.name}")
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    top = node.module.split(".", 1)[0]
+                    if top in posix_only:
+                        offenders.append(f"{fp.relative_to(REPO_ROOT)}:{node.lineno}: from {node.module} import ...")
+    assert offenders == [], f"Unconditional POSIX-only imports found: {offenders}"
+
+
+def test_adaptive_ceiling_windows_memory_measurement_helper() -> None:
+    import ctypes
+    from bimanual_so101.factory.adaptive_ceiling import _read_windows_peak_rss_mib
+
+    class _FakeKernel32:
+        def __init__(self, job_peak_bytes: int = 0) -> None:
+            self._job_peak_bytes = job_peak_bytes
+
+        def GetCurrentProcess(self) -> int:
+            return 42
+
+        def QueryInformationJobObject(self, _h: object, info_class: int, buf: object, _size: int, _ret: object) -> int:
+            assert info_class == 9
+            if self._job_peak_bytes <= 0:
+                return 0
+            # PeakJobMemoryUsed is the final c_size_t field in _JOBOBJECT_EXTENDED_LIMIT_INFORMATION.
+            obj = buf._obj  # type: ignore[attr-defined]
+            obj.PeakJobMemoryUsed = self._job_peak_bytes
+            return 1
+
+    class _FakePsapi:
+        def __init__(self, ok: bool, peak_ws_bytes: int) -> None:
+            self._ok = ok
+            self._peak_ws_bytes = peak_ws_bytes
+
+        def GetProcessMemoryInfo(self, handle: int, buf: object, cb: int) -> int:
+            assert handle == 42 and cb == ctypes.sizeof(buf._obj)  # type: ignore[attr-defined]
+            if not self._ok:
+                return 0
+            buf._obj.PeakWorkingSetSize = self._peak_ws_bytes  # type: ignore[attr-defined]
+            return 1
+
+    # Self working set wins when larger than job peak (or job query returns 0).
+    mib_self = _read_windows_peak_rss_mib(kernel32=_FakeKernel32(0), psapi=_FakePsapi(True, 256 * 1024 * 1024))
+    assert mib_self == 256.0
+    # Job Object peak captures child tree memory when larger than self peak.
+    mib_job = _read_windows_peak_rss_mib(kernel32=_FakeKernel32(768 * 1024 * 1024), psapi=_FakePsapi(True, 128 * 1024 * 1024))
+    assert mib_job == 768.0
+    # Fail closed (never return dummy 0.0) when GetProcessMemoryInfo fails.
+    with pytest.raises(RuntimeError, match="GetProcessMemoryInfo"):
+        _read_windows_peak_rss_mib(kernel32=_FakeKernel32(0), psapi=_FakePsapi(False, 0))
+
+
+def test_gpu_guard_windows_shm_conflicts_and_owned_pid_reap(monkeypatch: pytest.MonkeyPatch) -> None:
+    from bimanual_so101.sim import gpu_guard
+
+    # /dev/shm skipped cleanly on Windows.
+    monkeypatch.setattr(gpu_guard.os, "name", "nt")
+    assert gpu_guard.read_shm_used_mib() == 0.0
+
+    # nvidia-smi CSV parser skips self, parent, and benign desktop processes; flags active compute PIDs.
+    csv_out = "\n".join(
+        [
+            "100, C:\\Windows\\System32\\dwm.exe, 120",
+            "200, C:\\Windows\\explorer.exe, 80",
+            "300, C:\\env\\python.exe, 1500",
+            "400, C:\\env\\lerobot-train.exe, 4096",
+            "999, C:\\env\\python.exe, 256",
+        ]
+    )
+    found = gpu_guard._parse_nvidia_smi_compute_apps(csv_out, my_pid=999, parent_pid=111)
+    assert [c["pid"] for c in found] == [300, 400]
+    assert "1500 MiB" in found[0]["cmd_preview"]
+
+    # taskkill command is strictly scoped to one positive owned PID.
+    assert gpu_guard._build_windows_taskkill_cmd(12345) == ["taskkill", "/PID", "12345", "/T", "/F"]
+    with pytest.raises(ValueError):
+        gpu_guard._build_windows_taskkill_cmd(0)
+
+    # Owned Windows child reaper invokes terminate and falls back to single-PID taskkill only if still alive.
+    captured_cmds: list[list[str]] = []
+
+    class _StubChild:
+        def __init__(self) -> None:
+            self.pid = 7777
+            self.alive = True
+            self.terminated = False
+
+        def poll(self) -> int | None:
+            return None if self.alive else 1
+
+        def terminate(self) -> None:
+            self.terminated = True
+
+        def wait(self, timeout: float | None = None) -> int:
+            del timeout
+            if not self.alive:
+                return 1
+            raise subprocess.TimeoutExpired(cmd="stub", timeout=0.1)
+
+    def _fake_runner(cmd: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        captured_cmds.append(list(cmd))
+        stub.alive = False
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    stub = _StubChild()
+    assert gpu_guard._reap_windows_owned_child(stub, term_seconds=0.01, kill_seconds=0.01, runner=_fake_runner) is True
+    assert stub.terminated is True
+    assert captured_cmds == [["taskkill", "/PID", "7777", "/T", "/F"]]
+
+
+def test_laptop_8gb_profile_propagation_across_all_four_cli_ops(tmp_path: Path) -> None:
+    env = _cpu_env()
+    out_base = tmp_path / "laptop_ops"
+
+    def _arg_val(argv: list[str], flag: str) -> str:
+        assert flag in argv, f"{flag} missing from {argv}"
+        return argv[argv.index(flag) + 1]
+
+    # 1) view
+    p_view = subprocess.run(
+        [sys.executable, "scripts/factory.py", "view", "--task", "handover", "--profile", "laptop_8gb", "--out", str(out_base / "v")],
+        cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, timeout=20, check=True,
+    )
+    dv = json.loads(p_view.stdout)
+    assert _arg_val(dv["check"], "--max-total-vram-mib") == "7168"
+    assert _arg_val(dv["check"], "--max-idle-vram-mib") == "2048"
+    assert _arg_val(dv["check"], "--min-admission-ram-gib") == "12"
+    assert _arg_val(dv["check"], "--hard-min-ram-gib") == "6"
+
+    # 2) expert & 3) generate
+    for op in ("expert", "generate"):
+        p = subprocess.run(
+            [sys.executable, "scripts/factory.py", op, "--task", "handover", "--profile", "laptop_8gb", "--out", str(out_base / op)],
+            cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, timeout=20, check=True,
+        )
+        d = json.loads(p.stdout)
+        assert _arg_val(d["check"], "--max-total-vram-mib") == "7168"
+        assert _arg_val(d["check"], "--max-idle-vram-mib") == "2048"
+        assert _arg_val(d["check"], "--min-admission-ram-gib") == "12"
+        assert _arg_val(d["check"], "--hard-min-ram-gib") == "6"
+        assert _arg_val(d["check"], "--num-cert-envs") == "1"
+        assert _arg_val(d["check"], "--num-render-envs") == "1"
+        assert _arg_val(d["check"], "--cpu-workers") == "2"
+
+    # 4) evaluate (diffusion & cosmos) -> N=1 sequential eval + 7168 cap + 12/6 RAM
+    p_ev = subprocess.run(
+        [
+            sys.executable, "scripts/factory.py", "evaluate",
+            "--task", "handover", "--model", "diffusion", "--split", "dev4", "--profile", "laptop_8gb",
+            "--checkpoint", str(tmp_path / "ckpt"), "--lerobot-python", sys.executable,
+            "--out", str(out_base / "ev"),
+        ],
+        cwd=str(REPO_ROOT), env=env, capture_output=True, text=True, timeout=20, check=True,
+    )
+    de = json.loads(p_ev.stdout)
+    assert _arg_val(de["check"], "--num-envs") == "1"
+    assert _arg_val(de["check"], "--max-total-vram-mib") == "7168"
+    assert _arg_val(de["check"], "--max-idle-vram-mib") == "2048"
+    assert _arg_val(de["check"], "--min-admission-ram-gib") == "12"
+    assert _arg_val(de["check"], "--hard-min-ram-gib") == "6"
+
+    # Actionable missing-asset feedback on view --check without SO101_ASSET_ROOT
+    env_no_assets = {k: v for k, v in env.items() if k != "SO101_ASSET_ROOT"}
+    p_view_no_asset = subprocess.run(
+        [sys.executable, "scripts/factory.py", "view", "--task", "handover", "--profile", "laptop_8gb", "--out", str(out_base / "v_missing"), "--check"],
+        cwd=str(REPO_ROOT), env=env_no_assets, capture_output=True, text=True, timeout=20, check=False,
+    )
+    assert p_view_no_asset.returncode == 4
+    assert "SO101_ASSET_ROOT" in p_view_no_asset.stderr

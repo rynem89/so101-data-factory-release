@@ -44,7 +44,10 @@
     "applied_updates": 32000,
     "actual_sample_draws": 255997,
     "nominal_anchor_equivalent_epochs": 3.37,
-    "peak_total_train_vram_mib": 24561.0
+    "train_pytorch_mem_gb": 19.72,
+    "train_total_gpu_mib": null,
+    "eval_total_gpu_mib": 24561.0,
+    "policy_server_mib": 13123.0
   },
   "evaluation": {
     "headline_metric": "rw_retreat (Relaxed Real-World-Style Simulation Success + 3s retreat bonus)",

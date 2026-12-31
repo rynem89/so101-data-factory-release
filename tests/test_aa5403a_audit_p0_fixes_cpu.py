@@ -606,7 +606,11 @@ def test_finding_5_relocated_portable_local_dual_asset_parity(tmp_path: Path) ->
     ext_mat = tmp_path / "outside_materials.usda"
     ext_mat.write_bytes(orig_mat)
     dep_mut.unlink()
-    dep_mut.symlink_to(ext_mat)
+    try:
+        dep_mut.symlink_to(ext_mat)
+    except OSError:
+        dep_mut.write_bytes(orig_mat)
+        pytest.skip("Symlink creation requires elevated privilege or Developer Mode on Windows")
     try:
         with pytest.raises(ValueError, match="escapes asset_root"):
             da.build_asset_contract(phys, dst_ana, man_p, man_sha)

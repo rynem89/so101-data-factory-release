@@ -68,7 +68,10 @@ def test_python_preserves_venv_symlink(tmp_path):
     v = tmp_path / "bin"
     v.mkdir()
     p = v / "python"
-    p.symlink_to(Path(sys.executable).resolve())
+    try:
+        p.symlink_to(Path(sys.executable).resolve())
+    except OSError:
+        pytest.skip("Symlink creation requires elevated privilege or Developer Mode on Windows")
     d = plan("generate", "--python", p, "--out", tmp_path / "o")
     assert d["check"][0] == str(p) and d["check"][0] != str(p.resolve())
 

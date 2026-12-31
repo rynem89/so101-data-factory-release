@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXED = {"schema":"so101_factory_profile_v1","task":"cube_handover_v1","environment_profile":"m16_hybrid_legacy_overhead_v1","physics_backend":"ov_physx","renderer":"ovrtx_pathtraced","resolution_hw":[480,480],"export":"lerobot_v3"}
-NUMERIC = {"count_per_category":(1,1000),"seed_base":(0,2**31-4000),"cpu_workers":(1,64),"num_cert_envs":(1,16),"num_render_envs":(1,16),"max_total_vram_mib":(1,28672),"max_idle_vram_mib":(1,4096),"min_admission_ram_gib":(16,256),"hard_min_ram_gib":(8,256),"wall_s":(1,86400)}
+NUMERIC = {"count_per_category":(1,1000),"seed_base":(0,2**31-4000),"cpu_workers":(1,64),"num_cert_envs":(1,16),"num_render_envs":(1,16),"max_total_vram_mib":(1,28672),"max_idle_vram_mib":(1,4096),"min_admission_ram_gib":(8,256),"hard_min_ram_gib":(4,256),"wall_s":(1,86400)}
 CATS = {"cat1_normal","cat2_pickup_corr","cat3_handover_corr","cat4_dual_corr"}
 WORKSPACE = {"coverage_20mm_15deg","parity_15mm_10deg"}
 

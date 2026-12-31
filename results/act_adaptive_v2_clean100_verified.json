@@ -43,7 +43,11 @@
     "optimizer_steps": 18667,
     "actual_sample_draws": 1792000,
     "window_equivalent_epochs": 22.504929,
-    "peak_reserved_mib": 9100.0
+    "peak_reserved_mib": 9100.0,
+    "train_pytorch_mem_gb": 8.89,
+    "train_total_gpu_mib": 12104.0,
+    "eval_total_gpu_mib": 14982.0,
+    "policy_server_mib": 714.0
   },
   "evaluation": {
     "headline_metric": "rw_retreat (Relaxed Real-World-Style Simulation Success + 3s retreat bonus)",

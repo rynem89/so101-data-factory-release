@@ -66,6 +66,7 @@ All three cameras render synchronously (`update_period=0.0`, `update_latest_came
 - Only the visual-only camera mount mesh (`gripper/visuals/camera_mount`) uses the `v2_clearance` offset `[0.0, 0.005, 0.006] m`.
 - A `+18 mm` optical shift (`M16_DIAGNOSTIC_WRIST_OPTICAL_SHIFT_M = 0.018`) exists solely as a diagnostic ablation constant and on an unused standalone asset pinhole; it is **not** active in `clean100` or verified Diffusion/ACT runs.
 
-## Environment Lock Files
+## Environment Lock Files & External Robot Asset Setup
 - Simulation & evaluation: [configs/requirements-sim.txt](../configs/requirements-sim.txt) (`isaaclab==3.1.0`, `newton==1.9.0`, `torch==2.11.0+cu130`).
 - LeRobot training & PolicyWire server: [configs/requirements-lerobot.txt](../configs/requirements-lerobot.txt) (`lerobot==0.7.1`, `torch==2.15.0`).
+- **External robot USD preparation (excluded from Git):** acquire the upstream NVIDIA Apache-2.0 SO-101 inputs locally, run `scripts/prepare_robot_assets.py` (Stages A & C on CPU), `scripts/readback_physx_hulls_kit.py` (Stage B — legacy Isaac Sim 6.2 Kit hull readback, **not yet independently re-qualified from scratch**), and `scripts/prepare_portable_dual_assets.py` to stage and SHA-256-verify a portable `portable_dual_assets` bundle. See [Assets & Licenses](ASSETS_AND_LICENSES.md#3-stage-robot-usd-derivation-chain-not-fully-self-contained).

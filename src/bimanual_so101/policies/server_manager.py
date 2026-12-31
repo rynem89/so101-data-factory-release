@@ -11,7 +11,7 @@ from typing import Any
 
 from bimanual_so101.core.paths import REPO_ROOT, resolve_lerobot_python
 from bimanual_so101.policies.policy_wire import PolicyWireClient
-from bimanual_so101.sim.gpu_guard import reap_owned_child_group
+from bimanual_so101.sim.gpu_guard import reap_owned_child_group, spawn_owned_subprocess
 
 ALLOWED_POLICY_TYPES: tuple[str, ...] = ("auto", "diffusion", "act", "cosmos3_edge")
 SERVE_SCRIPT_PATH: Path = REPO_ROOT / "scripts" / "serve_policy.py"
@@ -109,13 +109,12 @@ def managed_policy_server(
     ready_timeout_s: float = 120.0,
     expected_policy_type: str | None = None,
 ) -> Iterator[tuple[subprocess.Popen[str], dict[str, Any]]]:
-    """Start an owned policy server subprocess in its own session, await ``HELLO``, and reap PGID."""
-    proc = subprocess.Popen(
+    """Start an owned policy server subprocess in its own session/group, await ``HELLO``, and reap."""
+    proc = spawn_owned_subprocess(
         cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
-        start_new_session=True,
     )
     try:
         info = verify_policywire_endpoint(

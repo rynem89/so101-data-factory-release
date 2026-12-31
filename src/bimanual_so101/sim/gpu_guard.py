@@ -63,29 +63,89 @@ class WorkerExecutionError(RuntimeError):
         self.worker_result = worker_result
 
 
+_WINDOWS_BENIGN_GPU_PROCESSES: frozenset[str] = frozenset(
+    {
+        "dwm.exe",
+        "explorer.exe",
+        "csrss.exe",
+        "nvcontainer.exe",
+        "searchhost.exe",
+        "textinputhost.exe",
+        "shellhost.exe",
+        "systemsettings.exe",
+        "applicationframehost.exe",
+        "startmenuexperiencehost.exe",
+        "widgets.exe",
+        "lockapp.exe",
+        "sihost.exe",
+        "taskhostw.exe",
+        "winlogon.exe",
+    }
+)
+
+
+def _read_windows_memory_status() -> dict[str, float]:
+    """Read physical and commit/pagefile memory in GiB via Win32 GlobalMemoryStatusEx."""
+    import ctypes
+
+    class _MEMORYSTATUSEX(ctypes.Structure):
+        _fields_ = [
+            ("dwLength", ctypes.c_ulong),
+            ("dwMemoryLoad", ctypes.c_ulong),
+            ("ullTotalPhys", ctypes.c_ulonglong),
+            ("ullAvailPhys", ctypes.c_ulonglong),
+            ("ullTotalPageFile", ctypes.c_ulonglong),
+            ("ullAvailPageFile", ctypes.c_ulonglong),
+            ("ullTotalVirtual", ctypes.c_ulonglong),
+            ("ullAvailVirtual", ctypes.c_ulonglong),
+            ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+        ]
+
+    stat = _MEMORYSTATUSEX()
+    stat.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+        raise RuntimeError("GlobalMemoryStatusEx failed")
+    gib = 1024.0 ** 3
+    return {
+        "total_phys_gib": float(stat.ullTotalPhys) / gib,
+        "avail_phys_gib": float(stat.ullAvailPhys) / gib,
+        "total_pagefile_gib": float(stat.ullTotalPageFile) / gib,
+        "avail_pagefile_gib": float(stat.ullAvailPageFile) / gib,
+    }
+
+
+def read_host_memory_telemetry(meminfo_path: Path = Path("/proc/meminfo")) -> dict[str, Any]:
+    """Return cross-platform host physical & virtual/commit RAM telemetry in GiB."""
+    if os.name == "nt":  # pragma: no cover
+        ms = _read_windows_memory_status()
+        return {"platform": "windows", **ms}
+    text = Path(meminfo_path).read_text(encoding="utf-8")
+    total_kb: float | None = None
+    avail_kb: float | None = None
+    for line in text.splitlines():
+        if line.startswith("MemTotal:"):
+            parts = line.split()
+            if len(parts) >= 2:
+                total_kb = float(parts[1])
+        elif line.startswith("MemAvailable:"):
+            parts = line.split()
+            if len(parts) >= 2:
+                avail_kb = float(parts[1])
+    if avail_kb is None or not math.isfinite(avail_kb) or avail_kb < 0.0:
+        raise RuntimeError(f"MemAvailable unavailable in {meminfo_path}")
+    return {
+        "platform": "posix",
+        "total_phys_gib": (total_kb / (1024.0 * 1024.0)) if total_kb is not None else None,
+        "avail_phys_gib": avail_kb / (1024.0 * 1024.0),
+        "total_pagefile_gib": None,
+        "avail_pagefile_gib": None,
+    }
+
+
 def read_host_available_ram_gib(meminfo_path: Path = Path("/proc/meminfo")) -> float:
     """Fail-closed reader of available host RAM in GiB (POSIX ``/proc/meminfo`` or Windows API)."""
     if os.name == "nt":  # pragma: no cover
-        import ctypes
-
-        class _MEMORYSTATUSEX(ctypes.Structure):
-            _fields_ = [
-                ("dwLength", ctypes.c_ulong),
-                ("dwMemoryLoad", ctypes.c_ulong),
-                ("ullTotalPhys", ctypes.c_ulonglong),
-                ("ullAvailPhys", ctypes.c_ulonglong),
-                ("ullTotalPageFile", ctypes.c_ulonglong),
-                ("ullAvailPageFile", ctypes.c_ulonglong),
-                ("ullTotalVirtual", ctypes.c_ulonglong),
-                ("ullAvailVirtual", ctypes.c_ulonglong),
-                ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
-            ]
-
-        stat = _MEMORYSTATUSEX()
-        stat.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
-        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
-            raise RuntimeError("GlobalMemoryStatusEx failed")
-        return float(stat.ullAvailPhys) / (1024.0 ** 3)
+        return _read_windows_memory_status()["avail_phys_gib"]
     text = Path(meminfo_path).read_text(encoding="utf-8")
     for line in text.splitlines():
         if line.startswith("MemAvailable:"):
@@ -99,7 +159,9 @@ def read_host_available_ram_gib(meminfo_path: Path = Path("/proc/meminfo")) -> f
 
 
 def read_shm_used_mib(shm_dir: Path = Path("/dev/shm")) -> float:
-    """Fail-closed reader of ``/dev/shm`` used bytes in MiB via ``os.statvfs``."""
+    """Return ``/dev/shm`` used MiB on POSIX, or ``0.0`` on Windows (commit guarded via Win32 API)."""
+    if os.name == "nt":
+        return 0.0
     st = os.statvfs(str(shm_dir))
     used_bytes = max(0, (st.f_blocks - st.f_bavail) * st.f_frsize)
     return float(used_bytes) / (1024.0 * 1024.0)
@@ -129,13 +191,165 @@ def query_total_gpu_vram_mib_strict(
     return val
 
 
+def _create_windows_kill_on_close_job() -> Any | None:
+    """Create a Win32 Job Object configured with KILL_ON_JOB_CLOSE (best-effort on Windows)."""
+    if os.name != "nt":
+        return None
+    import ctypes
+
+    k32 = ctypes.windll.kernel32
+    job = k32.CreateJobObjectW(None, None)
+    if not job:
+        return None
+
+    class _IO_COUNTERS(ctypes.Structure):
+        _fields_ = [
+            ("ReadOperationCount", ctypes.c_uint64),
+            ("WriteOperationCount", ctypes.c_uint64),
+            ("OtherOperationCount", ctypes.c_uint64),
+            ("ReadTransferCount", ctypes.c_uint64),
+            ("WriteTransferCount", ctypes.c_uint64),
+            ("OtherTransferCount", ctypes.c_uint64),
+        ]
+
+    class _BASIC_LIMIT(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_int64),
+            ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", ctypes.c_uint32),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", ctypes.c_uint32),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", ctypes.c_uint32),
+            ("SchedulingClass", ctypes.c_uint32),
+        ]
+
+    class _EXT_LIMIT(ctypes.Structure):
+        _fields_ = [
+            ("BasicLimitInformation", _BASIC_LIMIT),
+            ("IoInfo", _IO_COUNTERS),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    info = _EXT_LIMIT()
+    # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000; JobObjectExtendedLimitInformation = 9.
+    info.BasicLimitInformation.LimitFlags = 0x2000
+    if not k32.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)):
+        k32.CloseHandle(job)
+        return None
+    return job
+
+
+def _assign_windows_job(job: Any, child: subprocess.Popen[Any]) -> bool:
+    if os.name != "nt" or not job:
+        return False
+    import ctypes
+
+    proc_handle = getattr(child, "_handle", None)
+    if proc_handle is None:
+        return False
+    return bool(ctypes.windll.kernel32.AssignProcessToJobObject(job, int(proc_handle)))
+
+
+def _terminate_and_close_windows_job(job: Any) -> None:
+    if os.name != "nt" or not job:
+        return
+    import ctypes
+
+    k32 = ctypes.windll.kernel32
+    with contextlib.suppress(Exception):
+        k32.TerminateJobObject(job, 1)
+    with contextlib.suppress(Exception):
+        k32.CloseHandle(job)
+
+
+def _build_windows_taskkill_cmd(pid: int) -> list[str]:
+    """Return taskkill argv scoped strictly to a single owned child PID tree."""
+    pid_i = int(pid)
+    if pid_i <= 0:
+        raise ValueError(f"Refusing taskkill for non-positive PID: {pid!r}")
+    return ["taskkill", "/PID", str(pid_i), "/T", "/F"]
+
+
+def spawn_owned_subprocess(
+    cmd: Sequence[str],
+    *,
+    env: Mapping[str, str] | None = None,
+    cwd: str | Path | None = None,
+    stdout: Any = None,
+    stderr: Any = None,
+    text: bool = False,
+) -> subprocess.Popen[Any]:
+    """Spawn an owned subprocess isolated in a POSIX session or Win32 process group + Job Object."""
+    kwargs: dict[str, Any] = {
+        "env": dict(env) if env is not None else None,
+        "cwd": str(cwd) if cwd is not None else None,
+        "stdout": stdout,
+        "stderr": stderr,
+        "text": text,
+    }
+    if os.name == "nt":
+        kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+        child = subprocess.Popen(list(cmd), **kwargs)
+        job = _create_windows_kill_on_close_job()
+        if job and _assign_windows_job(job, child):
+            child._so101_win_job = job  # type: ignore[attr-defined]
+        elif job:
+            _terminate_and_close_windows_job(job)
+        return child
+    kwargs["start_new_session"] = True
+    return subprocess.Popen(list(cmd), **kwargs)
+
+
+def _reap_windows_owned_child(
+    child: subprocess.Popen[Any],
+    *,
+    term_seconds: float = 5.0,
+    kill_seconds: float = 3.0,
+    runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> bool:
+    """Terminate ONLY ``child.pid``'s owned Windows tree (Job Object + taskkill fallback)."""
+    job = getattr(child, "_so101_win_job", None)
+    try:
+        if child.poll() is None:
+            with contextlib.suppress(OSError):
+                child.terminate()
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                child.wait(timeout=float(term_seconds))
+        if job is not None:
+            _terminate_and_close_windows_job(job)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                child.wait(timeout=float(kill_seconds))
+        if child.poll() is None:
+            with contextlib.suppress(FileNotFoundError, subprocess.TimeoutExpired, OSError):
+                runner(
+                    _build_windows_taskkill_cmd(child.pid),
+                    capture_output=True,
+                    text=True,
+                    timeout=10.0,
+                    check=False,
+                )
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                child.wait(timeout=float(kill_seconds))
+    finally:
+        if job is not None:
+            child._so101_win_job = None  # type: ignore[attr-defined]
+    return child.poll() is not None
+
+
 def reap_owned_child_group(
     child: subprocess.Popen[Any],
     *,
     term_seconds: float = 5.0,
     kill_seconds: float = 3.0,
 ) -> bool:
-    """Terminate ONLY ``child.pid``'s dedicated session process group and verify full exit."""
+    """Terminate ONLY ``child.pid``'s dedicated session/tree and verify full exit."""
+    if os.name == "nt":
+        return _reap_windows_owned_child(child, term_seconds=term_seconds, kill_seconds=kill_seconds)
 
     def _group_present() -> bool:
         try:
@@ -203,11 +417,58 @@ def await_gpu_idle(
         time.sleep(float(poll_interval_s))
 
 
+def _parse_nvidia_smi_compute_apps(
+    stdout: str,
+    *,
+    my_pid: int,
+    parent_pid: int,
+) -> list[dict[str, Any]]:
+    """Parse ``nvidia-smi --query-compute-apps=pid,process_name,used_memory`` CSV safely."""
+    conflicts: list[dict[str, Any]] = []
+    for raw_line in (stdout or "").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        parts = [p.strip() for p in line.split(",")]
+        if len(parts) < 2:
+            continue
+        try:
+            pid = int(parts[0])
+        except ValueError:
+            continue
+        if pid in (my_pid, parent_pid):
+            continue
+        proc_name = parts[1]
+        leaf = proc_name.replace("\\", "/").rsplit("/", 1)[-1].lower()
+        if leaf in _WINDOWS_BENIGN_GPU_PROCESSES:
+            continue
+        mem_text = parts[2] if len(parts) >= 3 else ""
+        conflicts.append({"pid": pid, "cmd_preview": f"{proc_name} ({mem_text} MiB)".strip()[:200]})
+    return conflicts
+
+
 def detect_conflicting_gpu_training_processes(
     *,
     ps_runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
 ) -> list[dict[str, Any]]:
-    """Read-only ``ps`` scan detecting active LeRobot or simulator GPU training processes."""
+    """Read-only scan detecting active conflicting GPU training/compute processes."""
+    if os.name == "nt":
+        try:
+            proc = ps_runner(
+                [
+                    "nvidia-smi",
+                    "--query-compute-apps=pid,process_name,used_memory",
+                    "--format=csv,noheader,nounits",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=5.0,
+            )
+        except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+            return []
+        if proc.returncode != 0:
+            return []
+        return _parse_nvidia_smi_compute_apps(proc.stdout, my_pid=os.getpid(), parent_pid=os.getppid())
     try:
         proc = ps_runner(
             ["ps", "-eo", "pid,cmd"],
@@ -439,13 +700,12 @@ def run_owned_gpu_subprocess(
                 stdout_target = log_fh
                 stderr_target = subprocess.STDOUT
 
-            child = subprocess.Popen(
-                list(cmd),
+            child = spawn_owned_subprocess(
+                cmd,
                 env=child_env,
-                cwd=str(cwd) if cwd is not None else None,
+                cwd=cwd,
                 stdout=stdout_target,
                 stderr=stderr_target,
-                start_new_session=True,
             )
             primary_exc: Exception | None = None
             try:
@@ -664,7 +924,9 @@ __all__ = [
     "enforce_live_gpu_guards",
     "query_total_gpu_vram_mib_strict",
     "read_host_available_ram_gib",
+    "read_host_memory_telemetry",
     "read_shm_used_mib",
     "reap_owned_child_group",
     "run_owned_gpu_subprocess",
+    "spawn_owned_subprocess",
 ]

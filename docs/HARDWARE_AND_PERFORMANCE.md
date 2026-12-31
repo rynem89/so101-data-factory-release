@@ -14,7 +14,15 @@ The factory separates **CPU planning**, **GPU physics certification**, **GPU ren
 | **Diffusion H32 `028000` EMA** | `B64×1`, `28K` updates (`1.792M` draws, `21.9×`), `BF16` | `~94 min` (`~109 min` to 32K) | `Not recorded` | **`18,034–18,455 MiB`** (`18,050` @ 28K) | **`15,678 MiB`** (`15.3 GiB`) | `Not recorded` | **`28/40`** / **`28/40`** |
 | **SmolVLA `32K` EMA** | `B16×1`, `32K` updates (`512K` draws, `6.20×`), `BF16`, PowerEMA | `~75 min` (`1h 52m 51s` to 48K) | **`5.98 GiB`** (`5.97–5.98` @ `B16`) | `Not recorded` | **`14,490 MiB`** (`14.15 GiB`) | **`906 MiB`** (`0.88 GiB`) | **`26/40`** / **`25/40`** |
 | **ACT Adaptive v2 EMA** | `B24×4=96`, `18,667` updates (`1.792M` draws, `22.5×`), `bf16_fp32loss` | `100.5 min` (`6,031 s`) | **`9,100 MiB`** (`8.89 GiB` reserved) | **`12,104 MiB`** (`11.82 GiB` cap sweep) | **`14,982 MiB`** (`14.6 GiB`) | **`714 MiB`** (`0.70 GiB`) | **`20/40`** / **`18/40`** |
-| **X-VLA `auto` (`3K` / `8K`)** | `B4×4=16`, FP32 master + `BF16` autocast, `wd=0` | `18.3 min` (`3K`), `+42.2 min` (`8K`) | **`21,360 MiB`** alloc / **`22,152 MiB`** res. | **`24,574–25,943 MiB`** (`25,134` @ 8K) | **`17,347 MiB`** (`16.9 GiB`, `3K`) | **`3,378 MiB`** (`3.30 GiB`) | `3K`: **`16/40`** / **`13/40`** · `8K`: `dev4 3/4` |
+| **X-VLA `auto` (`3K` / `8K`)** | `B4×4=16`, FP32 master + `BF16` autocast, `wd=0` | `18.3 min` (`3K`), `+42.2 min` (`8K`) | **`21,360 MiB`** alloc / **`22,152 MiB`** res. | **`24,574–25,943 MiB`** (`25,134` @ 8K) | **`17,347 MiB`** (`16.9 GiB`, `3K`) | **`3,378 MiB`** (`3.30 GiB`) | `3K`: **`16/40`** / **`13/40`** · `8K`: `dev4 3/4` *(locked40 in progress)* |
+
+## Platform Support Matrix
+
+| Platform | Status | Notes |
+|---|---|---|
+| **Ubuntu Linux** | **Verified** (`RTX 5090 32 GB`) | Full generation, export, training, `locked40` eval, Eval Studio |
+| **Native Windows 11** | **Partially tested** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; physical sim & 8 GB training qualification in progress |
+| **WSL2** | **CUDA-only** | Local `OVRTX` camera rendering is not supported under WSL2 |
 
 ---
 
@@ -22,7 +30,7 @@ The factory separates **CPU planning**, **GPU physics certification**, **GPU ren
 
 | GPU VRAM Tier | Data Factory Profile | ACT Adaptive v2 | SmolVLA | Diffusion H32 (`293.1M`) | Cosmos3-Edge R32 & X-VLA |
 |---|---|---|---|---|---|
-| **8 GB** (e.g. RTX 4070 Laptop — *unqualified*) | [`laptop_8gb`](../configs/data_factory_profiles/laptop_8gb.json) (`N=1`, `2` workers, `7,168 MiB` cap) | **`B8×12` or `B12×8`** (`eff 96`, `bf16_fp32loss`) | **`B8×2` or `B4×4`** (`eff 16`, `BF16` + PowerEMA) | Tight/activation-bound (`~5.86 GiB` static before activations) | Out of scope (train on 24–32 GB / cloud) |
+| **8 GB** (e.g. RTX 4070 Laptop — *Candidate, awaiting physical test*) | [`laptop_8gb`](../configs/data_factory_profiles/laptop_8gb.json) (`N=1`, `2` workers, `7,168 MiB` cap, `12/6 GiB` RAM) | *Candidate:* **`B8×12` or `B12×8`** (`eff 96`, `bf16_fp32loss`) | *Candidate:* **`B8×2` or `B4×4`** (`eff 16`, `BF16` + PowerEMA) | Tight/activation-bound (`~5.86 GiB` static before activations) | Out of scope (train on 24–32 GB / cloud) |
 | **12–16 GB** | `canonical_n1` (qualify locally) | `B16×6` or `B24×4` (`eff 96`) | `B16×1` (`5.98 GiB` PyTorch) | Candidate `B16×4` / `B32×2` (`eff 64`) | Inference only (`Cosmos` server `12.8 GiB` needs headroom) |
 | **24 GB** (RTX 3090 / 4090) | `canonical_n1` → `N=4–8` (qualify) | `B24×4` (`eff 96`) | `B16×1` | `B32×2` or `B48–64` | Cosmos `B2×4` (tight); X-VLA `B2×8` (tight) |
 | **32 GB** (RTX 5090 — **Verified**) | `canonical_n16_32g` (`N=16`, `8` workers) | **`B24×4`** (`12.1 GiB` total) | **`B16×1`** (`5.98 GiB` PyTorch) | **`B64×1`** (`18.1–18.5 GiB` total) | **Cosmos `B4×2` (`19.72 GiB`) · X-VLA `B4×4` (`25.1 GiB` total)** |

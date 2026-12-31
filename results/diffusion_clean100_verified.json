@@ -61,7 +61,11 @@
       "nominal_anchor_equivalent_epochs": 21.899861903772592,
       "not_necessarily_complete_unpadded_h32_windows": true,
       "same_demonstrations_not_compute_or_exposure_matched": true
-    }
+    },
+    "train_pytorch_mem_gb": null,
+    "train_total_gpu_mib": 18050.0,
+    "eval_total_gpu_mib": 15678.0,
+    "policy_server_mib": null
   },
   "evaluation": {
     "headline_metric": "rw_retreat (Relaxed Real-World-Style Simulation Success + 3s retreat bonus)",

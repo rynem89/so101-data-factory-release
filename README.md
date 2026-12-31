@@ -40,15 +40,59 @@ uv venv --python 3.12 .venv-cpu && source .venv-cpu/bin/activate && uv pip insta
 export PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES="" && python scripts/so101_factory.py doctor && python scripts/factory.py list
 ```
 
-### Windows 11 Native (Proposed — Awaiting RTX 4070 8 GB Test)
+### Windows 11 Native (Partially Tested — Stack/CUDA/Studio Verified; Sim & 8 GB Training Qualification In Progress)
 
-PowerShell native setup — full walkthrough in **[Windows 11 Laptop Qualification Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md)** (check NVIDIA driver `R580 >= 582.41` or `R595 >= 595.97` for KB5074109 Vulkan stability):
+PowerShell native setup — full walkthrough & 8-step requalification checklist in **[Windows 11 Laptop Qualification Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md)** (check NVIDIA driver `R580 >= 582.41` or `R595 >= 595.97` for KB5074109 Vulkan stability and Windows Long Paths). Always pass `--no-config` to `uv` so `.venv-sim` (`cu130`, `torch==2.11.0`) and `.venv-train` (`cu132`, `torch==2.15.0`) stay completely isolated:
 
 ```powershell
 git clone https://github.com/rynem89/so101-data-factory-release so101-data-factory; cd so101-data-factory
-uv venv --python 3.12 .venv-cpu; .\.venv-cpu\Scripts\Activate.ps1; uv pip install -e .
-$env:PYTHONPATH="$PWD\src"; $env:CUDA_VISIBLE_DEVICES=""; python scripts\check_env.py; python scripts\factory.py list
+uv venv --python 3.12 .venv-cpu; uv --no-config pip install --python .\.venv-cpu\Scripts\python.exe -e ".[dev]"
+$env:PYTHONPATH="$PWD\src"; $env:CUDA_VISIBLE_DEVICES=""; .\.venv-cpu\Scripts\python.exe scripts\check_env.py; .\.venv-cpu\Scripts\python.exe scripts\factory.py list
+# Native Eval Studio smoke check (read-only, zero Node.js):
+.\.venv-cpu\Scripts\python.exe scripts\factory.py studio --host 127.0.0.1 --port 8420
 ```
+
+```powershell
+# Isolated Sim (.venv-sim, cu130 / torch==2.11.0) & Train (.venv-train, cu132 / torch==2.15.0)
+uv venv --python 3.12 .venv-sim
+uv --no-config pip install --python .\.venv-sim\Scripts\python.exe --index-strategy unsafe-best-match --extra-index-url https://pypi.nvidia.com --extra-index-url https://download.pytorch.org/whl/cu130 -r configs\requirements-sim.txt -e .
+uv venv --python 3.12 .venv-train
+uv --no-config pip install --python .\.venv-train\Scripts\python.exe --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cu132 -r configs\requirements-lerobot.txt "torch==2.15.0+cu132" "torchvision==0.29.2+cu132" -e .
+# Verify real CUDA compute (clear CPU-only env var first):
+Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
+.\.venv-train\Scripts\python.exe -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.ones(2, device='cuda') * 2)"
+```
+
+---
+
+## Task-by-Stage & Platform Support Matrices
+
+### Task-by-Stage Support Matrix
+
+| Task | `view` | `expert` | `generate` | `export` (LeRobot v3) | `train` (`fresh`) | `evaluate` (built-in) | `studio` |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| **`handover`** *(flagship)* | Yes | Yes | Clean + corrective | Yes | ACT / Diff / Cosmos | **Yes** (`dev4`/`dev8`/`locked40`) | **Yes** |
+| **`stack`** | Yes | Yes | Clean (`10+` seeds) | Yes | ACT / Diff / Cosmos | Wire task evaluator* | Via custom receipt |
+| **`sorting`** | Yes | Yes | Clean (`10+` seeds) | Yes | ACT / Diff / Cosmos | Wire task evaluator* | Via custom receipt |
+| **`box`** | Yes | Yes | Clean (`10+` seeds) | Yes | ACT / Diff / Cosmos | Wire task evaluator* | Via custom receipt |
+
+*\*Built-in learned-policy closed-loop evaluation currently targets `handover` (`cube_handover_v1`). See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#evaluating-stack-sorting-box-or-custom-tasks-closed-loop) to wire `stack`, `sorting`, `box`, or custom evaluators.*
+
+### Platform & Hardware Tier Matrix
+
+| Platform | Status | Scope |
+|---|---|---|
+| **Ubuntu Linux** | **Verified** (`RTX 5090 32 GB`) | Full Stage 0/1/2 generation, LeRobot v3 export, training, `locked40` eval, Eval Studio |
+| **Native Windows 11** | **Partially tested** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; physical sim & 8 GB training qualification in progress |
+| **WSL2** | **CUDA-only** | Local `OVRTX` camera rendering is **not supported** under WSL2 |
+
+| GPU VRAM Tier | Profile | Generation (`480×480` OVRTX) | Training (`ACT` / `SmolVLA` / `Diffusion` / `Cosmos` / `X-VLA`) | Evaluation (`evaluate`) |
+|---|---|---|---|---|
+| **8 GB** *(RTX 4070 Laptop)* | `laptop_8gb` (`N=1`, `7,168 MiB`, `12/6 GiB` RAM) | *Candidate — awaiting physical test* | ACT `B8×12` & SmolVLA `B8×2` *Candidate — awaiting physical test*; Diffusion tight (`~5.86 GiB` static) | `N=1` sequential *Candidate* |
+| **12–16 GB** | `canonical_n1` | *Candidate* | ACT / SmolVLA / Diffusion `B16×4` *Candidate* | `N=1` *Candidate* |
+| **24 GB** *(RTX 3090 / 4090)* | `canonical_n1` → `N=4–8` | *Candidate* | ACT / SmolVLA / Diffusion *Candidate*; Cosmos/X-VLA tight | `N=1–8` *Candidate* |
+| **32 GB** *(RTX 5090)* | `canonical_n16_32g` (`N=16`) | **Verified** | **Verified** (all 5 policies) | **Verified** (`N=16` `locked40`) |
+| **Cloud A100 40–80 GB / G4** | Train-only | Check OVRTX driver | *Candidate* (all 5 policies) | Check OVRTX driver |
 
 ---
 
@@ -154,7 +198,7 @@ python scripts/factory.py evaluate --task handover --model cosmos --split locked
 | **[Diffusion 28K EMA](docs/recipes/diffusion.md)** | **28/40 (70.0%)** (17/11) | **28/40 (70.0%)** (17/11) | **`1.792M` draws (`~22` passes)** | **`56.51 / 63.60 ms`** (**`0.14×` RT**) |
 | **[SmolVLA 32K EMA](docs/recipes/smolvla.md)** | **26/40 (65.0%)** (16/10) | **25/40 (62.5%)** (16/9) | **`512K` draws (`6.20` passes)** | **`89.89 ms` (`98.52 ms` p95 · `0.22×` RT)** |
 | **[ACT Adaptive v2 EMA](docs/recipes/act.md)** | **20/40 (50.0%)** (8/12) | **18/40 (45.0%)** (7/11) | **`1.792M` draws (`~22.5` passes)** | **`21.50 / 22.03 ms`** (**`0.05×` RT**) |
-| **[X-VLA (`auto`)](docs/recipes/xvla.md)** | `3K`: **16/40 (40.0%)** (10/6) · `8K`: `dev4 3/4` | `3K`: **13/40 (32.5%)** | `48K` (`3K`) / `128K` (`8K`) | **`57.64 ms` mean** (`0.14×` RT) |
+| **[X-VLA (`auto`)](docs/recipes/xvla.md)** | `3K`: **16/40 (40.0%)** (10/6) · `8K`: `dev4 3/4` *(locked40 in progress)* | `3K`: **13/40 (32.5%)** | `48K` (`3K`) / `128K` (`8K`) | **`57.64 ms` mean** (`0.14×` RT) |
 
 *Simulation only — not a physical-robot benchmark. Training exposure and checkpoint selection differ across policies. Policy-only latency measured on RTX 5090 at `H=8` (`400 ms` chunk budget); see [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#policy-only-latency--smoothness-rtx-5090-4-shared-seeds) and [Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md) for smoothness/jerk and exact recovered train/eval VRAM.*
 

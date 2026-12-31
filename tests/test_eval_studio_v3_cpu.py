@@ -46,12 +46,16 @@ def _make_sample_runs_and_videos(tmp_path: Path) -> tuple[Path, Path]:
         encoding="utf-8",
     )
 
-    # Synthetic MP4 bytes + symlink escape + disallowed .py file
+    # Synthetic MP4 bytes + disallowed .py file (+ symlink escape when OS permits symlinks)
     (vids / "cosmos_seed5002_nom.mp4").write_bytes(b"0123456789ABCDEF" * 32)
     (vids / "secret.py").write_text("print('no')", encoding="utf-8")
     outside = tmp_path / "outside.mp4"
     outside.write_bytes(b"OUTSIDE_SECRET")
-    (vids / "escape.mp4").symlink_to(outside)
+    try:
+        (vids / "escape.mp4").symlink_to(outside)
+    except OSError:
+        # Unprivileged Windows accounts lack symlink privilege (WinError 1314).
+        pass
     return runs, vids
 
 
@@ -63,10 +67,19 @@ def test_pathjail_rejects_traversal_symlink_nul_and_suffix(tmp_path: Path) -> No
     ok = resolve_jailed("cosmos_seed5002_nom.mp4", [root], allowed_suffixes=(".mp4",))
     assert ok.name == "cosmos_seed5002_nom.mp4"
 
-    # Traversal, NUL byte, symlink escape, absolute outside path, disallowed suffix
-    for bad in ("../outside.mp4", "cosmos_seed5002_nom.mp4\x00.png", "escape.mp4", str(tmp_path / "outside.mp4"), "secret.py"):
+    # Traversal, NUL byte, absolute outside path, disallowed suffix run unconditionally on all OSes.
+    for bad in ("../outside.mp4", "cosmos_seed5002_nom.mp4\x00.png", str(tmp_path / "outside.mp4"), "secret.py"):
         with pytest.raises(PathJailError):
             resolve_jailed(bad, [root], allowed_suffixes=(".mp4",))
+
+
+def test_pathjail_rejects_symlink_escape(tmp_path: Path) -> None:
+    _, vids = _make_sample_runs_and_videos(tmp_path)
+    if not (vids / "escape.mp4").is_symlink():
+        pytest.skip("Symlink creation requires elevated privilege or Developer Mode on Windows (WinError 1314)")
+    root = DataRoot.from_path("v0", "videos", vids)
+    with pytest.raises(PathJailError):
+        resolve_jailed("escape.mp4", [root], allowed_suffixes=(".mp4",))
 
 
 def test_parse_range_rfc7233() -> None:
@@ -157,7 +170,10 @@ def test_studio_http_endpoints_security_filter_compare_range_and_export(tmp_path
         code, hdrs, body = _req("/api/media?root=videos-0&path=cosmos_seed5002_nom.mp4", headers={"Range": "bytes=0-15"})
         assert code == 206 and body == b"0123456789ABCDEF"
         assert hdrs.get("Content-Range", "").startswith("bytes 0-15/")
-        for bad in ("../outside.mp4", "escape.mp4", "secret.py"):
+        bad_media = ["../outside.mp4", "secret.py"]
+        if (vids / "escape.mp4").is_symlink():
+            bad_media.append("escape.mp4")
+        for bad in bad_media:
             code, _, _ = _req(f"/api/media?root=videos-0&path={bad}")
             assert code == 403, f"expected 403 for {bad}, got {code}"
 

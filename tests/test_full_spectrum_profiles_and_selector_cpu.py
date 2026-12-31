@@ -43,7 +43,8 @@ _ENV = {
 
 def test_all_16_profiles_and_sole_qualified() -> None:
     profs = load_hardware_profiles()
-    assert len(profs) == 16
+    assert len(profs) == 17
+    assert "laptop_8gb" in profs and profs["laptop_8gb"].qualification.status == "unqualified"
     qualified = [pid for pid, p in profs.items() if p.qualification.status == "gpu_qualified"]
     assert qualified == ["canonical_n16_32g"]
 

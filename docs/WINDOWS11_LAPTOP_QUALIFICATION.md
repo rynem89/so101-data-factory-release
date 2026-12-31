@@ -1,28 +1,34 @@
 # Windows 11 Native Laptop Qualification Guide (RTX 4070 8 GB)
 
-> [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) · [Training Recipes](TRAINING_RECIPES.md) · [Eval Studio v3.1](EVAL_STUDIO.md)
+> [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) · [Assets & Licenses](ASSETS_AND_LICENSES.md) · [Training Recipes](TRAINING_RECIPES.md) · [Eval Studio v3.1](EVAL_STUDIO.md)
 >
-> **Status: Proposed — Pending physical RTX 4070 8 GB laptop qualification.** Copy-paste **PowerShell** commands for **native Windows 11** (Python 3.12 + `uv`). Zero virtualization layer required.
+> **Status: Partially tested — stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; physical RTX 4070 8 GB sim & training qualification in progress.** Copy-paste **PowerShell** commands for **native Windows 11** (Python 3.12 + `uv`). Note: **WSL2 is CUDA-only** (local `OVRTX` camera rendering is not supported under WSL2).
 
 ---
 
-## 1. Driver & Prerequisite Check (Windows 11 KB5074109)
+## 1. Driver, Long Paths & Prerequisite Check
 
-Isaac Lab / OVRTX Vulkan rendering on Windows 11 requires an updated NVIDIA driver:
+Isaac Lab / OVRTX Vulkan rendering on Windows 11 requires an updated NVIDIA driver (**KB5074109 advisory**):
 - **R580 branch:** `>= 582.41`
 - **R595 branch:** `>= 595.97`
 
-Verify in PowerShell before creating environments:
+Verify driver, Long Paths, and tools in PowerShell:
 
 ```powershell
 nvidia-smi --query-gpu=driver_version,name,memory.total --format=csv
+Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled
 winget install --id astral-sh.uv -e
 winget install --id Gyan.FFmpeg -e
 ```
 
+If `LongPathsEnabled` is `0`, enable it in an elevated PowerShell:
+`Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1`
+
 ---
 
-## 2. Clone & Install (Three Separate Virtual Environments)
+## 2. Clone & Install Three Isolated Virtual Environments (`uv --no-config`)
+
+Always pass **`--no-config`** so `.venv-sim` (`cu130`, `torch==2.11.0`) and `.venv-train` (`cu132`, `torch==2.15.0`) never poison each other with global overrides, and never assume `pip` is seeded inside `uv` venvs:
 
 ```powershell
 git clone https://github.com/rynem89/so101-data-factory-release so101-data-factory
@@ -30,66 +36,85 @@ cd so101-data-factory
 
 # 1) CPU environment (planning, verification, Eval Studio v3.1)
 uv venv --python 3.12 .venv-cpu
-.\.venv-cpu\Scripts\Activate.ps1
-uv pip install -e ".[dev]"
+uv --no-config pip install --python .\.venv-cpu\Scripts\python.exe -e ".[dev]"
 
-# Verify OS, NVIDIA driver advisory, assets, and seed splits
+# Verify OS, driver advisory, Long Paths, LF-exact asset SHA-256, and seed splits
 $env:PYTHONPATH = "$PWD\src"
 $env:CUDA_VISIBLE_DEVICES = ""
-python scripts\check_env.py
-python scripts\factory.py list
+.\.venv-cpu\Scripts\python.exe scripts\check_env.py
+.\.venv-cpu\Scripts\python.exe scripts\factory.py list
+
+# 2) Simulation environment (.venv-sim — cu130 / torch==2.11.0)
+uv venv --python 3.12 .venv-sim
+uv --no-config pip install --python .\.venv-sim\Scripts\python.exe --index-strategy unsafe-best-match --extra-index-url https://pypi.nvidia.com --extra-index-url https://download.pytorch.org/whl/cu130 -r configs\requirements-sim.txt -e .
+
+# 3) Training environment (.venv-train — cu132 / torch==2.15.0)
+uv venv --python 3.12 .venv-train
+uv --no-config pip install --python .\.venv-train\Scripts\python.exe --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cu132 -r configs\requirements-lerobot.txt "torch==2.15.0+cu132" "torchvision==0.29.2+cu132" -e .
 ```
 
-Keep simulation (`.venv-sim`) and training (`.venv-train`) isolated (PyTorch / PyArrow pins differ):
+**Verify real CUDA compute (clear `CUDA_VISIBLE_DEVICES` before GPU work):**
 
 ```powershell
-# 2) Training environment (LeRobot v0.7.1 — SmolVLA & ACT fit in 8 GB!)
-uv venv --python 3.12 .venv-train
-.\.venv-train\Scripts\python.exe -m pip install --upgrade pip
-uv pip install --python .\.venv-train\Scripts\python.exe -r configs\requirements-lerobot.txt
-uv pip install --python .\.venv-train\Scripts\python.exe -e .
+Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
+.\.venv-sim\Scripts\python.exe -c "import torch; print('SIM:', torch.__version__, torch.cuda.is_available(), torch.ones(2, device='cuda') * 2)"
+.\.venv-train\Scripts\python.exe -c "import torch; print('TRAIN:', torch.__version__, torch.cuda.is_available(), torch.ones(2, device='cuda') * 2)"
 ```
 
 ---
 
-## 3. Scene Inspection & Single Expert Demo (`laptop_8gb` Profile)
+## 3. Supply Local Licensed Dual SO-101 Assets
 
-Set `$env:SO101_ASSET_ROOT` to your local licensed dual SO-101 USD directory.
+External NVIDIA-derived USD assets are **not** bundled in Git (see [Assets & Licenses](ASSETS_AND_LICENSES.md#3-stage-robot-usd-derivation-chain-not-fully-self-contained)). For the laptop retest, copy your existing local `portable_dual_assets` bundle to a local folder (e.g., `C:\robotics\portable_dual_assets`) containing:
+- `source_physx_native_hulls_GEOMETRY_ONLY.usd` (`27,855,688` bytes, SHA-256 `0750e2d969d0515be9c4770a74b46ff95a10805572649f70eb4118cc8de101b9`)
+- `camera_equipped\robotstudio_camera.usda`
+- `camera_equipped\portable_manifest.json`
+
+Verify locally before GPU launch:
 
 ```powershell
-$env:SO101_ASSET_ROOT = "C:\path\to\so101_dual_assets"
+$env:SO101_ASSET_ROOT = "C:\robotics\portable_dual_assets"
+.\.venv-cpu\Scripts\python.exe scripts\prepare_robot_assets.py --verify-only --robot-usd-path "$env:SO101_ASSET_ROOT\source_physx_native_hulls_GEOMETRY_ONLY.usd"
+```
+
+---
+
+## 4. `laptop_8gb` Unified Profile Contract & First-Start OVRTX Note
+
+Every stage (`view`, `expert`, `generate`, `evaluate`) shares one consistent `laptop_8gb` contract (`configs/data_factory_profiles/laptop_8gb.json`):
+- `num_cert_envs=1`, `num_render_envs=1`, `cpu_workers=2`, `480×480` OVRTX (separated Stage 1 & Stage 2)
+- `max_total_vram_mib=7168`, `max_idle_vram_mib=2048`
+- `min_admission_ram_gib=12`, `hard_min_ram_gib=6`
+
+> **OVRTX first-start shader compilation note:** On a cold shader cache, first-time OVRTX startup may spike host RAM — **`18–20 GiB` free host RAM is recommended** on the very first compile. Subsequent runs reuse the compiled shader cache comfortably within the `12 GiB` admission / `6 GiB` hard floor.
+
+---
+
+## 5. Scene Inspection, Expert Demo & Clean Generation
+
+```powershell
 $SIM_PY = "$PWD\.venv-sim\Scripts\python.exe"
+Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
 
-# Static 4-camera inspector (zero physics stepping)
-python scripts\factory.py view --task handover --view overview --seed 991100 --python $SIM_PY --out outputs\win_view_handover --check
+# Static 4-camera inspector (zero physics stepping, laptop_8gb caps propagated)
+.\.venv-cpu\Scripts\python.exe scripts\factory.py view --task handover --profile laptop_8gb --view overview --seed 991100 --python $SIM_PY --out outputs\win_view_handover --check
 
-# Run 1 guarded expert demo using laptop_8gb (N=1, 2 CPU workers, 7,168 MiB VRAM cap)
-python scripts\factory.py expert --task handover --profile laptop_8gb --seed 985100 --python $SIM_PY --out outputs\win_handover_ep1 --check
+# Run 1 guarded expert demo (N=1, 2 CPU workers, 7,168 MiB VRAM cap, 12/6 GiB RAM)
+.\.venv-cpu\Scripts\python.exe scripts\factory.py expert --task handover --profile laptop_8gb --seed 985100 --python $SIM_PY --out outputs\win_handover_ep1 --check
+
+# Generate 5 clean demos & verify LeRobot v3 export
+.\.venv-cpu\Scripts\python.exe scripts\factory.py generate --task handover --profile laptop_8gb --count 5 --seed 985200 --render --python $SIM_PY --out outputs\win_handover_5 --check
+.\.venv-cpu\Scripts\python.exe scripts\factory.py export --task handover --format verify --source-run outputs\win_handover_5 --check
 ```
 
 Replace `--check` with `--execute --explicit-go` after reviewing the preflight JSON.
 
 ---
 
-## 4. Generate 5 Clean Demos, Export & Verify LeRobot v3
+## 6. 8 GB Training Candidates (Unqualified — Awaiting Physical RTX 4070 Test)
 
-```powershell
-# Clean N=1 generation keeping Stage 1 physics cert & Stage 2 480x480 OVRTX render separated
-python scripts\factory.py generate --task handover --profile laptop_8gb --count 5 --seed 985200 --render --python $SIM_PY --out outputs\win_handover_5 --check
-
-# Verify LeRobot v3 dataset integrity on CPU
-python scripts\factory.py export --task handover --format verify --source-run outputs\win_handover_5 --check
-```
-
-> **If 480×480 OVRTX exceeds 7.1 GiB on your laptop:** lower resolution only as a separately labeled local diagnostic (`--resolution 256x256` CPU-preview / unqualified test). Never mix non-480×480 videos into `Clean100` benchmark comparisons.
-
----
-
-## 5. 8 GB Policy Training (Keeping Full Effective Batch & Updates)
-
-Use gradient accumulation so effective batch size and optimizer updates match the RTX 5090 reference:
-
-- **SmolVLA (`5.98 GiB` PyTorch measured @ `B16` on 5090 → fits 8 GB comfortably):**
+Use gradient accumulation to preserve full effective batch & optimizer updates:
+- **SmolVLA (`5.98 GiB` PyTorch `mem_gb` @ `B16` on 5090 → *Candidate* on 8 GB via `B8×2` or `B4×4`):**
   ```powershell
   .\.venv-train\Scripts\lerobot-train.exe `
     --policy.path=C:\path\to\smolvla_base `
@@ -102,34 +127,44 @@ Use gradient accumulation so effective batch size and optimizer updates match th
     --steps=32000 --accelerator.mixed_precision=bf16 `
     --ema.type=power --ema.sigma_rel=0.1 --output_dir=outputs\win_smolvla_32k
   ```
-  *(If tight on VRAM, use `--batch_size=4 --accelerator.gradient_accumulation.steps=4` — identical `eff B16`!)*
-
-- **ACT Adaptive v2 (`9,100 MiB` reserved @ `B24×4=96` → fits 8 GB via `B12×8` or `B8×12`):**
+- **ACT Adaptive v2 (`8.89 GiB` reserved / `12,104 MiB` total @ `B24×4` on 5090 → *Candidate* on 8 GB via `B8×12` or `B12×8`):**
   ```powershell
-  python scripts\factory.py train --task handover --model act --data-profile fresh `
+  .\.venv-cpu\Scripts\python.exe scripts\factory.py train --task handover --model act --data-profile fresh `
     --python .\.venv-train\Scripts\python.exe `
     --dataset outputs\win_handover_5\dataset\lerobot_v3_dataset `
     --manifest outputs\win_handover_5\dataset\sha256_manifest.json --manifest-sha <SHA> `
     --backbone C:\path\to\resnet18-f37072fd.pth `
     --phys-batch 8 --eff-batch 96 --workers 4 --out outputs\win_act_8gb --check
   ```
-
-- **Diffusion H32 (`293.1M` params):** static FP32/Adam/EMA state alone is **`~5.86 GiB` before activations** — tight/risky on 8 GB (recommended for `12–16 GB+`).
-- **Cosmos3-Edge R32 (`19.72 GiB` PyTorch) & X-VLA (`22.15 GiB` reserved / `25.1 GiB` total):** require `24–32 GB` workstation or cloud A100/G4.
+- **Diffusion H32 (`293.1M` params):** `~5.86 GiB` static FP32/Adam/EMA before activations — recommended for `12–16 GB+`.
+- **Cosmos3-Edge R32 (`19.72 GiB` PyTorch) & X-VLA (`21.63 GiB` PyTorch / `25.1 GiB` total):** require `24–32 GB` workstation or cloud A100/G4.
 
 ---
 
-## 6. Evaluate with Failed-Seed Video Recording & Open Eval Studio v3.1
+## 7. `N=1` Sequential Evaluation & Native Windows Eval Studio Smoke Check
 
 ```powershell
-# Save H.264 rollout videos ONLY for failing seeds into outputs\win_eval\videos\seed_<id>.mp4
-python scripts\factory.py evaluate --task handover --model act --split dev4 `
+# N=1 sequential evaluation (unchanged metrics, H=8, and safety guards)
+.\.venv-cpu\Scripts\python.exe scripts\factory.py evaluate --task handover --model act --split dev4 --profile laptop_8gb `
   --checkpoint outputs\win_act_8gb\pretrained_model_ema `
   --lerobot-python .\.venv-train\Scripts\python.exe `
   --python $SIM_PY --record-videos failed --out outputs\win_eval --check
 
-# Inspect all results, per-seed outcomes, and failed videos in browser
-python scripts\factory.py studio --runs-dir outputs\win_eval --videos-dir outputs\win_eval\videos --host 127.0.0.1 --port 8420
+# Native Windows Eval Studio v3.1 smoke check (read-only, zero Node.js)
+$env:PYTHONPATH="src"; .\.venv-cpu\Scripts\python.exe scripts\factory.py studio --host 127.0.0.1 --port 8420
 ```
+
+---
+
+## 8. RTX 4070 8 GB Requalification Checklist
+
+1. [ ] `git pull` latest private `main` and confirm `assets/hex_prism.usda` has zero `\r\n` and matches SHA-256 `3487c8d3...` (`scripts\check_env.py`).
+2. [ ] Confirm `LongPathsEnabled=1` and NVIDIA driver `R580 >= 582.41` or `R595 >= 595.97`.
+3. [ ] Install `.venv-cpu`, `.venv-sim` (`cu130`), and `.venv-train` (`cu132`) with `uv --no-config` and pass `torch.ones(2, device='cuda') * 2` in both GPU venvs.
+4. [ ] Run full CPU `pytest` suite (expect unprivileged symlink tests skipped cleanly; zero security/profile failures).
+5. [ ] Launch Eval Studio natively (`http://127.0.0.1:8420`) and confirm all preloaded `locked40` runs + video previews render.
+6. [ ] Copy local `portable_dual_assets`, set `$env:SO101_ASSET_ROOT`, and pass `factory.py view --profile laptop_8gb --check` → `--execute --explicit-go` (noting cold OVRTX shader-cache RAM).
+7. [ ] Run `factory.py expert` & `factory.py generate --profile laptop_8gb --count 5 --render` + `export --format verify`.
+8. [ ] Qualify 8 GB training (`SmolVLA B8×2`/`B4×4` & `ACT B8×12`/`B12×8`) and `factory.py evaluate --profile laptop_8gb --record-videos failed`.
 
 [← Back to README](../README.md) · [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md)

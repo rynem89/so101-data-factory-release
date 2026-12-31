@@ -16,7 +16,11 @@ class Portable(unittest.TestCase):
    p.write_text('{"schema":1,"schema":2}')
    with self.assertRaises(ValueError):strict_json(p,sha(p))
    with self.assertRaises(ValueError):relative_file(Path(t),'../file')
-   link=Path(t)/'link';link.symlink_to(p)
+   link=Path(t)/'link'
+   try:
+       link.symlink_to(p)
+   except OSError:
+       self.skipTest("Symlink creation requires elevated privilege or Developer Mode on Windows")
    with self.assertRaises(ValueError):file_path(link)
 @unittest.skipUnless(all(os.environ.get(k) for k in ('SO101_HARD3_TEST_PROOF','SO101_HARD3_TEST_PROOF_SHA','SO101_HARD3_TEST_ASSET_ROOT')),'optional actual external physical evidence absent')
 class Actual(unittest.TestCase):

@@ -25,7 +25,10 @@ def test_invalid_manifest(tmp_path,body):
 
 def test_symlink_member(tmp_path):
     root=tmp_path/'data';root.mkdir();outside=tmp_path/'x';outside.write_bytes(b'data')
-    (root/'file').symlink_to(outside)
+    try:
+        (root/'file').symlink_to(outside)
+    except OSError:
+        pytest.skip("Symlink creation requires elevated privilege or Developer Mode on Windows")
     m=tmp_path/'m';m.write_text(json.dumps({'file':sha(outside)}))
     with pytest.raises(ValueError,match='symlink'):verify_generic_manifest(root,m,sha(m))
 

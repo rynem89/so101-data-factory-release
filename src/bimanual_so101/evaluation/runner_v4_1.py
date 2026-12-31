@@ -1293,9 +1293,9 @@ def _resolve_benchmark_split_status(
 def cosmos_external_group_server(cmd, *, host, port, ready_timeout_s, expected_policy_type):
     """Owned server deliberately shares evaluator child's PGID for outer cleanup."""
     import subprocess
-    proc=subprocess.Popen(cmd,start_new_session=False)
+    proc = subprocess.Popen(cmd) if os.name == "nt" else subprocess.Popen(cmd, start_new_session=False)
     try:
-        if os.getpgid(proc.pid)!=os.getpgrp():
+        if os.name != "nt" and os.getpgid(proc.pid) != os.getpgrp():
             raise RuntimeError("Policy server escaped evaluator-owned PGID")
         info=verify_policywire_endpoint(host,int(port),timeout_s=ready_timeout_s,expected_policy_type=expected_policy_type)
         yield proc,info
@@ -1311,7 +1311,7 @@ def cosmos_external_group_server(cmd, *, host, port, ready_timeout_s, expected_p
 def require_cosmos_external_owner(lock_path):
     from bimanual_so101.core.file_lock import is_file_locked
 
-    if int(os.environ.get("COSMOS_DEV4_OWNER_PID","-1"))!=os.getppid() or os.getpgrp()!=os.getpid():
+    if int(os.environ.get("COSMOS_DEV4_OWNER_PID","-1"))!=os.getppid() or (os.name != "nt" and os.getpgrp()!=os.getpid()):
         raise RuntimeError("Expected direct externally owned evaluator process group")
     if not is_file_locked(lock_path):
         raise RuntimeError("External exclusive GPU lock is not held")

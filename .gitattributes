@@ -1,0 +1,25 @@
+* text=auto eol=lf
+*.usda text eol=lf
+*.usd text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.py text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.toml text eol=lf
+*.svg text eol=lf
+*.stl binary
+*.png binary
+*.gif binary
+*.mp4 binary
+*.safetensors binary
+*.parquet binary
+*.npz binary
+*.pth binary
+*.pt binary
+*.pdf binary
+*.jpg binary
+*.jpeg binary

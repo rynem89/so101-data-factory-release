@@ -40,15 +40,16 @@ studio = []
 [tool.hatch.build.targets.wheel]
 packages = ["src/bimanual_so101"]
 
+# Keep .venv-sim (torch==2.11.0+cu130) and .venv-train (torch==2.15.0+cu132) isolated!
+# Do NOT pin global torch/torchvision overrides here — install each env with:
+#   uv --no-config pip install --python <env-python> ... -r configs/requirements-{sim,lerobot}.txt -e .
 [tool.uv]
 index-strategy = "unsafe-best-match"
 prerelease = "allow"
-# Mirrors Isaac Lab v3.1.0 overrides for Newton/OVPhysX/OVRTX alignment when installing [sim].
+# Non-PyTorch overrides for Newton/OVPhysX/OVRTX alignment (sim env only via --no-config).
 override-dependencies = [
     "newton[sim]==1.9.0",
     "usd-exchange==3.0.1",
-    "torch==2.11.0",
-    "torchvision==0.26.0",
     "fsspec>=2026.6.0",
     "packaging>=26.3,<27",
     "urllib3>=2.8.0",
@@ -68,8 +69,6 @@ ovphysx = { index = "pypi-public" }
 ovrtx = { index = "pypi-public" }
 ovstage = { index = "pypi-public" }
 physx-usd-schemas = { index = "pypi-public" }
-torch = { index = "pytorch-cu130" }
-torchvision = { index = "pytorch-cu130" }
 
 [[tool.uv.index]]
 name = "nvidia"

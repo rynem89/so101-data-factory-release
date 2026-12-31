@@ -590,9 +590,10 @@
       "num_render_envs": 1,
       "max_total_vram_mib": 7168,
       "max_idle_vram_mib": 2048,
-      "min_admission_ram_gib": 16,
-      "hard_min_ram_gib": 8,
+      "min_admission_ram_gib": 12,
+      "hard_min_ram_gib": 6,
       "wall_s": 1800,
+      "ovrtx_first_start_note": "On first OVRTX shader compilation, 18-20 GiB free host RAM is recommended; subsequent runs reuse the compiled shader cache cleanly within 12 GiB admission / 6 GiB hard floor.",
       "default_physics_backend": "ov_physx",
       "default_renderer_variant": "ovrtx_pathtraced",
       "default_resolution_hw": [
