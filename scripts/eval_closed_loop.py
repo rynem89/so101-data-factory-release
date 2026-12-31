@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
-"""Dual-horizon v4.1 factory-exact closed-loop evaluation CLI (ACT & Diffusion ONLY).
+"""Dual-horizon v4.1 factory-exact closed-loop evaluation CLI (ACT & Diffusion).
 
 Simulation-only evaluator (Isaac Lab 3.1 OVPhysX + OVRTX RTPT, N=16 tiled, every-tick render,
-zero TAA flush, strict900/strict1050 + relaxed RW1650). Default ``--plan-only`` is CPU-safe.
+zero TAA flush). Default ``--plan-only`` is pure CPU.
+
+Metrics reported per rollout (identical physics & hard safety guards):
+  - ``RW1650+retreat`` (Primary, SIM): full task + 3 s rest/home dwell within 82.5 s;
+    slip is logged while torque (3.35 Nm), forbidden contact, distractor, camera clearance,
+    and drop guards stay strictly active.
+  - ``Strict1050`` (Secondary, SIM): same task + 3 s dwell within 52.5 s; slip >5 mm or
+    >10 deg fails strict. ``Strict900`` is the 45 s speed crosscheck.
 """
 
 from __future__ import annotations
@@ -74,6 +81,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         default=False,
         help="Explicit opt-in for diagnostic-only ACT locked40 eval without an official selection receipt (marked non-official).",
+    )
+    p.add_argument(
+        "--record-videos",
+        choices=("none", "failed", "passed", "all"),
+        default="none",
+        help="Optional per-seed rollout MP4 saving into <output-dir>/videos/seed_<id>.mp4.",
     )
     p.add_argument("--plan-only", action="store_true", default=False)
     p.add_argument("--execute", action="store_true", default=False)
@@ -149,6 +162,10 @@ def main(argv: list[str] | None = None) -> int:
         "dual_asset_inputs_provided": all(dual_supplied),
         "dual_asset_contract_verified": dual_preview_verified,
         "dual_asset_contract_digest": dual_preview_digest,
+        "record_videos": args.record_videos,
+        "videos_dir": str(args.output_dir / "videos"),
+        "studio_record_path": str(args.output_dir / "eval_studio_record.json"),
+        "studio_hint": f"python scripts/factory.py studio --runs-dir {args.output_dir} --videos-dir {args.output_dir / 'videos'}",
         "server_command_template": server_cmd,
     }
     if args.plan_only or not args.execute:
@@ -202,6 +219,38 @@ def main(argv: list[str] | None = None) -> int:
         act_evidence_root=args.act_evidence_root,
         act_selection_sha256=args.act_selection_sha256,
         allow_unselected_diagnostic=bool(args.unselected_diagnostic),
+    )
+    from bimanual_so101.evaluation.studio_record import should_retain_seed_video, write_eval_studio_record
+
+    per_seed_compact = [
+        {
+            "seed": int(r["seed"]),
+            "randomized": bool(r.get("randomized")),
+            "rw_retreat": bool(r.get("real_world_passed") and r.get("retreat_bonus")),
+            "strict1050": bool(r.get("strict_passed")),
+            "pickup": bool((r.get("rw_stages") or {}).get("pickup")),
+            "handover": bool((r.get("rw_stages") or {}).get("handover")),
+            "steps": int(r.get("rw_control_steps") or r.get("control_steps") or 0),
+            "reason": str(r.get("rw_reason") or r.get("strict_failure") or r.get("guard_failure") or ""),
+        }
+        for r in (summary.get("per_seed") or [])
+    ]
+    video_map = {
+        row["seed"]: f"videos/seed_{row['seed']}.mp4"
+        for row in per_seed_compact
+        if should_retain_seed_video(args.record_videos, rw_retreat_passed=row["rw_retreat"], strict_passed=row["strict1050"])
+        and (args.output_dir / "videos" / f"seed_{row['seed']}.mp4").is_file()
+    }
+    write_eval_studio_record(
+        args.output_dir,
+        policy_type=args.policy_type,
+        split=args.split,
+        checkpoint_dir=args.checkpoint_dir,
+        per_seed=per_seed_compact,
+        record_videos=args.record_videos,
+        video_paths=video_map,
+        latency_ms={"mean_ms": summary.get("infer_ms_mean")} if summary.get("infer_ms_mean") is not None else {},
+        peak_vram_mib=summary.get("peak_total_vram_mib") or (summary.get("vram_guard") or {}).get("peak_total_vram_mib"),
     )
     print(json.dumps({k: v for k, v in summary.items() if k != "per_seed"}, indent=2))
     return 0

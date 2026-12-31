@@ -10,6 +10,12 @@ Supports:
     exclusive ``fcntl.flock``, enforces idle VRAM/RAM admission, runs trainer/tail child in
     its own session process group with VRAM/RAM/wall monitoring + verified PGID reaping, and
     writes ``owner_receipt.json`` exclusively.
+
+Key recipe guardrails:
+  - Three separate ResNet-18 encoders (SpatialSoftmax 32) + 1D U-Net [512, 1024, 2048]
+    with two-frame observation history (``n_obs=2``) and ``H=32`` / execute ``H=8``.
+  - For small off-center or corrective fine-tunes, freeze all 60 BatchNorm running stats
+    to prevent running-mean/var drift from regressing closed-loop success.
 """
 
 from __future__ import annotations

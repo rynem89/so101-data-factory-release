@@ -9,7 +9,9 @@ from typing import Any
 
 from bimanual_so101.core.paths import RESULTS_DIR
 
-ALLOWED_POLICY_FAMILIES = frozenset({"act", "diffusion", "diffusion_dagger"})
+ALLOWED_POLICY_FAMILIES = frozenset(
+    {"act", "diffusion", "diffusion_dagger", "cosmos3_edge", "smolvla", "xvla"}
+)
 ALLOWED_STATUSES = frozenset({"verified", "milestone_32k_selected_locked40_pending", "milestone_8k_no_score", "milestone_1k_no_score", "cpu_qualified_pending_train", "pending"})
 REQUIRED_TOP_LEVEL_KEYS = (
     "schema_version",

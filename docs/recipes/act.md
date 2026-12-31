@@ -1,0 +1,58 @@
+# ACT Adaptive v2 Recipe (`51.6M` Params)
+
+> ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →
+
+![ACT Adaptive v2 Architecture](../../assets/media/arch/act_architecture.svg)
+
+**ACT Adaptive v2** (`51,573,644` params) is the **fastest real-time policy** on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`20/40` `RW1650+retreat` (`18/40` `Strict1050`)** at **`21.50 ms` mean / `22.03 ms` p95** (`0.05×` of the `400 ms` `H=8` budget, `~9.1 GiB` VRAM).
+
+- **Private Hugging Face model:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
+- **Dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
+- **Training environment:** [LeRobot v0.7.1 setup](../TRAINING_RECIPES.md#lerobot-v071-training-environment-setup) (`lerobot==0.7.1`, `torchcodec`, separate `.venv-train`)
+
+## Why Naive ACT Scored `0/40` & What Fixed It
+
+Legacy all-BF16 ACT training (`B=8`, `256K` draws) hit **negative KL loss cancellation** and scored `0/40`. Four fixes moved it to `20/40` RW (`18/40` strict):
+1. **`bf16_fp32loss`:** Computes KL (`kl_weight=10.0`) and L1 losses strictly in FP32 (`min_kld_loss=4.214e-05`, zero negative losses).
+2. **`torchcodec` + `fast_equiv` (`workers=8`):** Removes video decode stalls (`1.792M` draws in `~100.5 min`).
+3. **Effective batch `24×4=96` + draw-indexed WSD LR:** `sqrt` scaling (`lr_main=6.124e-5`, `lr_backbone=1.225e-5`, warmup `32K`, stable `1504K`, decay `512K`, `min_lr_ratio=0.1`).
+4. **EMA (`decay=0.9985`):** Stabilized closed-loop rollouts; selected on disjoint **`dev8`**.
+
+## Copy-Paste Training Command
+
+```bash
+python scripts/factory.py train --task handover --model act --data-profile fresh \
+  --python "$TRAIN_PY" --dataset "$DATA" --manifest "$MANIFEST" --manifest-sha "$SHA" \
+  --backbone /path/to/resnet18-f37072fd.pth --out outputs/act_run --check
+```
+
+Replace `--check` with `--execute --explicit-go` when ready to launch on GPU. Direct recipe JSON: [`configs/act_adaptive_1792k_clean100.json`](../../configs/act_adaptive_1792k_clean100.json).
+
+## Prompt & Data Contract
+
+| Field | Used by ACT? | Notes |
+|---|---|---|
+| **3 MP4 streams (`480×480 @ 20 Hz`)** | **Yes** | `overview`, `left_wrist`, `right_wrist` (`n_obs=1`) |
+| **`observation.state` (`12D` rad)** | **Yes** | Measured joint angles only (left 6, right 6) |
+| **`action` (`12D` rad)** | **Yes** | Predicts `chunk_size=30`, executes `H=8` (`400 ms`) |
+| **`meta/tasks.parquet` prompt** | **No** | Ignored (single-task visual policy) |
+
+## GPU Hardware Scaling Table
+
+| GPU Class | VRAM | Physical × Accum | Effective Batch | Precision | Notes |
+|---|---:|---|---:|---|---|
+| **RTX 3090** | 24 GB | `16 × 6` | `96` | `bf16_fp32loss` | Candidate (`workers=6–8`) |
+| **RTX 4090** | 24 GB | `24 × 4` | `96` | `bf16_fp32loss` | Candidate (`workers=8`) |
+| **RTX 5090** | 32 GB | **`24 × 4`** | **`96`** | **`bf16_fp32loss`** | **Reference qualified** (`9,100 MiB` reserved; `12,104 MiB` total train; `14,982 MiB` eval w/ sim; `714 MiB` server) |
+| **A100 40–80 GB** | 40–80 GB | `32 × 3` / `48 × 2` | `96` | `bf16_fp32loss` | Candidate (higher decode worker budget) |
+
+> **What Breaks If Changed:** Reverting from `bf16_fp32loss` to pure BF16 re-introduces negative KL collapse (`0/40`). Increasing physical batch beyond `24` can starve CPU video decoding without additional workers. Do not enable `temporal_ensemble_coeff` without re-evaluating against the `H=8` baseline.
+
+## Measured `locked40` Summary (SIM Only)
+
+| Checkpoint | `RW1650+retreat` | `Strict1050` | Nom / Rnd (RW) | Exposure | Policy Latency (`mean / p95`) |
+|---|---:|---:|---:|---:|---:|
+| **ACT Adaptive v2 EMA** | **20/40 (50.0%)** | **18/40 (45.0%)** | `8/20 · 12/20` | `1.792M` (`22.5×`) | **`21.50 / 22.03 ms`** (`0.05×` RT) |
+| Legacy ACT 32K (all-BF16) | `0/40 (0.0%)` | `0/40 (0.0%)` | `0/20 · 0/20` | `256K` | — |
+
+> ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →

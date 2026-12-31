@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 230" width="960" height="230" role="img" aria-label="Cosmos3-Edge R32 LoRA Architecture">
+  <rect x="0" y="0" width="960" height="230" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="28" y="34" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#0f172a">Cosmos3-Edge R32 — 4.6B WAM (21.3M Trainable: LoRA r=32 + 5 Action Tensors)</text>
+  <text x="28" y="53" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11.5" fill="#475569">Clean100 locked40 (SIM): 29/40 RW1650+retreat · 28/40 Strict1050 · ~256K draws (3.37×) · ~7× more sample-efficient</text>
+  <defs><marker id="a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/></marker></defs>
+
+  <rect x="28" y="76" width="180" height="120" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="42" y="99" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#0369a1">MULTIMODAL INPUTS</text>
+  <text x="42" y="120" font-family="system-ui,sans-serif" font-size="11" fill="#0f172a">• 3-cam 256×256 canvas</text>
+  <text x="42" y="137" font-family="system-ui,sans-serif" font-size="11" fill="#0f172a">• 12D state (n_obs=1)</text>
+  <text x="42" y="154" font-family="system-ui,sans-serif" font-size="11" fill="#0f172a">• Exact task prompt</text>
+  <text x="42" y="172" font-family="system-ui,sans-serif" font-size="11" fill="#b45309" font-weight="600">• tailcap65 (no idle end)</text>
+  <text x="42" y="187" font-family="system-ui,sans-serif" font-size="10.5" fill="#334155">  76,027 active anchors</text>
+
+  <line x1="208" y1="136" x2="236" y2="136" stroke="#334155" stroke-width="2" marker-end="url(#a3)"/>
+
+  <rect x="238" y="76" width="212" height="120" rx="10" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <text x="252" y="99" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#475569">FROZEN 4.6B BACKBONE</text>
+  <text x="252" y="122" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="#0f172a">lerobot/Cosmos3-Edge</text>
+  <text x="252" y="141" font-family="system-ui,sans-serif" font-size="11" fill="#334155">Cosmos-Reason2 / ViT frozen</text>
+  <text x="252" y="158" font-family="system-ui,sans-serif" font-size="11" fill="#334155">+ LoRA r=32, α=64 (112 attn)</text>
+  <text x="252" y="175" font-family="system-ui,sans-serif" font-size="11" fill="#6d28d9" font-weight="600">  12.85M trainable LoRA params</text>
+
+  <line x1="450" y1="136" x2="478" y2="136" stroke="#334155" stroke-width="2" marker-end="url(#a3)"/>
+
+  <rect x="480" y="76" width="204" height="120" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="494" y="99" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#b45309">FULL ACTION HEADS</text>
+  <text x="494" y="122" font-family="system-ui,sans-serif" font-size="11.5" font-weight="600" fill="#0f172a">load_action_modules=false</text>
+  <text x="494" y="141" font-family="system-ui,sans-serif" font-size="11" fill="#334155">• action2llm / llm2action</text>
+  <text x="494" y="158" font-family="system-ui,sans-serif" font-size="11" fill="#334155">• action_modality_embed</text>
+  <text x="494" y="175" font-family="system-ui,sans-serif" font-size="11" fill="#b45309" font-weight="600">  8.46M trainable (5 tensors)</text>
+
+  <line x1="684" y1="136" x2="712" y2="136" stroke="#334155" stroke-width="2" marker-end="url(#a3)"/>
+
+  <rect x="714" y="76" width="218" height="120" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="728" y="99" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#15803d">OUTPUT + POWER-EMA</text>
+  <text x="728" y="122" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="#0f172a">Predict H=16 → Exec H=8</text>
+  <text x="728" y="141" font-family="system-ui,sans-serif" font-size="11" fill="#334155">PowerEMA (σ_rel=0.1) · B4×2</text>
+  <text x="728" y="158" font-family="system-ui,sans-serif" font-size="11" fill="#334155">UniPC 30 steps · BF16</text>
+  <text x="728" y="175" font-family="system-ui,sans-serif" font-size="11" fill="#b45309" font-weight="600">649 ms mean (1.62× budget)</text>
+</svg>

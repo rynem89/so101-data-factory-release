@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
-"""Owner-local fresh native Cosmos rank32 recipe candidate. Default plan-only.
+"""Owner-local fresh native Cosmos3-Edge rank32 recipe launcher (default: plan-only).
 
-Historical run was segmented; this portable fresh continuous candidate retains native
-objective, sampler and applied clocks. New GPU qualification is required.
+Why this recipe reaches 29/40 RW1650+retreat on ~256K draws (3.37 passes):
+  - ``load_action_modules=false`` freshly trains the 5 SO-101 action projection tensors
+    (8.46M params) alongside LoRA r=32, alpha=64 on 112 generation attention projections.
+  - ``drop_n_last_frames=65`` removes parked end-of-episode frames so updates stay focused
+    on active manipulation, paired with Power-EMA (sigma_rel=0.1) at effective B8 (B4×2).
+  - Historical run was segmented; this fresh continuous candidate keeps the exact native
+    objective, sampler, and applied-step clocks. New GPU qualification is required.
 """
 from __future__ import annotations
 import argparse, json, os, sys, math, copy

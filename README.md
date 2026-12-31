@@ -30,12 +30,24 @@ Click any task name to open its deep-dive (scene script, initial layout, configu
 
 ## 3-Step Install (CPU First)
 
-Requires Linux, Python 3.12, [`uv`](https://docs.astral.sh/uv/), and `ffmpeg` / `ffprobe`. Keep the simulator venv (`.venv-sim`) and LeRobot training venv (`.venv-train`) separate — see [Quickstart](docs/QUICKSTART.md) and [Environment](docs/ENVIRONMENT.md).
+Requires Python 3.12, [`uv`](https://docs.astral.sh/uv/), and `ffmpeg` / `ffprobe`. Keep `.venv-sim` and `.venv-train` separate because their PyTorch versions differ. See [Quickstart](docs/QUICKSTART.md), [Environment](docs/ENVIRONMENT.md), and [Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md).
+
+### Ubuntu Linux (Verified — Reference RTX 5090 32 GB)
 
 ```bash
 git clone https://github.com/rynem89/so101-data-factory-release so101-data-factory && cd so101-data-factory
 uv venv --python 3.12 .venv-cpu && source .venv-cpu/bin/activate && uv pip install -e .
 export PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES="" && python scripts/so101_factory.py doctor && python scripts/factory.py list
+```
+
+### Windows 11 Native (Proposed — Awaiting RTX 4070 8 GB Test)
+
+PowerShell native setup — full walkthrough in **[Windows 11 Laptop Qualification Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md)** (check NVIDIA driver `R580 >= 582.41` or `R595 >= 595.97` for KB5074109 Vulkan stability):
+
+```powershell
+git clone https://github.com/rynem89/so101-data-factory-release so101-data-factory; cd so101-data-factory
+uv venv --python 3.12 .venv-cpu; .\.venv-cpu\Scripts\Activate.ps1; uv pip install -e .
+$env:PYTHONPATH="$PWD\src"; $env:CUDA_VISIBLE_DEVICES=""; python scripts\check_env.py; python scripts\factory.py list
 ```
 
 ---
@@ -63,6 +75,8 @@ python scripts/factory.py expert --task stack --seed 991050 --out outputs/stack_
 ### Step 3 — Multiply Clean Demos with ScheduleGen (`factory.py generate`)
 Copy and adapt expert skills across randomized seeds headless (optional `--gui` for single-demo handover replay). **Use clean demos (`--category normal`) by default for training all 4 tasks.**
 → Deep-dive: **[ScheduleGen Internals](docs/EXPERT_AND_SCHEDULEGEN.md#schedulegen-multiplying-clean-demos-across-seeds)** · **[Corrective Demonstrations (handover-only recovery previews)](docs/CORRECTIVE_DEMONSTRATIONS.md)**
+
+![ScheduleGen 4-Stage Pipeline](assets/media/arch/schedulegen_pipeline.svg)
 
 ```bash
 python scripts/factory.py generate --task sorting --count 10 --workers 4 --seed 997300 --render --out outputs/sorting_10 --check
@@ -136,11 +150,22 @@ python scripts/factory.py evaluate --task handover --model cosmos --split locked
 
 | Policy (Frozen EMA) | `RW1650 + retreat` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | Training Exposure (Sample Efficiency) | Policy Latency (`mean / p95`, vs `400 ms`) |
 |---|---:|---:|---:|---:|
-| **Cosmos3-Edge R32 EMA** | **29/40 (72.5%)** (17/12) | **28/40 (70.0%)** (17/11) | **`~256K` draws (`3.37` passes)** | `648.97 / 776.32 ms` (`1.62×`) |
-| **Diffusion 28K EMA** | **28/40 (70.0%)** (17/11) | **28/40 (70.0%)** (17/11) | **`1.792M` draws (`~22` passes)** | **`56.51 / 63.60 ms`** (**`0.14×` RT**) |
-| **ACT Adaptive v2 EMA** | **20/40 (50.0%)** (8/12) | **18/40 (45.0%)** (7/11) | **`1.792M` draws (`~22.5` passes)** | **`21.50 / 22.03 ms`** (**`0.05×` RT**) |
+| **[Cosmos3-Edge R32 EMA](docs/recipes/cosmos3_edge.md)** | **29/40 (72.5%)** (17/12) | **28/40 (70.0%)** (17/11) | **`~256K` draws (`3.37` passes)** | `648.97 / 776.32 ms` (`1.62×`) |
+| **[Diffusion 28K EMA](docs/recipes/diffusion.md)** | **28/40 (70.0%)** (17/11) | **28/40 (70.0%)** (17/11) | **`1.792M` draws (`~22` passes)** | **`56.51 / 63.60 ms`** (**`0.14×` RT**) |
+| **[SmolVLA 32K EMA](docs/recipes/smolvla.md)** | **26/40 (65.0%)** (16/10) | **25/40 (62.5%)** (16/9) | **`512K` draws (`6.20` passes)** | **`89.89 ms` mean** (**`0.22×` RT**) |
+| **[ACT Adaptive v2 EMA](docs/recipes/act.md)** | **20/40 (50.0%)** (8/12) | **18/40 (45.0%)** (7/11) | **`1.792M` draws (`~22.5` passes)** | **`21.50 / 22.03 ms`** (**`0.05×` RT**) |
+| **[X-VLA (`auto`)](docs/recipes/xvla.md)** | `3K`: **16/40 (40.0%)** (10/6) · `8K`: `dev4 3/4` | `3K`: **13/40 (32.5%)** | `48K` (`3K`) / `128K` (`8K`) | **`57.64 ms` mean** (`0.14×` RT) |
 
-*Simulation only — not a physical-robot benchmark. Training exposure and checkpoint selection differ across policies. Policy-only latency measured on RTX 5090 at `H=8` (`400 ms` chunk budget); see [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#policy-only-latency--smoothness-rtx-5090-4-shared-seeds) for smoothness/jerk.*
+*Simulation only — not a physical-robot benchmark. Training exposure and checkpoint selection differ across policies. Policy-only latency measured on RTX 5090 at `H=8` (`400 ms` chunk budget); see [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#policy-only-latency--smoothness-rtx-5090-4-shared-seeds) and [Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md) for smoothness/jerk and exact recovered train/eval VRAM.*
+
+### Step 7 — Inspect & Compare in Eval Studio v3.1 (`factory.py studio`)
+Launch the wide, zero-Node.js, strictly read-only web dashboard to filter `locked40` runs, click all 40 per-seed outcome chips, inspect **Policy & Training Recipe** cards, compare 2–4 models side by side, scrub `--record-videos failed` MP4s, and export a standalone HTML snapshot. Ships preloaded with verified [`results/`](results/) records.
+→ Deep-dive: **[Eval Studio v3.1 Guide](docs/EVAL_STUDIO.md)**
+
+```bash
+python scripts/factory.py studio --host 127.0.0.1 --port 8420
+# Tip: pass --record-videos failed|passed|all on `factory.py evaluate` to save per-seed MP4s into <out>/videos/
+```
 
 ### Verified Passing Closed-Loop Eval Previews (`locked40`, `Strict` + `RW+retreat`)
 

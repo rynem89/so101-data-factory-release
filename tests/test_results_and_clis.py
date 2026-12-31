@@ -39,10 +39,18 @@ def _run_cli(*cmd_args: str) -> subprocess.CompletedProcess[str]:
 def test_results_schema_and_headline_values() -> None:
     report = load_and_validate_all_results()
     assert report["valid"] is True, f"Result validation failed: {report['errors']}"
-    assert report["file_count"] == 3
+    assert report["file_count"] == 7
     md = render_headline_markdown_table(report["records"])
+    assert "Cosmos3-Edge R32 32K EMA (best)" in md
+    assert "29/40 (72.5%)" in md
     assert "Diffusion 28K EMA (best)" in md
     assert "28/40 (70.0%)" in md
+    assert "SmolVLA 32K EMA (best)" in md
+    assert "26/40 (65.0%)" in md
+    assert "ACT Adaptive v2 1.792M EMA (dev8-selected)" in md
+    assert "20/40 (50.0%)" in md
+    assert "X-VLA auto 3K (48K draws; 8K dev4 3/4)" in md
+    assert "16/40 (40.0%)" in md
     assert "ACT 32K (dev4-selected, H8)" in md
     assert "0/40 (0.0%)" in md
 

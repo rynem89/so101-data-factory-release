@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Exact centered forward loaded-box static native inspector. No settle, physics step, expert or dataset."""
-import argparse,fcntl,hashlib,json,os,sys,time
+import argparse,hashlib,json,os,sys,time
 from pathlib import Path
 from bimanual_so101.factory.handled_box.bundle import SourceBundle,need,sha,PINS,DYN,STATIC,HOME
 from bimanual_so101.factory.handled_box.scene import START
@@ -86,11 +86,10 @@ def initialize(scene,sim,cfg,bundle,out,seed=0):
  return {**actual,'seed':int(seed),'source_reset_actual_all21':actual_reset,'actual_roots':roots,'physics_steps_during_layout':0,'box_start_m':ep['start_pos'].tolist(),'shelf_top_m':GOAL.tolist(),'source_reference_sha256':SOURCE_SHA,'no_physics_settle':True,'no_expert_actions':True,'no_demo_or_dataset':True}
 
 def worker(a):
+ from bimanual_so101.core.file_lock import default_gpu_lock_path, is_file_locked
  bundle,stamp,robot_root=verify_inspector(a);need(a.code_sha==stamp and os.environ.get('SO101_OWNER_PID')==str(os.getppid()) and os.environ.get('CUDA_VISIBLE_DEVICES')=='0' and all(os.environ.get(k)=='1' for k in ('HF_HUB_OFFLINE','TRANSFORMERS_OFFLINE')),'canonical offline owner required')
- with open('/tmp/so101_gpu_verify.lock','rb') as lock:
-  try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-  except BlockingIOError:pass
-  else:raise RuntimeError('canonical owner lock not held')
+ if not is_file_locked(default_gpu_lock_path()):
+  raise RuntimeError('canonical owner lock not held')
  from isaaclab.app import launch_simulation
  from isaaclab.scene import InteractiveScene
  from isaaclab.sim import SimulationContext

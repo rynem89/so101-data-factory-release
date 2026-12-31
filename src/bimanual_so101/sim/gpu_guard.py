@@ -7,7 +7,6 @@ the GPU lock unless called inside an explicit ``--execute --explicit-go`` path.
 from __future__ import annotations
 
 import contextlib
-import fcntl
 import json
 import math
 import os
@@ -21,7 +20,9 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-DEFAULT_GPU_LOCK_PATH = "/tmp/so101_gpu_verify.lock"
+from bimanual_so101.core.file_lock import acquire_file_lock, default_gpu_lock_path, release_file_lock
+
+DEFAULT_GPU_LOCK_PATH = default_gpu_lock_path()
 DEFAULT_MAX_TOTAL_VRAM_MIB: float = 28_672.0
 DEFAULT_MAX_IDLE_VRAM_MIB: float = 4_096.0
 DEFAULT_MIN_ADMISSION_RAM_GIB: float = 16.0
@@ -63,7 +64,28 @@ class WorkerExecutionError(RuntimeError):
 
 
 def read_host_available_ram_gib(meminfo_path: Path = Path("/proc/meminfo")) -> float:
-    """Fail-closed reader of ``MemAvailable`` in GiB from ``/proc/meminfo``."""
+    """Fail-closed reader of available host RAM in GiB (POSIX ``/proc/meminfo`` or Windows API)."""
+    if os.name == "nt":  # pragma: no cover
+        import ctypes
+
+        class _MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong),
+                ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong),
+                ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong),
+                ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong),
+                ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+
+        stat = _MEMORYSTATUSEX()
+        stat.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+            raise RuntimeError("GlobalMemoryStatusEx failed")
+        return float(stat.ullAvailPhys) / (1024.0 ** 3)
     text = Path(meminfo_path).read_text(encoding="utf-8")
     for line in text.splitlines():
         if line.startswith("MemAvailable:"):
@@ -290,7 +312,7 @@ def acquire_gpu_lock(
     timeout_s: float = 60.0,
     poll_interval_s: float = 0.25,
 ) -> Iterator[str]:
-    """Acquire non-blocking ``fcntl.flock`` with bounded timeout (live execute paths only)."""
+    """Acquire non-blocking cross-platform exclusive lock with bounded timeout (live execute paths only)."""
     path = Path(lock_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(str(path), os.O_CREAT | os.O_RDWR, 0o644)
@@ -299,7 +321,7 @@ def acquire_gpu_lock(
     try:
         while True:
             try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                acquire_file_lock(fd, blocking=False)
                 acquired = True
                 break
             except BlockingIOError as exc:
@@ -310,7 +332,7 @@ def acquire_gpu_lock(
     finally:
         if acquired:
             with contextlib.suppress(OSError):
-                fcntl.flock(fd, fcntl.LOCK_UN)
+                release_file_lock(fd)
         with contextlib.suppress(OSError):
             os.close(fd)
 

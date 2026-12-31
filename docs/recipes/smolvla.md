@@ -1,0 +1,71 @@
+# SmolVLA Recipe (`SmolVLM2-500M` + Flow-Matching Action Expert)
+
+> ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →
+
+![SmolVLA Architecture](../../assets/media/arch/smolvla_architecture.svg)
+
+**SmolVLA** (`lerobot/smolvla_base`, SmolVLM2-500M backbone + `~100M` trainable Flow-Matching Action Expert) delivers the **best real-time VLA balance** on `handover` (`Clean100`, `locked40`, simulation only): **`26/40` `RW1650+retreat` (`25/40` `Strict1050`)** at **`89.89 ms` mean / `89.10 ms` p50** (`0.22×` of the `400 ms` `H=8` budget) and only **`14,490 MiB` peak VRAM**.
+
+- **Base model:** [`lerobot/smolvla_base`](https://huggingface.co/lerobot/smolvla_base)
+- **Dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
+- **Training environment:** [LeRobot v0.7.1 setup](../TRAINING_RECIPES.md#lerobot-v071-training-environment-setup) (`lerobot==0.7.1`, separate `.venv-train`)
+- **Verified result JSON:** [`results/smolvla_clean100_verified.json`](../../results/smolvla_clean100_verified.json)
+
+## Exact Copy-Paste Training Command (`lerobot-train`)
+
+```bash
+lerobot-train \
+  --policy.path=/path/to/smolvla_base_snapshot \
+  --policy.push_to_hub=false \
+  --policy.n_action_steps=8 \
+  --policy.chunk_size=50 \
+  --policy.optimizer_lr=1e-4 \
+  --policy.scheduler_warmup_steps=1000 \
+  --policy.scheduler_decay_steps=48000 \
+  --policy.scheduler_decay_lr=2.5e-6 \
+  --dataset.repo_id="rynem8/so101-newton-clean100-causal12" \
+  --dataset.root=/path/to/clean100-causal12 \
+  --rename_map='{"observation.images.overview": "observation.images.camera1", "observation.images.left_wrist": "observation.images.camera2", "observation.images.right_wrist": "observation.images.camera3"}' \
+  --batch_size=16 \
+  --num_workers=4 \
+  --steps=48000 \
+  --log_freq=100 \
+  --save_freq=16000 \
+  --save_checkpoint=true \
+  --accelerator.mixed_precision=bf16 \
+  --ema.type=power \
+  --ema.sigma_rel=0.1 \
+  --trackio.enable=false \
+  --output_dir=outputs/smolvla_clean100_48k_ema
+```
+
+## Prompt & Camera Rename Contract
+
+| Field | Required Mapping | Notes |
+|---|---|---|
+| **`overview` camera** | `observation.images.camera1` | Required via `--rename_map` |
+| **`left_wrist` camera** | `observation.images.camera2` | Required via `--rename_map` |
+| **`right_wrist` camera** | `observation.images.camera3` | Required via `--rename_map` |
+| **`observation.state` / `action`** | `12D` rad (absolute) | Predicts `chunk_size=50`, executes `H=8` (`400 ms`) |
+| **`meta/tasks.parquet` prompt** | **Required** | Exact handover prompt: `"Pick up the cube with the left arm, hand it over in mid-air to the right arm, place it in the basket, and return both arms to home."` |
+
+## GPU Hardware Scaling Table
+
+| GPU Class | VRAM | Batch × Accum | Effective Batch | Precision | Notes |
+|---|---:|---|---:|---|---|
+| **RTX 3090** | 24 GB | `8 × 2` or `16 × 1` | `16` | `BF16` + PowerEMA | Candidate (fits comfortably) |
+| **RTX 4090** | 24 GB | `16 × 1` | `16` | `BF16` + PowerEMA | Candidate |
+| **RTX 5090** | 32 GB | **`16 × 1`** | **`16`** | **`BF16` + PowerEMA** | **Reference qualified** (`5.98 GiB` PyTorch `mem_gb` @ `B16`; `14,490 MiB` eval w/ sim; `906 MiB` server) |
+| **A100 40–80 GB** | 40–80 GB | `16 × 1` or `32 × 1` | `16–32` | `BF16` + PowerEMA | Candidate |
+
+> **What Breaks If Changed:** Omitting `--rename_map` mismatches the pretrained `camera1/2/3` keys. Swapping camera order breaks wrist/overview grounding. Training past `32K` on `Clean100` slightly overfits (torque guards rose `8 → 13`, RW dropped `26/40 → 23/40` at `48K`).
+
+## Verified `locked40` Progression (SIM Only)
+
+| Checkpoint | Exposure | `RW1650+retreat` | `Strict1050` | `Strict900` | Nom / Rnd (RW) | Policy Latency (`mean / p50`) | Peak VRAM |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **SmolVLA 32K EMA (best)** | `512K` (`6.20×`) | **26/40 (65.0%)** | **25/40 (62.5%)** | `24/40` | `16/20 · 10/20` | **`89.89 / 89.10 ms`** (`0.22×` RT) | **`14,490 MiB`** |
+| SmolVLA 48K EMA | `768K` (`9.31×`) | `23/40 (57.5%)` | `22/40 (55.0%)` | `22/40` | `14/20 · 9/20` | `90.95 / 89.78 ms` | `14,970 MiB` |
+| SmolVLA 16K EMA | `256K` (`3.10×`) | `13/40 (32.5%)` | `11/40 (27.5%)` | `11/40` | `11/20 · 2/20` | `90.21 / 89.36 ms` | `14,493 MiB` |
+
+> ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →

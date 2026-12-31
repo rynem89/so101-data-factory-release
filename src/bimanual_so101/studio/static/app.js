@@ -1,0 +1,455 @@
+(() => {
+  const state = {
+    runs: [],
+    compareIds: new Set(),
+    activeSpeed: 1,
+    markdown: "",
+    activeSubdir: ".",
+    seedFilter: "all",
+    selectedSeed: null,
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function fmtDraws(draws, passes) {
+    if (draws == null) return "—";
+    const s = draws >= 1_000_000 ? `${(draws / 1_000_000).toFixed(3)}M` : `${Math.round(draws / 1000)}K`;
+    return passes != null ? `${s} (${passes.toFixed(2)}×)` : s;
+  }
+
+  function fmtParams(n) {
+    if (n == null) return "—";
+    if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(2)}B`;
+    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
+    return String(n);
+  }
+
+  function fmtLatency(r) {
+    const l = r.latency_ms || {};
+    if (l.mean_ms == null) return "—";
+    const p95 = l.p95_ms != null ? ` / ${l.p95_ms.toFixed(1)}` : "";
+    const badge = l.realtime_ok === true
+      ? `<span class="pill rt">${l.rt_ratio_mean.toFixed(2)}× RT</span>`
+      : (l.rt_ratio_mean != null ? `<span class="pill slow">${l.rt_ratio_mean.toFixed(2)}×</span>` : "");
+    return `${l.mean_ms.toFixed(1)}${p95} ms ${badge}`;
+  }
+
+  function fmtSmooth(r) {
+    const s = r.smoothness || {};
+    if (s.acc_l2_mean == null) return "—";
+    const j = s.jerk_l2_mean != null ? ` · jerk ${s.jerk_l2_mean.toFixed(0)}` : "";
+    return `acc ${s.acc_l2_mean.toFixed(2)}${j}`;
+  }
+
+  function scoreClass(pct) {
+    if (pct >= 65) return "good";
+    if (pct >= 45) return "mid";
+    return "low";
+  }
+
+  function renderRecipeCardHtml(run) {
+    const rec = run.training_recipe || {};
+    if (!rec || !Object.keys(rec).length) {
+      return `<div class="empty">No training recipe metadata recorded for this run.</div>`;
+    }
+    const kv = [
+      ["Architecture", rec.architecture || run.policy_family],
+      ["Base Model", rec.base_model || "Not recorded"],
+      ["Trainable / Total Params", `${fmtParams(rec.trainable_params)} / ${fmtParams(rec.total_params)}`],
+      ["LoRA / Adaptation", rec.lora || "None (full fine-tune)"],
+      ["EMA / Precision", `${rec.ema || "None"} · ${rec.precision || "Not recorded"}`],
+      ["Effective Batch / Updates", `${rec.effective_batch || "—"} · ${rec.optimizer_updates ?? "—"} updates`],
+      ["Draws Seen (Passes)", fmtDraws(rec.draws_seen ?? run.exposure_draws, rec.passes ?? run.exposure_passes)],
+      ["Hardware / Duration", `${rec.hardware || "—"} · ${rec.duration || "—"}`],
+      ["Train VRAM (PyTorch / Total)", `${rec.train_vram_pytorch || "Not recorded"} / ${rec.train_vram_total_gpu || "Not recorded"}`],
+      ["Eval VRAM (Sim / Server)", `${rec.eval_vram_total_gpu || (run.peak_vram_mib ? `${Math.round(run.peak_vram_mib)} MiB` : "Not recorded")} / ${rec.policy_server_vram || "Not recorded"}`],
+    ];
+    const kvHtml = kv.map(([k, v]) => `<div class="recipe-kv"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("");
+    const kf = (rec.key_factors || []).map((x) => `<li>${esc(x)}</li>`).join("") || "<li>Not recorded</li>";
+    const wb = (rec.what_breaks || []).map((x) => `<li>${esc(x)}</li>`).join("") || "<li>Not recorded</li>";
+    const hfLink = rec.hf_repo ? `<a class="btn sm" href="${esc(rec.hf_repo)}" target="_blank" rel="noopener">Hugging Face ↗</a>` : "";
+    const docBadge = rec.recipe_doc ? `<span class="badge">Doc: ${esc(rec.recipe_doc)}</span>` : "";
+
+    const cmds = [];
+    if (rec.train_cmd) {
+      cmds.push(`<div class="cmd-block"><div class="cmd-head"><span>Recreate Training</span><button class="btn sm copy-text" data-text="${esc(rec.train_cmd)}" type="button">Copy</button></div><code>${esc(rec.train_cmd)}</code></div>`);
+    }
+    if (rec.eval_cmd) {
+      cmds.push(`<div class="cmd-block"><div class="cmd-head"><span>Evaluate &amp; Capture Failed Videos</span><button class="btn sm copy-text" data-text="${esc(rec.eval_cmd)}" type="button">Copy</button></div><code>${esc(rec.eval_cmd)}</code></div>`);
+    }
+    return `
+      <div class="recipe-grid">${kvHtml}</div>
+      <div class="recipe-lists">
+        <div class="recipe-box"><h4>Key Factors That Made It Work</h4><ul>${kf}</ul></div>
+        <div class="recipe-box"><h4>What Breaks If Changed</h4><ul>${wb}</ul></div>
+      </div>
+      ${cmds.join("")}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${hfLink}${docBadge}</div>
+    `;
+  }
+
+  function bindCopyText(container) {
+    container.querySelectorAll(".copy-text").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(btn.dataset.text || ""); } catch {}
+        const prev = btn.textContent;
+        btn.textContent = "Copied";
+        setTimeout(() => { btn.textContent = prev; }, 900);
+      });
+    });
+  }
+
+  async function fetchSources(rescan = false) {
+    const qs = new URLSearchParams();
+    if (rescan) qs.set("rescan", "1");
+    if (state.activeSubdir && state.activeSubdir !== ".") qs.set("subdir", state.activeSubdir);
+    const resp = await fetch(`/api/sources?${qs.toString()}`);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    $("src-runs-dir").textContent = data.active_runs_dir;
+    $("src-videos-dir").textContent = data.active_videos_dir;
+    $("locked-count-badge").textContent = `${data.locked40_count} locked40 / ${data.total_runs_count} total`;
+    $("local-url").textContent = data.local_url;
+    $("lan-url").textContent = data.lan_url || "Not exposed (restart with --host 0.0.0.0)";
+
+    const sel = $("sel-subdir");
+    sel.innerHTML = "";
+    for (const item of data.available_subdirs || []) {
+      const opt = document.createElement("option");
+      opt.value = item.rel;
+      opt.textContent = item.label;
+      if (item.rel === state.activeSubdir) opt.selected = true;
+      sel.appendChild(opt);
+    }
+  }
+
+  async function fetchRuns(rescan = false) {
+    const locked40 = $("chk-locked40").checked ? "1" : "0";
+    const champs = $("chk-champions").checked ? "1" : "0";
+    const qs = new URLSearchParams({ locked40_only: locked40, champions_only: champs });
+    if (rescan) qs.set("rescan", "1");
+    if (state.activeSubdir && state.activeSubdir !== ".") qs.set("subdir", state.activeSubdir);
+    const resp = await fetch(`/api/runs?${qs.toString()}`);
+    const data = await resp.json();
+    state.runs = data.runs || [];
+    $("btn-export-html").href = `/api/export/html?locked40_only=${locked40}`;
+    renderKPIs();
+    renderLeaderboard();
+    renderCompare();
+    renderInspectorSelectors();
+    await fetchMarkdown(locked40);
+  }
+
+  async function fetchMarkdown(locked40) {
+    const resp = await fetch(`/api/export/markdown?locked40_only=${locked40}`);
+    state.markdown = await resp.text();
+    $("md-preview").textContent = state.markdown;
+  }
+
+  function renderKPIs() {
+    const locked = state.runs.filter((r) => r.is_locked40);
+    const bestRw = locked.reduce((acc, r) => (r.rw_retreat.passed > (acc?.rw_retreat.passed ?? -1) ? r : acc), null);
+    const fastest = locked.reduce((acc, r) => {
+      const m = r.latency_ms?.mean_ms;
+      if (m == null) return acc;
+      return m < (acc?.latency_ms?.mean_ms ?? Infinity) ? r : acc;
+    }, null);
+    const families = new Set(state.runs.map((r) => r.policy_family)).size;
+    $("kpi-grid").innerHTML = `
+      <div class="kpi"><div class="label">Visible Runs</div><div class="value">${state.runs.length}</div><div class="sub">${families} policy families</div></div>
+      <div class="kpi"><div class="label">Best RW1650+retreat</div><div class="value good">${bestRw ? `${bestRw.rw_retreat.passed}/40` : "—"}</div><div class="sub">${bestRw ? esc(bestRw.label) : "No locked40 runs"}</div></div>
+      <div class="kpi"><div class="label">Fastest Policy Mean</div><div class="value">${fastest ? `${fastest.latency_ms.mean_ms.toFixed(1)} ms` : "—"}</div><div class="sub">${fastest ? esc(fastest.label) : "—"}</div></div>
+      <div class="kpi"><div class="label">Chunk Budget (H=8)</div><div class="value">400 ms</div><div class="sub">20 Hz control cadence</div></div>
+    `;
+  }
+
+  function renderLeaderboard() {
+    const tbody = $("leaderboard-body");
+    tbody.innerHTML = "";
+    if (!state.runs.length) {
+      tbody.innerHTML = `<tr><td colspan="12" class="empty">No runs match the active filters.</td></tr>`;
+      return;
+    }
+    for (const r of state.runs) {
+      const tr = document.createElement("tr");
+      const checked = state.compareIds.has(r.id) ? "checked" : "";
+      const champ = r.is_champion ? `<span class="pill champ">Champion</span>` : "";
+      const vram = r.peak_vram_mib != null ? `${Math.round(r.peak_vram_mib).toLocaleString()} MiB` : "—";
+      const pickHo = `${r.stages?.pickup ?? "—"} / ${r.stages?.handover ?? "—"}`;
+      tr.innerHTML = `
+        <td class="col-chk"><input type="checkbox" class="cmp-chk" data-id="${esc(r.id)}" ${checked}></td>
+        <td><strong>${esc(r.label)}</strong>${champ}<div class="subline">${esc(r.checkpoint_id)} · ${esc(r.split)}</div></td>
+        <td><code>${esc(r.policy_family)}</code></td>
+        <td class="num ${scoreClass(r.rw_retreat.rate_pct)}"><strong>${r.rw_retreat.passed}/${r.rw_retreat.total}</strong> (${r.rw_retreat.rate_pct.toFixed(1)}%)</td>
+        <td class="num">${r.strict1050.passed}/${r.strict1050.total} (${r.strict1050.rate_pct.toFixed(1)}%)</td>
+        <td class="num">${r.is_locked40 ? `${r.rw_retreat.nominal}/20 · ${r.rw_retreat.random}/20` : "—"}</td>
+        <td class="num">${pickHo}</td>
+        <td class="num">${fmtLatency(r)}</td>
+        <td class="num">${fmtSmooth(r)}</td>
+        <td class="num">${vram}</td>
+        <td class="num">${fmtDraws(r.exposure_draws, r.exposure_passes)}</td>
+        <td class="num"><button class="btn sm btn-recipe" data-id="${esc(r.id)}" type="button">Recipe</button></td>
+      `;
+      tbody.appendChild(tr);
+    }
+    tbody.querySelectorAll(".cmp-chk").forEach((el) => {
+      el.addEventListener("change", () => {
+        const id = el.dataset.id;
+        if (el.checked) {
+          if (state.compareIds.size >= 4) { el.checked = false; return; }
+          state.compareIds.add(id);
+        } else {
+          state.compareIds.delete(id);
+        }
+        renderCompare();
+      });
+    });
+    tbody.querySelectorAll(".btn-recipe").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const run = state.runs.find((x) => x.id === btn.dataset.id);
+        if (!run) return;
+        $("recipe-drawer-title").textContent = `Policy & Training Recipe — ${run.label}`;
+        $("recipe-drawer-body").innerHTML = renderRecipeCardHtml(run);
+        bindCopyText($("recipe-drawer-body"));
+        $("recipe-drawer").hidden = false;
+        $("recipe-drawer").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+    });
+  }
+
+  async function renderCompare() {
+    $("compare-count").textContent = `(${state.compareIds.size} selected)`;
+    const card = $("compare-card");
+    if (state.compareIds.size < 2) { card.hidden = true; return; }
+    const resp = await fetch(`/api/compare?ids=${encodeURIComponent([...state.compareIds].join(","))}`);
+    const data = await resp.json();
+    const runs = data.runs || [];
+    if (runs.length < 2) { card.hidden = true; return; }
+    card.hidden = false;
+    const rows = [
+      ["Policy Family", (r) => `<code>${esc(r.policy_family)}</code>`],
+      ["Base Model", (r) => esc(r.training_recipe?.base_model || "—")],
+      ["Trainable Params", (r) => fmtParams(r.training_recipe?.trainable_params)],
+      ["RW1650+retreat (Primary)", (r) => `<strong>${r.rw_retreat.passed}/${r.rw_retreat.total}</strong> (${r.rw_retreat.rate_pct.toFixed(1)}%)`],
+      ["Strict1050 (Secondary)", (r) => `${r.strict1050.passed}/${r.strict1050.total} (${r.strict1050.rate_pct.toFixed(1)}%)`],
+      ["Nom / Rnd (RW+R)", (r) => (r.is_locked40 ? `${r.rw_retreat.nominal}/20 · ${r.rw_retreat.random}/20` : "—")],
+      ["Pickup / Handover", (r) => `${r.stages?.pickup ?? "—"} / ${r.stages?.handover ?? "—"}`],
+      ["Policy Latency (mean / p95)", (r) => fmtLatency(r)],
+      ["Smoothness (acc / jerk)", (r) => fmtSmooth(r)],
+      ["Train VRAM (PyTorch)", (r) => esc(r.training_recipe?.train_vram_pytorch || "Not recorded")],
+      ["Train VRAM (Total GPU)", (r) => esc(r.training_recipe?.train_vram_total_gpu || "Not recorded")],
+      ["Eval Peak VRAM (w/ Sim)", (r) => (r.peak_vram_mib != null ? `${Math.round(r.peak_vram_mib).toLocaleString()} MiB` : "—")],
+      ["Training Exposure", (r) => fmtDraws(r.exposure_draws, r.exposure_passes)],
+      ["Key Factor", (r) => esc((r.training_recipe?.key_factors || [])[0] || "—")],
+    ];
+    const head = runs.map((r) => `<th class="num">${esc(r.label)}</th>`).join("");
+    const body = rows.map(([name, fn]) => `<tr><th>${name}</th>${runs.map((r) => `<td class="num">${fn(r)}</td>`).join("")}</tr>`).join("");
+    $("compare-table-wrap").innerHTML = `<table><thead><tr><th>Metric</th>${head}</tr></thead><tbody>${body}</tbody></table>`;
+  }
+
+  function findVideoForSeed(run, seedNum) {
+    return (run.videos || []).find((v) => v.seed === seedNum) || null;
+  }
+
+  function renderInspectorSelectors() {
+    const selRun = $("sel-run");
+    const prev = selRun.value;
+    selRun.innerHTML = "";
+    for (const r of state.runs) {
+      const opt = document.createElement("option");
+      opt.value = r.id;
+      opt.textContent = `${r.label} (${r.rw_retreat.passed}/${r.rw_retreat.total})`;
+      selRun.appendChild(opt);
+    }
+    if (state.runs.some((r) => r.id === prev)) selRun.value = prev;
+    updateInspector();
+  }
+
+  function updateInspector() {
+    const run = state.runs.find((r) => r.id === $("sel-run").value) || state.runs[0];
+    const selMedia = $("sel-media");
+    selMedia.innerHTML = "";
+    state.selectedSeed = null;
+    $("seed-detail-card").hidden = true;
+    if (!run) {
+      $("player-box").innerHTML = `<div class="empty">No runs loaded.</div>`;
+      $("run-diagnostics").innerHTML = "";
+      $("seed-groups").innerHTML = "";
+      $("inspector-recipe-body").innerHTML = "";
+      return;
+    }
+    for (const v of run.videos || []) {
+      const opt = document.createElement("option");
+      opt.value = JSON.stringify(v);
+      opt.textContent = `${v.name} (${v.kind})`;
+      selMedia.appendChild(opt);
+    }
+    renderMediaPreview();
+
+    const g = run.guards || {};
+    const st = run.stages || {};
+    $("run-diagnostics").innerHTML = `
+      <div class="diag-grid">
+        <div class="diag-item"><span>RW1650+retreat</span><strong>${run.rw_retreat.passed}/${run.rw_retreat.total}</strong></div>
+        <div class="diag-item"><span>Strict1050</span><strong>${run.strict1050.passed}/${run.strict1050.total}</strong></div>
+        <div class="diag-item"><span>Pickup / Lift</span><strong>${st.pickup ?? "—"} / ${st.lift ?? "—"}</strong></div>
+        <div class="diag-item"><span>Handover / Settle</span><strong>${st.handover ?? "—"} / ${st.basket_settled ?? "—"}</strong></div>
+        <div class="diag-item"><span>Torque Guard</span><strong>${g.torque_guard ?? 0}</strong></div>
+        <div class="diag-item"><span>Distractor</span><strong>${g.distractor_contact ?? 0}</strong></div>
+      </div>
+    `;
+    renderSeedChips(run);
+    $("inspector-recipe-body").innerHTML = renderRecipeCardHtml(run);
+    bindCopyText($("inspector-recipe-body"));
+  }
+
+  function renderSeedChips(run) {
+    const container = $("seed-groups");
+    container.innerHTML = "";
+    const allSeeds = run.seeds || [];
+    if (!allSeeds.length) {
+      container.innerHTML = `<div class="empty">Summary receipt only — no per-seed rows found.</div>`;
+      return;
+    }
+    const filtered = allSeeds.filter((s) => {
+      if (state.seedFilter === "pass") return s.rw_retreat;
+      if (state.seedFilter === "fail") return !s.rw_retreat;
+      if (state.seedFilter === "video") return Boolean(findVideoForSeed(run, s.seed) || s.video_path);
+      return true;
+    });
+    const nom = filtered.filter((s) => !s.randomized);
+    const rnd = filtered.filter((s) => s.randomized);
+
+    for (const [title, rows] of [["Nominal (5000–5019)", nom], ["Random (5100–5119)", rnd]]) {
+      if (!rows.length) continue;
+      const lbl = document.createElement("div");
+      lbl.className = "seed-group-label";
+      lbl.textContent = `${title} · ${rows.length} shown`;
+      container.appendChild(lbl);
+      const grid = document.createElement("div");
+      grid.className = "seed-chips";
+      for (const s of rows) {
+        const hasVid = Boolean(findVideoForSeed(run, s.seed) || s.video_path);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `seed-chip ${s.rw_retreat ? "pass" : "fail"}${state.selectedSeed === s.seed ? " selected" : ""}`;
+        btn.title = s.reason || (s.rw_retreat ? "PASS" : "FAIL");
+        btn.innerHTML = `<span>${s.seed}</span><span class="vid-dot">${hasVid ? "▶ " : ""}${s.rw_retreat ? "✓" : "✗"}</span>`;
+        btn.addEventListener("click", () => selectSeed(run, s));
+        grid.appendChild(btn);
+      }
+      container.appendChild(grid);
+    }
+  }
+
+  function selectSeed(run, s) {
+    state.selectedSeed = s.seed;
+    renderSeedChips(run);
+    const detail = $("seed-detail-card");
+    detail.hidden = false;
+    detail.innerHTML = `
+      <strong>Seed ${s.seed} (${s.randomized ? "Random" : "Nominal"}) — <span class="${s.rw_retreat ? "good" : "low"}">${s.rw_retreat ? "PASS RW1650+retreat" : "FAIL"}</span></strong>
+      <div class="seed-detail-grid">
+        <div><span>Strict1050</span><strong>${s.strict1050 ? "PASS" : "FAIL"}</strong></div>
+        <div><span>Pickup</span><strong>${s.pickup ? "Yes" : "No"}</strong></div>
+        <div><span>Handover</span><strong>${s.handover ? "Yes" : "No"}</strong></div>
+        <div><span>Control Steps</span><strong>${s.steps || "—"}</strong></div>
+        <div style="grid-column:span 2;"><span>Outcome / Guard Reason</span><strong>${esc(s.reason || "success_with_retreat")}</strong></div>
+      </div>
+    `;
+    const matched = findVideoForSeed(run, s.seed);
+    const box = $("player-box");
+    if (matched) {
+      $("sel-media").value = JSON.stringify(matched);
+      renderMediaPreview();
+    } else {
+      box.innerHTML = `
+        <div class="no-video-banner">
+          No video saved for seed <strong>${s.seed}</strong>.<br>
+          Re-run with <code>--record-videos failed</code> or <code>--record-videos all</code> to capture rollout video into <code>videos/seed_${s.seed}.mp4</code>.
+        </div>`;
+    }
+  }
+
+  function renderMediaPreview() {
+    const raw = $("sel-media").value;
+    const box = $("player-box");
+    if (!raw) {
+      box.innerHTML = `<div class="empty">No matching preview videos/GIFs in active videos_dir.</div>`;
+      return;
+    }
+    const v = JSON.parse(raw);
+    if (v.kind === "video") {
+      box.innerHTML = `<video id="active-video" controls muted playsinline src="${esc(v.url)}"></video><div class="subline">${esc(v.name)}</div>`;
+      $("active-video").playbackRate = state.activeSpeed;
+    } else {
+      box.innerHTML = `<img src="${esc(v.url)}" alt="${esc(v.name)}"><div class="subline">${esc(v.name)}</div>`;
+    }
+  }
+
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      $(`tab-${btn.dataset.tab}`).classList.add("active");
+    });
+  });
+  document.querySelectorAll(".speed-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.activeSpeed = parseFloat(btn.dataset.speed);
+      document.querySelectorAll(".speed-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const vid = $("active-video");
+      if (vid) vid.playbackRate = state.activeSpeed;
+    });
+  });
+  document.querySelectorAll(".filter-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.seedFilter = btn.dataset.filter;
+      document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const run = state.runs.find((r) => r.id === $("sel-run").value) || state.runs[0];
+      if (run) renderSeedChips(run);
+    });
+  });
+  document.querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try { await navigator.clipboard.writeText($(btn.dataset.copy).textContent); } catch {}
+    });
+  });
+  $("btn-copy-md").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(state.markdown); } catch {}
+  });
+  $("btn-close-recipe").addEventListener("click", () => { $("recipe-drawer").hidden = true; });
+  $("btn-clear-compare").addEventListener("click", () => {
+    state.compareIds.clear();
+    renderLeaderboard();
+    renderCompare();
+  });
+  $("btn-rescan").addEventListener("click", async () => {
+    await fetchSources(true);
+    await fetchRuns(false);
+  });
+  $("chk-locked40").addEventListener("change", () => fetchRuns(false));
+  $("chk-champions").addEventListener("change", () => fetchRuns(false));
+  $("sel-subdir").addEventListener("change", async (e) => {
+    state.activeSubdir = e.target.value;
+    await fetchSources(false);
+    await fetchRuns(false);
+  });
+  $("sel-run").addEventListener("change", updateInspector);
+  $("sel-media").addEventListener("change", renderMediaPreview);
+  $("btn-theme").addEventListener("click", () => {
+    const html = document.documentElement;
+    const next = html.dataset.theme === "dark" ? "light" : "dark";
+    html.dataset.theme = next;
+    $("btn-theme").textContent = next === "dark" ? "Light" : "Dark";
+  });
+
+  (async () => {
+    await fetchSources(false);
+    await fetchRuns(false);
+  })();
+})();

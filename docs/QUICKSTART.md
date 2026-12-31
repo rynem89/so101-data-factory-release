@@ -10,13 +10,25 @@ Go from a fresh checkout to viewing scenes, generating 10 clean demos, exporting
 
 ## Install (CPU First)
 
-Requires Linux, Python 3.12, [`uv`](https://docs.astral.sh/uv/), and `ffmpeg` / `ffprobe`. Keep `.venv-sim` and `.venv-train` separate because their PyTorch versions differ.
+Requires Python 3.12, [`uv`](https://docs.astral.sh/uv/), and `ffmpeg` / `ffprobe`. Keep `.venv-sim` and `.venv-train` separate because their PyTorch versions differ.
+
+### Ubuntu Linux (Verified)
 
 ```bash
 git clone https://github.com/rynem89/so101-data-factory-release so101-data-factory && cd so101-data-factory
 uv venv --python 3.12 .venv-cpu && source .venv-cpu/bin/activate && uv pip install -e ".[dev]"
 export PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES="" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 python scripts/so101_factory.py doctor && python scripts/factory.py list
+```
+
+### Windows 11 Native (Proposed — Awaiting RTX 4070 8 GB Test)
+
+See **[Windows 11 Laptop Qualification Guide](WINDOWS11_LAPTOP_QUALIFICATION.md)** for full PowerShell steps and driver KB5074109 Vulkan advisory (`R580 >= 582.41` or `R595 >= 595.97`).
+
+```powershell
+git clone https://github.com/rynem89/so101-data-factory-release so101-data-factory; cd so101-data-factory
+uv venv --python 3.12 .venv-cpu; .\.venv-cpu\Scripts\Activate.ps1; uv pip install -e ".[dev]"
+$env:PYTHONPATH="$PWD\src"; $env:CUDA_VISIBLE_DEVICES=""; python scripts\check_env.py; python scripts\factory.py list
 ```
 
 ## Install LeRobot v0.7.1 Training Environment
@@ -99,7 +111,10 @@ Start on `dev4`/`dev8`, then run the 40-seed `locked40` cohort (`20` nominal + `
 python scripts/factory.py evaluate --task handover --model cosmos --split locked40 \
   --python "$SIM_PY" --lerobot-python "$TRAIN_PY" \
   --checkpoint /path/to/ema_bundle --dataset /path/to/clean100 \
-  --hub-cache /path/to/hf/hub --out outputs/eval_cosmos_40 --check
+  --hub-cache /path/to/hf/hub --record-videos failed --out outputs/eval_cosmos_40 --check
+
+# Inspect all 40 per-seed outcomes, recipe card, and recorded videos
+python scripts/factory.py studio --runs-dir outputs/eval_cosmos_40 --videos-dir outputs/eval_cosmos_40/videos
 ```
 
 [← Back to README](../README.md) · [Documentation index](README.md)

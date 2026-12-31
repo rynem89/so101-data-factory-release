@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Multi-seed guarded N1 native handled-box runner (single demo or cohort + optional LeRobot export)."""
-import argparse,fcntl,hashlib,json,os,subprocess,sys
+import argparse,hashlib,json,os,subprocess,sys
 from pathlib import Path
 from bimanual_so101.factory.handled_box.bundle import SourceBundle,need,sha,PINS
 ROOT=Path(__file__).resolve().parents[1]
@@ -40,11 +40,10 @@ def main():
  need(a.explicit_go and offline() and eff_sha==stamp and a.out is not None,'explicit offline source execution and matching code SHA required')
  out=a.out.resolve();need(not out.exists(),'fresh isolated output directory')
  if a.child:
+  from bimanual_so101.core.file_lock import default_gpu_lock_path, is_file_locked
   need(os.environ.get('SO101_OWNER_PID')==str(os.getppid()),'not retained native owner child')
-  with open('/tmp/so101_gpu_verify.lock') as lock:
-   try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-   except BlockingIOError:pass
-   else:raise RuntimeError('canonical GPU owner lock not held')
+  if not is_file_locked(default_gpu_lock_path()):
+   raise RuntimeError('canonical GPU owner lock not held')
   out.mkdir(parents=True);from bimanual_so101.factory.handled_box.runtime import run_native
   return run_native(out,bundle,robot_root,seed=a.seed)
  from bimanual_so101.sim.gpu_guard import run_owned_gpu_subprocess

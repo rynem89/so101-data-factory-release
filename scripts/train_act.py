@@ -10,6 +10,11 @@ Ports the verified native ACT milestone workflow:
     caps, dedicated-session PGID reaping, and exclusive ``owner_receipt.json``
 
 Default ``--dry-run`` (or omitted ``--execute``) is strictly CPU-only (zero GPU, zero downloads).
+
+Why ``adaptive_1792k`` uses ``bf16_fp32loss``:
+  - Pure BF16 caused negative KL loss cancellation and collapsed legacy ACT to 0/40.
+  - Computing KL (weight 10.0) and L1 strictly in FP32 with draw-indexed WSD LR scaling
+    (B24×4=96, torchcodec, EMA decay=0.9985) restored reliable learning (20/40 RW, 18/40 strict).
 """
 
 from __future__ import annotations

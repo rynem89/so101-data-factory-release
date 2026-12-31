@@ -66,13 +66,11 @@ def main():
             ok=sha(out/"moving_window_evidence.json")==r["window_evidence_sha256"] and sha(out/"gui_diagnostic_cert/stage1_cert_receipt.json")==r["native_diagnostic_receipt_sha256"] and all(sha(out/v["path"])==v["frame_sha256"] for v in read(out/"moving_window_evidence.json")["frames"])
         write_new(out/"owner_receipt.json",{"schema":"actual_live_gui_handover_owner_diagnostic_v1","status":"pass" if ok else "HOLD","guard":guard,"worker_sha256":sha(f) if f.is_file() else None,"not_standard_stage2_admission":True})
         return 0 if ok else 4
+    from bimanual_so101.core.file_lock import is_file_locked
     from bimanual_so101.sim.gpu_guard import DEFAULT_GPU_LOCK_PATH
-    import fcntl
     need(int(os.getenv("SO101_LIVE_HANDOVER_OWNER","-1"))==os.getppid() and os.getpgrp()==os.getpid() and read(out/"plan.json")==plan,"exact owned child")
-    with open(DEFAULT_GPU_LOCK_PATH,"rb") as lock:
-        try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError:pass
-        else:raise RuntimeError("Owner lock absent")
+    if not is_file_locked(DEFAULT_GPU_LOCK_PATH):
+        raise RuntimeError("Owner lock absent")
     from bimanual_so101.data.batched_factory import run_stage1_batched_certification
     viewer=LiveHandoverViewer(out)
     result=run_stage1_batched_certification(spec["planned_cases"],out/"gui_diagnostic_cert",num_envs=1,environment_profile=spec["environment_profile"],device="cuda:0",max_total_vram_mib=24576,robot_usd_path=spec["robot_usd_path"],dual_asset_contract=assets,quota_tight=True,stop_after_quotas={"cat1_normal":1},source="live_gui_guarded_diagnostic_only",owner_id="live_gui_diagnostic_owner_not_stage2",profile_id=spec["profile_id"],allow_sibling_continue_on_guard_failure=False,live_viewer=viewer)

@@ -4,6 +4,8 @@
 
 This benchmark uses a standalone pure-CPU **ScheduleGen** multi-arm skill-scheduling generator (`src/bimanual_so101/schedulegen/`) to synthesize dual SO-101 handover trajectories before physical certification in OVPhysX.
 
+![ScheduleGen 4-Stage Pipeline](../assets/media/arch/schedulegen_pipeline.svg)
+
 ## How the Expert Works — Code Map
 
 Every task uses a **pure-CPU planner** to propose smooth, collision-checked 12D joint trajectories, followed by **guarded 60 Hz OVPhysX physical certification** in Stage 1. No learned policy or teleoperation is involved.

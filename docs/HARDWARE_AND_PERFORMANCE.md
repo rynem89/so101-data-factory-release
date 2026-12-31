@@ -1,51 +1,55 @@
-# Hardware and performance tuning
+# Hardware, VRAM Audit & Performance Tuning
 
-The factory separates CPU planning, GPU physical certification, GPU rendering/encoding and policy training/evaluation. A larger GPU helps only if the actual bottleneck is GPU compute or capacity; more CPU workers or environments can make throughput worse. Start with [Quickstart](QUICKSTART.md), then measure on your own machine.
+> [← Back to README](../README.md) · [Windows 11 Laptop Guide](WINDOWS11_LAPTOP_QUALIFICATION.md) · [Training Recipes](TRAINING_RECIPES.md) · [Eval Studio v3.1](EVAL_STUDIO.md)
 
-## 1. What has actually run
+The factory separates **CPU planning**, **GPU physics certification**, **GPU rendering/export**, and **policy training/evaluation**. All measurements below are verified RTX 5090 (32 GiB) reference receipts (read-only audit); unlogged fields are marked **`Not recorded`** (never estimated as measured). Zero simulator FPS benchmarks are published here.
 
-Our reference machine is a Linux workstation with Ryzen 9, RTX 5090 (32 GiB VRAM) and 64 GiB host RAM. Qualified physics and RGB use OVPhysX + OVRTX path tracing (Isaac Lab 3.1/Newton stack). Native physics/renderer benchmark timings and throughput remain private pending vendor rights review; the hardware figures are configurations, not minimum GPU requirements. Training-only results are separately labeled.
+---
 
-| Lane | Actual reference measurement | What it tells you |
-|---|---|---|
-| Single-env certification/export | One canonical handover certified and exported | Useful initial native diagnostic; actual native throughput remains private. |
-| 16-env full generation | Verified mixed100: 100 demos, 85,348 frames; 8 CPU planners | Full planning, physical certification and RGB export. [Data format](DATA_AND_CLEAN100.md) |
-| ACT adaptive training | 24×4 effective96, 1.792M draws, 6,030.75 s (100.51 min), 297.45 draws/s whole owner | Resource sweep winner fast_equiv: 302.94 steady draws/s and 12,104 MiB peak total; 9,100 MiB actual training reserved peak. [Capacity matrix](reference_evidence/act_adaptive_v2_capacity_matrix_measured.json) |
-| Diffusion training | B64, 0→28K ≈ 94 min cumulative training segments; peak≈18,455 MiB (0→32K ≈109 min) | Measured stage timings, not including between-stage evaluations. [Training segments](TRAINING_AND_INFERENCE.md) |
-| Cosmos rank32 training | 4×2 effective8, 32K applied, measured sum 24,808 s (6h53m28s) | Different model, data and optimizer; not an exposure-matched speed ranking. [Exact lineage](COSMOS3_EDGE_RANK32.md) |
-| Cosmos reference evaluation | Locked40 matched policy evaluation | Simulation task-success metrics, not native performance benchmarking. [Exact lineage](COSMOS3_EDGE_RANK32.md) |
+## 1. Verified 5-Model VRAM & Training Exposure Audit (RTX 5090, 32 GiB)
 
-### Render concurrency
+| Model | Training Config | Duration | Train PyTorch `mem_gb` / Reserved | Train Total GPU (`nvidia-smi`) | Eval Peak Total GPU (w/ N=16 Sim) | Policy Server VRAM | `locked40` `RW1650+retreat` / `Strict1050` |
+|---|---|---|---|---|---|---|---|
+| **Cosmos3-Edge R32 `064000`** | `B4×2=8`, `32K` applied (`~256K` draws, `3.37×`), `BF16` + grad ckpt | `24,808 s` (`6h 53m`) | **`19.72 GiB`** (`19.70–19.72 GiB` all legs) | `Not recorded` | **`24,561 MiB`** (`24.0 GiB`) | **`13,123 MiB`** (`12.8 GiB`) | **`29/40`** / **`28/40`** |
+| **Diffusion H32 `028000` EMA** | `B64×1`, `28K` updates (`1.792M` draws, `21.9×`), `BF16` | `~94 min` (`~109 min` to 32K) | `Not recorded` | **`18,034–18,455 MiB`** (`18,050` @ 28K) | **`15,678 MiB`** (`15.3 GiB`) | `Not recorded` | **`28/40`** / **`28/40`** |
+| **SmolVLA `32K` EMA** | `B16×1`, `32K` updates (`512K` draws, `6.20×`), `BF16`, PowerEMA | `~75 min` (`1h 52m 51s` to 48K) | **`5.98 GiB`** (`5.97–5.98` @ `B16`) | `Not recorded` | **`14,490 MiB`** (`14.15 GiB`) | **`906 MiB`** (`0.88 GiB`) | **`26/40`** / **`25/40`** |
+| **ACT Adaptive v2 EMA** | `B24×4=96`, `18,667` updates (`1.792M` draws, `22.5×`), `bf16_fp32loss` | `100.5 min` (`6,031 s`) | **`9,100 MiB`** (`8.89 GiB` reserved) | **`12,104 MiB`** (`11.82 GiB` cap sweep) | **`14,982 MiB`** (`14.6 GiB`) | **`714 MiB`** (`0.70 GiB`) | **`20/40`** / **`18/40`** |
+| **X-VLA `auto` (`3K` / `8K`)** | `B4×4=16`, FP32 master + `BF16` autocast, `wd=0` | `18.3 min` (`3K`), `+42.2 min` (`8K`) | **`21,360 MiB`** alloc / **`22,152 MiB`** res. | **`24,574–25,943 MiB`** (`25,134` @ 8K) | **`17,347 MiB`** (`16.9 GiB`, `3K`) | **`3,378 MiB`** (`3.30 GiB`) | `3K`: **`16/40`** / **`13/40`** · `8K`: `dev4 3/4` |
 
-Start with a small number of worlds; increase only after measured local capacity, guard and causal-export checks. Keep native renderer and physics performance measurements private unless vendor terms permit publication. [Data quality checks](FACTORY_QUALITY_REPORT.md).
+---
 
-## 2. Choosing hardware
+## 2. GPU Tier Placement Guide (8 GB → 12–16 GB → 24 GB → 32 GB → Cloud)
 
-- **CPU only:** develop task geometry, plan ScheduleGen and validate files. This is the most portable setup. No GPU result follows from a CPU task plan.
-- **8–16 GiB GPU:** hardware profiles are candidate plans, not a proven minimum. Begin N1, reduce concurrency or independently qualify a lower-resolution variant. Keep renderer/physics explicit and test the actual driver. A 12 GiB card is not proven.
-- **24–32 GiB GPU:** reasonable starting range for the reference standard-resolution pipeline, but only the 32 GiB reference above is qualified in those configurations. For 24 GiB set caps with headroom and qualify separately; large pretrained WAMs may require further memory or a different native configuration. A 32 GiB reference guard cap of 28,672 MiB is not valid for smaller cards.
-- **48–80+ GiB and multiple GPUs:** explore larger batches or camera resolutions; the repository generates explicit profile plans and seed-sharded multi-GPU plans. These are not measured guarantees of throughput or renderer compatibility. Do not assume each GPU can render on an arbitrary datacenter driver. A100 may train a policy but still be unsuitable for the exact RTX-renderer evaluator.
+| GPU VRAM Tier | Data Factory Profile | ACT Adaptive v2 | SmolVLA | Diffusion H32 (`293.1M`) | Cosmos3-Edge R32 & X-VLA |
+|---|---|---|---|---|---|
+| **8 GB** (e.g. RTX 4070 Laptop — *unqualified*) | [`laptop_8gb`](../configs/data_factory_profiles/laptop_8gb.json) (`N=1`, `2` workers, `7,168 MiB` cap) | **`B8×12` or `B12×8`** (`eff 96`, `bf16_fp32loss`) | **`B8×2` or `B4×4`** (`eff 16`, `BF16` + PowerEMA) | Tight/activation-bound (`~5.86 GiB` static before activations) | Out of scope (train on 24–32 GB / cloud) |
+| **12–16 GB** | `canonical_n1` (qualify locally) | `B16×6` or `B24×4` (`eff 96`) | `B16×1` (`5.98 GiB` PyTorch) | Candidate `B16×4` / `B32×2` (`eff 64`) | Inference only (`Cosmos` server `12.8 GiB` needs headroom) |
+| **24 GB** (RTX 3090 / 4090) | `canonical_n1` → `N=4–8` (qualify) | `B24×4` (`eff 96`) | `B16×1` | `B32×2` or `B48–64` | Cosmos `B2×4` (tight); X-VLA `B2×8` (tight) |
+| **32 GB** (RTX 5090 — **Verified**) | `canonical_n16_32g` (`N=16`, `8` workers) | **`B24×4`** (`12.1 GiB` total) | **`B16×1`** (`5.98 GiB` PyTorch) | **`B64×1`** (`18.1–18.5 GiB` total) | **Cosmos `B4×2` (`19.72 GiB`) · X-VLA `B4×4` (`25.1 GiB` total)** |
+| **Cloud A100 40–80 GB / G4** | Train-only (check OVRTX driver for sim) | `B32×3` / `B48×2` | `B16×1`+ | `B64×1`+ | Comfortable (`Cosmos B8×1`, `X-VLA B8×2`) |
 
-## 3. Tune the four lanes separately
+### Honest CPU Memory-Budget Audit: Diffusion H32 (`293.1M` Params) on 8 GB
 
-1. **Planning:** compare CPU worker counts (start 8 on the reference desktop; try 4, 8, 10, 12 with bounded host RAM and identical seeds). More workers may oversubscribe MKL/OpenMP or memory. Measure accepted plans/s and preserve exact target/rate checks.
-2. **Physics:** start N1, then N4, N8, N16, N24/N32 only if correct and faster. Certify the full task with unchanged torque/contact/retention thresholds; no cameras for this stage. Rejection rate is part of the result.
-3. **Rendering/export:** replay the same certified source tape. Keep three 480×480 cameras and identical renderer/settings while sweeping env count and optional async encoder queue. Validate decoded counts, luminance, inter-lane identity, time alignment and source state/action parity. Resolution changes create distinct fidelity experiments, not apples-to-apples speedups.
-4. **Learning/evaluation:** vary physical batches while holding effective batch, data, LR and samples fixed; measure actual complete-update samples/s, not just VRAM peaks. For ACT the fast-equivalent batch24×4 was faster than larger batches. For Diffusion/Cosmos follow [training recipes](TRAINING_RECIPES.md). Measure evaluation per completed task and guard outcomes, not just neural inference times. Preserve H8 unless a distinct controlled experiment supports changing it.
+Static memory before **any** visual/U-Net activations:
+- FP32 master weights: `293.1M × 4 B ≈ 1.17 GiB`
+- BF16 forward weights: `293.1M × 2 B ≈ 0.59 GiB`
+- Gradients (BF16): `293.1M × 2 B ≈ 0.59 GiB`
+- Adam 1st + 2nd moments (FP32): `293.1M × 8 B ≈ 2.34 GiB`
+- EMA weights (FP32): `293.1M × 4 B ≈ 1.17 GiB`
+- **Subtotal (static, zero activations):** **`~5.86 GiB`**
 
-### Actual CPU profile tools (safe before GPU work)
+That leaves under `~1.3–2.0 GiB` for CUDA context, cuDNN workspace, and 3× ResNet-18 + 1D U-Net activations on an 8 GB card. **Recommendation:** treat Diffusion H32 as **`12–16 GB+`** (or test `B4 × accum 16` only as an unqualified experiment), and prefer **SmolVLA (`5.98 GiB` @ `B16`)** and **ACT Adaptive v2 (`B8×12` / `B12×8`)** on 8 GB laptops.
+
+---
+
+## 3. CPU Profile Selection Tools (Safe Before GPU Work)
 
 ```bash
+CUDA_VISIBLE_DEVICES="" python scripts/plan_factory_profile.py --profile configs/data_factory_profiles/laptop_8gb.json
 CUDA_VISIBLE_DEVICES="" python scripts/autotune_ceilings.py hardware --json
-CUDA_VISIBLE_DEVICES="" python scripts/autotune_ceilings.py select-profile \
-  --target-gpu-vram-gib 32 --target-gpu-count 1 --preference max_throughput --json
-CUDA_VISIBLE_DEVICES="" python scripts/autotune_ceilings.py gpu-matrix \
-  --profile auto --target-gpu-vram-gib 32 --target-gpu-count 1 \
-  --preference max_throughput --out /tmp/factory_gpu_plan.json
+CUDA_VISIBLE_DEVICES="" python scripts/autotune_ceilings.py select-profile --target-gpu-vram-gib 32 --target-gpu-count 1 --preference max_throughput --json
 ```
 
-Use fresh output paths. These produce plan-only matrices, **not** GPU results. [Adaptive ceiling reference](ADAPTIVE_HARDWARE_CEILINGS.md) explains receipts, stopping rules and profile knobs. Stop on resource/guard/parity failures or throughput plateau. The safe native runbook is [GPU qualification](RTX5090_QUALIFICATION_RUNBOOK.md); never relax guards to increase yield.
+See [Windows 11 Laptop Qualification Guide](WINDOWS11_LAPTOP_QUALIFICATION.md) for the native RTX 4070 8 GB PowerShell walkthrough, and [Cloud Training](CLOUD_TRAINING.md) for A100/G4 training.
 
-## 4. Cloud without losing reproducibility
-
-Cloud is an option for training, not an automatic replacement for local rendered evaluation. Use the same pinned training environment, actual dataset bytes, official pretrained cache and model processor. Check provider GPU type, memory, driver, runtime compatibility, price and quota before any paid launch. GCP and Colab are different services; a training-successful A100 host is not evidence of qualified OVRTX rendering. Follow [Cloud training](CLOUD_TRAINING.md) and [Cloud walkthrough](CLOUD_TRAINING_WALKTHROUGH.md) for stage/ownership requirements, checkpoint return and cleanup. Set a wall/cost budget, preserve full-state checkpoints off the transient host, verify their hashes on return, and release compute after the owned job. Do not upload credentials, unlicensed simulator assets or restricted base weights. No current cloud price or throughput guarantee is implied.
+[← Back to README](../README.md) · [Training Recipes](TRAINING_RECIPES.md)

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 225" width="960" height="225" role="img" aria-label="ACT Adaptive v2 Architecture">
+  <rect x="0" y="0" width="960" height="225" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="28" y="34" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#0f172a">ACT Adaptive v2 — 51.6M Params (ResNet-18 + CVAE Transformer)</text>
+  <text x="28" y="53" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11.5" fill="#475569">Clean100 locked40 (SIM): 20/40 RW1650+retreat · 18/40 Strict1050 · 21.5 ms mean (0.05× RT) · ~9.1 GiB VRAM</text>
+  <defs><marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/></marker></defs>
+
+  <rect x="28" y="76" width="168" height="114" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="42" y="99" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#0369a1">INPUTS (n_obs=1)</text>
+  <text x="42" y="120" font-family="system-ui,sans-serif" font-size="11" fill="#0f172a">• overview (480×480)</text>
+  <text x="42" y="137" font-family="system-ui,sans-serif" font-size="11" fill="#0f172a">• left_wrist (480×480)</text>
+  <text x="42" y="154" font-family="system-ui,sans-serif" font-size="11" fill="#0f172a">• right_wrist (480×480)</text>
+  <text x="42" y="172" font-family="system-ui,sans-serif" font-size="11" fill="#334155">• 12D joint state (rad)</text>
+
+  <line x1="196" y1="133" x2="224" y2="133" stroke="#334155" stroke-width="2" marker-end="url(#a1)"/>
+
+  <rect x="226" y="76" width="168" height="114" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="240" y="99" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#1d4ed8">VISION BACKBONE</text>
+  <text x="240" y="122" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="#0f172a">Shared ResNet-18</text>
+  <text x="240" y="141" font-family="system-ui,sans-serif" font-size="11" fill="#334155">ImageNet-1K pretrained</text>
+  <text x="240" y="158" font-family="system-ui,sans-serif" font-size="11" fill="#334155">No language prompt</text>
+  <text x="240" y="175" font-family="system-ui,sans-serif" font-size="11" fill="#334155">lr_backbone = 1.22e-5</text>
+
+  <line x1="394" y1="133" x2="422" y2="133" stroke="#334155" stroke-width="2" marker-end="url(#a1)"/>
+
+  <rect x="424" y="76" width="234" height="114" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="438" y="99" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#6d28d9">CVAE + TRANSFORMER</text>
+  <text x="438" y="122" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="#0f172a">4 Enc / 1 Dec (d=512, h=8)</text>
+  <text x="438" y="141" font-family="system-ui,sans-serif" font-size="11" fill="#334155">Latent z=32 · KL weight 10.0</text>
+  <text x="438" y="158" font-family="system-ui,sans-serif" font-size="11" fill="#b91c1c" font-weight="600">FP32 KL/L1 loss (fixes BF16 bug)</text>
+  <text x="438" y="175" font-family="system-ui,sans-serif" font-size="11" fill="#334155">Draw-WSD (B24×4=96) + EMA</text>
+
+  <line x1="658" y1="133" x2="686" y2="133" stroke="#334155" stroke-width="2" marker-end="url(#a1)"/>
+
+  <rect x="688" y="76" width="244" height="114" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="702" y="99" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#15803d">ACTION CHUNK OUTPUT</text>
+  <text x="702" y="122" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="#0f172a">Predict H=30 → Exec H=8</text>
+  <text x="702" y="141" font-family="system-ui,sans-serif" font-size="11" fill="#334155">12D absolute joints (rad)</text>
+  <text x="702" y="158" font-family="system-ui,sans-serif" font-size="11" fill="#334155">Exposure: 1.792M draws (22.5×)</text>
+  <text x="702" y="175" font-family="system-ui,sans-serif" font-size="11" fill="#15803d" font-weight="600">400 ms budget: 21.5 ms (FP32)</text>
+</svg>

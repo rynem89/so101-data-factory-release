@@ -1,4 +1,9 @@
-"""Source-specific shared-load diagnostic task (not a generic demonstration generator)."""
+"""Handled loaded-box bimanual transfer task specification (``box``).
+
+Both SO-101 arms grasp opposite exterior handles of an open box carrying 20 loose hex nuts,
+lift and carry it onto the centered green shelf without spilling any contents, release cleanly,
+and retreat home. Guarded N1 physics certification enforces cavity retention and 3.35 Nm torque caps.
+"""
 from ..contracts import TaskSpec,SceneSpec,SceneObjectSpec,SkillStepSpec,SyncRuleSpec,PredicateSpec,QualificationRecord
 HANDLED_BOX_TASK_ID='handled_loaded_box_source_v1'
 HANDLED_BOX_GENERATOR_ID='handled_box_pinned_source_diagnostic_v1'

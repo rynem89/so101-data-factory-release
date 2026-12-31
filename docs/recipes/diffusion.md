@@ -1,0 +1,58 @@
+# Diffusion Policy H32 Recipe (`293.1M` Params)
+
+> ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →
+
+![Diffusion Policy H32 Architecture](../../assets/media/arch/diffusion_architecture.svg)
+
+**Diffusion Policy H32** (`293,052,524` trainable params) is the **real-time smoothness & reliability leader** on `handover` (`Clean100`, `locked40`, simulation only): **`28/40` `RW1650+retreat` (`28/40` `Strict1050`)** at **`56.51 ms` mean / `63.60 ms` p95** (`0.14×` of the `400 ms` `H=8` budget, `5.85 rad/s²` acc, `205.3 rad/s³` jerk).
+
+- **Private Hugging Face model:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
+- **Dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
+- **Training environment:** [LeRobot v0.7.1 setup](../TRAINING_RECIPES.md#lerobot-v071-training-environment-setup) (`lerobot==0.7.1`, separate `.venv-train`)
+
+## Architecture & Training Highlights
+
+- **3× separate ResNet-18 encoders** (`SpatialSoftmax(32)`) + **temporal 1D U-Net (`[512, 1024, 2048]`)** with DDIM denoising (`100` train steps → `10` inference steps).
+- **Two-frame velocity context (`n_obs=2`):** Conditions on 2 consecutive RGB triplets (resized `256×256`) and `2×12D` measured joint states, predicting `horizon=32` and executing `H=8`.
+- **Training schedule:** `B=64 × 1`, `BF16`, EMA, `Adam(lr=1e-4, wd=1e-6, betas=[0.95, 0.999])`, staged continuation (`initial_12p5k → cont_16k → tail_32k`). Best observed checkpoint: **`28K EMA`** (`1.792M` anchors, `~21.9` passes, `~94 min` cumulative on RTX 5090).
+
+## Copy-Paste Training Command
+
+```bash
+python scripts/factory.py train --task handover --model diffusion --data-profile fresh \
+  --python "$TRAIN_PY" --dataset "$DATA" --manifest "$MANIFEST" --manifest-sha "$SHA" \
+  --backbone /path/to/resnet18-f37072fd.pth --out outputs/diff_run --check
+```
+
+Replace `--check` with `--execute --explicit-go` when ready to launch on GPU. Direct recipe JSON: [`configs/diffusion_clean100.json`](../../configs/diffusion_clean100.json).
+
+## Prompt & Data Contract
+
+| Field | Used by Diffusion? | Notes |
+|---|---|---|
+| **3 MP4 streams (`480×480 @ 20 Hz`)** | **Yes** | `overview`, `left_wrist`, `right_wrist` (`n_obs=2`, resized `256×256`) |
+| **`observation.state` (`12D` rad)** | **Yes** | Measured joint angles across 2 consecutive frames |
+| **`action` (`12D` rad)** | **Yes** | Predicts `horizon=32`, executes `H=8` (`400 ms`) |
+| **`meta/tasks.parquet` prompt** | **No** | Ignored (single-task visual policy) |
+
+## GPU Hardware Scaling Table
+
+| GPU Class | VRAM | Batch × Accum | Effective Batch | Precision | Notes |
+|---|---:|---|---:|---|---|
+| **RTX 3090** | 24 GB | `32 × 2` or `48 × 1` | `48–64` | `BF16` | Candidate (qualify locally) |
+| **RTX 4090** | 24 GB | `48 × 1` or `64 × 1` | `48–64` | `BF16` | Candidate (qualify locally) |
+| **RTX 5090** | 32 GB | **`64 × 1`** | **`64`** | **`BF16`** | **Reference qualified** (`18,034–18,455 MiB` total train; `15,678 MiB` eval w/ sim; PyTorch/server `Not recorded`) |
+| **A100 40–80 GB** | 40–80 GB | `64 × 1`+ | `64`+ | `BF16` | Candidate |
+
+> **What Breaks If Changed:** Fine-tuning on small off-center/corrective shards **drifts the 60 ResNet-18 BatchNorm layers (`180` buffers)**, regressing `dev8` from `6/8` → `3–4/8`. Always freeze BN running stats for small fine-tunes. Keep `flow_seed=0` and the saved normalizer tensors intact during evaluation.
+
+## Measured `locked40` Progression (SIM Only)
+
+| Checkpoint | `RW1650+retreat` | `Strict1050` | Nom / Rnd (RW) | `Strict900` |
+|---|---:|---:|---:|---:|
+| **Diffusion 28K EMA (best)** | **28/40 (70.0%)** | **28/40 (70.0%)** | `17/20 · 11/20` | `25/40` |
+| Diffusion 32K EMA | `27/40 (67.5%)` | `25/40 (62.5%)` | `15/20 · 12/20` | `22/40` |
+| Diffusion 16K EMA | `26/40 (65.0%)` | `25/40 (62.5%)` | `16/20 · 10/20` | `21/40` |
+| Diffusion 12.5K EMA | `24/40 (60.0%)` | `21/40 (52.5%)` | `14/20 · 10/20` | `19/40` |
+
+> ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →

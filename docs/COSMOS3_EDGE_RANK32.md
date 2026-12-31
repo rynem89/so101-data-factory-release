@@ -1,6 +1,6 @@
 # Cosmos3-Edge R32 LoRA — Training & Architecture Guide
 
-> [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Training Recipes](TRAINING_RECIPES.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md)
+> [← Back to README](../README.md) · [Dedicated Cosmos3-Edge Recipe Card](recipes/cosmos3_edge.md) · [Quickstart](QUICKSTART.md) · [Training Recipes](TRAINING_RECIPES.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md)
 
 **Cosmos3-Edge** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our most **sample-efficient** policy on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`29/40` `RW1650+retreat` (`28/40` `Strict1050`) on only `~256K` training draws (`3.37` passes)** — roughly **`7×` fewer draws** than Diffusion (`1.792M`) and ACT (`1.792M`).
 

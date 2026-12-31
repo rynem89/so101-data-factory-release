@@ -1,6 +1,6 @@
 # Evaluation Protocol, Guards & Verified Simulation Results
 
-> [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Training Recipes](TRAINING_RECIPES.md) · [Reproducibility](REPRODUCIBILITY.md)
+> [← Back to README](../README.md) · [Eval Studio v3](EVAL_STUDIO.md) · [Quickstart](QUICKSTART.md) · [Training Recipes](TRAINING_RECIPES.md) · [Reproducibility](REPRODUCIBILITY.md)
 >
 > **SIMULATION ONLY.** Every result below comes from closed-loop Isaac Lab 3.1.0 (`ov_physx` + `ovrtx_pathtraced`) simulation. No physical robot results are claimed.
 

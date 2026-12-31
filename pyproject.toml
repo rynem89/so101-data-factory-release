@@ -34,6 +34,8 @@ dev = [
     "pytest>=8.3",
     "ruff>=0.11",
 ]
+# Eval Studio v3 uses pure Python 3.12 stdlib (zero Node.js or external server deps required).
+studio = []
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/bimanual_so101"]

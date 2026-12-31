@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SO-101 Eval Studio v3.1</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="source-bar">
+    <div class="brand-row">
+      <div class="brand">
+        <span class="dot"></span>
+        <strong>SO-101 Eval Studio v3.1</strong>
+        <span class="badge readonly">Read-Only</span>
+        <span class="badge" id="locked-count-badge">0 locked40</span>
+      </div>
+      <div class="bar-controls">
+        <label class="toggle"><input type="checkbox" id="chk-locked40" checked> 40-seed locked40 only</label>
+        <label class="toggle"><input type="checkbox" id="chk-champions"> Champions only</label>
+        <button class="btn" id="btn-rescan" type="button">Rescan</button>
+        <button class="btn" id="btn-theme" type="button">Light</button>
+      </div>
+    </div>
+    <div class="paths-row">
+      <span class="path-chip"><strong>runs_dir:</strong> <code id="src-runs-dir">—</code></span>
+      <span class="path-chip"><strong>videos_dir:</strong> <code id="src-videos-dir">—</code></span>
+      <div class="subdir-switch">
+        <label for="sel-subdir">Scope:</label>
+        <select id="sel-subdir"></select>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="leaderboard" type="button">Leaderboard &amp; Compare</button>
+      <button class="tab" data-tab="inspector" type="button">Video &amp; Seed Inspector</button>
+      <button class="tab" data-tab="share" type="button">Share &amp; Export</button>
+    </nav>
+
+    <section class="panel active" id="tab-leaderboard">
+      <div class="kpi-grid" id="kpi-grid"></div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Closed-Loop Benchmark Leaderboard (Simulation Only)</h2>
+          <div class="compare-hint">Select 2–4 models to compare side by side <span id="compare-count">(0 selected)</span></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th class="col-chk">Cmp</th>
+                <th>Model / Checkpoint</th>
+                <th>Family</th>
+                <th class="num">RW1650+retreat</th>
+                <th class="num">Strict1050</th>
+                <th class="num">Nom / Rnd</th>
+                <th class="num">Pick / HO</th>
+                <th class="num">Latency (vs 400 ms)</th>
+                <th class="num">Smoothness</th>
+                <th class="num">Peak VRAM</th>
+                <th class="num">Exposure</th>
+                <th class="num">Details</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" id="recipe-drawer" hidden>
+        <div class="card-head">
+          <h2 id="recipe-drawer-title">Policy &amp; Training Recipe</h2>
+          <button class="btn" id="btn-close-recipe" type="button">Close</button>
+        </div>
+        <div id="recipe-drawer-body"></div>
+      </div>
+
+      <div class="card" id="compare-card" hidden>
+        <div class="card-head">
+          <h2>Side-by-Side Comparison (Metrics &amp; Training Recipes)</h2>
+          <button class="btn" id="btn-clear-compare" type="button">Clear</button>
+        </div>
+        <div class="table-wrap" id="compare-table-wrap"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-inspector">
+      <div class="inspector-grid">
+        <div class="card player-card">
+          <div class="card-head">
+            <h2>Rollout Video / Preview</h2>
+            <div class="speed-group">
+              <button class="btn speed-btn" data-speed="0.25" type="button">0.25×</button>
+              <button class="btn speed-btn" data-speed="0.5" type="button">0.5×</button>
+              <button class="btn speed-btn active" data-speed="1" type="button">1×</button>
+            </div>
+          </div>
+          <div class="control-row">
+            <label for="sel-run">Run:</label>
+            <select id="sel-run"></select>
+            <label for="sel-media">Media:</label>
+            <select id="sel-media"></select>
+          </div>
+          <div class="player-box" id="player-box">
+            <div class="empty">Select a run with matching videos or GIF previews.</div>
+          </div>
+          <div class="seed-detail-card" id="seed-detail-card" hidden></div>
+        </div>
+
+        <div class="card">
+          <h2>Stage &amp; Guard Breakdown</h2>
+          <div id="run-diagnostics"></div>
+
+          <div class="seed-head">
+            <h3>All 40 Per-Seed Outcomes</h3>
+            <div class="filter-group" id="seed-filters">
+              <button class="btn filter-btn active" data-filter="all" type="button">All 40</button>
+              <button class="btn filter-btn" data-filter="pass" type="button">Passed</button>
+              <button class="btn filter-btn" data-filter="fail" type="button">Failed</button>
+              <button class="btn filter-btn" data-filter="video" type="button">Has Video</button>
+            </div>
+          </div>
+          <div id="seed-groups"></div>
+        </div>
+      </div>
+
+      <div class="card" id="inspector-recipe-card">
+        <h2>Policy &amp; Training Recipe</h2>
+        <div id="inspector-recipe-body"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="tab-share">
+      <div class="share-grid">
+        <div class="card">
+          <h2>Share URLs</h2>
+          <div class="url-row">
+            <label>Local URL</label>
+            <div class="copy-line"><code id="local-url">—</code><button class="btn" data-copy="local-url" type="button">Copy</button></div>
+          </div>
+          <div class="url-row">
+            <label>LAN URL (use <code>--host 0.0.0.0</code>)</label>
+            <div class="copy-line"><code id="lan-url">Not exposed (localhost only)</code><button class="btn" data-copy="lan-url" type="button">Copy</button></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Export Snapshot</h2>
+          <p class="muted">Generate a self-contained HTML report (zero external dependencies) or copy the Markdown leaderboard table.</p>
+          <div class="export-actions">
+            <a class="btn primary" id="btn-export-html" href="/api/export/html?locked40_only=1" download="so101_eval_studio_snapshot.html">Download Standalone HTML</a>
+            <button class="btn" id="btn-copy-md" type="button">Copy Markdown Leaderboard</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Markdown Preview</h2>
+        <pre class="md-preview" id="md-preview">Loading…</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    SO-101 Data Factory · Eval Studio v3.1 · Strictly read-only path-jailed server · Policy-only latency (zero simulator FPS benchmarks)
+  </footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>

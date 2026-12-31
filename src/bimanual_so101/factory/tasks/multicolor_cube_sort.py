@@ -1,8 +1,8 @@
 """Prompt-conditioned multi-color cube sorting with calibrated cross-arm mid-air handover.
 
-Task: ``multicolor_cube_sort_v1`` (generator: ``multicolor_cross_arm_ik_v1``).
-Status: strictly ``unqualified`` (live GPU ``HOLD``) until guarded N=1 OVPhysX
-certification and Stage 2 rendering receipts exist.
+User-facing task key: ``sorting`` (``multicolor_cube_sort_v1``, generator:
+``multicolor_cross_arm_ik_v1``). Multi-seed randomized planning supports both direct
+same-side placements and table-supported green cube relays with dynamic retention checks.
 
 Three target colored cubes (``RedCube``, ``BlueCube``, ``GreenCube``; optional 4th
 ``YellowCube`` via ``include_yellow_cube`` override) plus 2-3 randomly placed

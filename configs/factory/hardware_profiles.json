@@ -579,6 +579,41 @@
           "Requires user-supplied licensed SO-101 dual assets, explicit --allow-unqualified, explicit --max-total-vram-mib matching actual device ceiling, and incremental live N scaling with Layer-1 parity checks."
         ]
       }
+    },
+    "laptop_8gb": {
+      "profile_id": "laptop_8gb",
+      "display_name": "Laptop 8 GiB GPU (RTX 4070 Laptop Candidate, Unqualified)",
+      "target_hardware": "Windows 11 native or Linux laptop with 8 GiB NVIDIA GPU (e.g. RTX 4070 Laptop) and >=16 GiB RAM",
+      "gpu_memory_gib": 8,
+      "cpu_workers": 2,
+      "num_cert_envs": 1,
+      "num_render_envs": 1,
+      "max_total_vram_mib": 7168,
+      "max_idle_vram_mib": 2048,
+      "min_admission_ram_gib": 16,
+      "hard_min_ram_gib": 8,
+      "wall_s": 1800,
+      "default_physics_backend": "ov_physx",
+      "default_renderer_variant": "ovrtx_pathtraced",
+      "default_resolution_hw": [
+        480,
+        480
+      ],
+      "tier": "entry",
+      "render_fidelity_tier": "canonical_480",
+      "gpu_count": 1,
+      "qualification": {
+        "status": "unqualified",
+        "cpu_contract_verified": true,
+        "gpu_physics_qualified": false,
+        "gpu_render_qualified": false,
+        "sim2real_qualified": false,
+        "evidence_summary": "Conservative N=1 laptop profile separating Stage 1 physics certification and Stage 2 480x480 OVRTX rendering under a 7,168 MiB VRAM ceiling.",
+        "blockers": [
+          "Pending physical RTX 4070 8 GiB laptop qualification.",
+          "Requires NVIDIA driver R580 >= 582.41 or R595 >= 595.97 on Windows 11 (KB5074109 Vulkan advisory)."
+        ]
+      }
     }
   }
 }

@@ -30,7 +30,10 @@
       "enum": [
         "act",
         "diffusion",
-        "diffusion_dagger"
+        "diffusion_dagger",
+        "cosmos3_edge",
+        "smolvla",
+        "xvla"
       ]
     },
     "environment_domain": {
@@ -60,6 +63,15 @@
     },
     "evaluation": {
       "type": "object"
+    },
+    "training_recipe": {
+      "type": "object"
+    },
+    "per_seed": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
     },
     "evidence_citations": {
       "type": "array",

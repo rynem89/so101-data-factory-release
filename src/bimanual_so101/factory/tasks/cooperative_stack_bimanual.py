@@ -1,5 +1,9 @@
 """Concurrent bimanual 3-cube cooperative stacking with dual online measured-settle replans.
 
+User-facing task key: ``stack`` (``cooperative_stack_bimanual_v1``). Uses online physically
+measured settle poses between tower stages so minor placement drift never compounds silently,
+while enforcing >= 25 mm inter-arm clearance and 3.35 Nm torque guards throughout both stages.
+
 Extends the measured-settle replan architecture in ``cooperative_stack_native.py``
 (left untouched) into a genuinely concurrent dual-arm 3-cube tower task
 (``BlueBaseBlock`` -> ``RedCubeMid`` -> ``GreenCubeTop``):

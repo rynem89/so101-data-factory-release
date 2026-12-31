@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 225" width="960" height="225" role="img" aria-label="Diffusion Policy H32 Architecture">
+  <rect x="0" y="0" width="960" height="225" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="28" y="34" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#0f172a">Diffusion Policy H32 — 293.1M Params (3× ResNet-18 + 1D U-Net DDIM)</text>
+  <text x="28" y="53" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11.5" fill="#475569">Clean100 locked40 (SIM): 28/40 RW1650+retreat · 28/40 Strict1050 · 56.5 ms mean (0.14× RT) · ~18.5 GiB VRAM</text>
+  <defs><marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/></marker></defs>
+
+  <rect x="28" y="76" width="168" height="114" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="42" y="99" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#0369a1">INPUTS (n_obs=2)</text>
+  <text x="42" y="120" font-family="system-ui,sans-serif" font-size="11" fill="#0f172a">• 2 frames × 3 cameras</text>
+  <text x="42" y="137" font-family="system-ui,sans-serif" font-size="11" fill="#0f172a">• Resized 256×256 RGB</text>
+  <text x="42" y="154" font-family="system-ui,sans-serif" font-size="11" fill="#0f172a">• 2 × 12D joint state</text>
+  <text x="42" y="172" font-family="system-ui,sans-serif" font-size="11" fill="#334155">• Velocity context</text>
+
+  <line x1="196" y1="133" x2="224" y2="133" stroke="#334155" stroke-width="2" marker-end="url(#a2)"/>
+
+  <rect x="226" y="76" width="184" height="114" rx="10" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="240" y="99" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#1d4ed8">3× SEPARATE ENCODERS</text>
+  <text x="240" y="122" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="#0f172a">3× ResNet-18 + BN</text>
+  <text x="240" y="141" font-family="system-ui,sans-serif" font-size="11" fill="#334155">SpatialSoftmax (32 kp)</text>
+  <text x="240" y="158" font-family="system-ui,sans-serif" font-size="11" fill="#334155">No language prompt</text>
+  <text x="240" y="175" font-family="system-ui,sans-serif" font-size="11" fill="#b45309">Freeze 60 BN on fine-tune</text>
+
+  <line x1="410" y1="133" x2="438" y2="133" stroke="#334155" stroke-width="2" marker-end="url(#a2)"/>
+
+  <rect x="440" y="76" width="218" height="114" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="454" y="99" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#6d28d9">TEMPORAL 1D U-NET</text>
+  <text x="454" y="122" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="#0f172a">Channels [512, 1024, 2048]</text>
+  <text x="454" y="141" font-family="system-ui,sans-serif" font-size="11" fill="#334155">DDIM: 100 train → 10 infer</text>
+  <text x="454" y="158" font-family="system-ui,sans-serif" font-size="11" fill="#334155">B64 · BF16 · EMA · flow_seed=0</text>
+  <text x="454" y="175" font-family="system-ui,sans-serif" font-size="11" fill="#334155">28K updates = 1.792M draws</text>
+
+  <line x1="658" y1="133" x2="686" y2="133" stroke="#334155" stroke-width="2" marker-end="url(#a2)"/>
+
+  <rect x="688" y="76" width="244" height="114" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+  <text x="702" y="99" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700" fill="#15803d">ACTION CHUNK OUTPUT</text>
+  <text x="702" y="122" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="#0f172a">Predict H=32 → Exec H=8</text>
+  <text x="702" y="141" font-family="system-ui,sans-serif" font-size="11" fill="#334155">12D absolute joints (rad)</text>
+  <text x="702" y="158" font-family="system-ui,sans-serif" font-size="11" fill="#334155">Acc 5.85 · Jerk 205.3 (smooth)</text>
+  <text x="702" y="175" font-family="system-ui,sans-serif" font-size="11" fill="#15803d" font-weight="600">400 ms budget: 56.5 ms (BF16)</text>
+</svg>

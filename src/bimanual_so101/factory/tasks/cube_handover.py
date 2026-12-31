@@ -1,4 +1,10 @@
-"""Canonical GPU-qualified bimanual red-cube handover task template and ScheduleGen adapter."""
+"""Canonical GPU-qualified bimanual red-cube handover task template and ScheduleGen adapter.
+
+Flagship ``handover`` task (``cube_handover_v1``): Left arm picks the 4 cm red cube, transfers
+it mid-air to the Right arm with a 42-tick bilateral overlap, Right places it in the basket,
+and both arms retreat to ``folded_home_v1`` for a 3.0 s simultaneous rest/dwell gate.
+Supports clean normal demonstrations (default) and optional handover-only corrective cohorts.
+"""
 
 from __future__ import annotations
 

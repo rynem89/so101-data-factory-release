@@ -1309,13 +1309,12 @@ def cosmos_external_group_server(cmd, *, host, port, ready_timeout_s, expected_p
             raise RuntimeError("Owned policy server not reaped")
 
 def require_cosmos_external_owner(lock_path):
-    import fcntl
+    from bimanual_so101.core.file_lock import is_file_locked
+
     if int(os.environ.get("COSMOS_DEV4_OWNER_PID","-1"))!=os.getppid() or os.getpgrp()!=os.getpid():
         raise RuntimeError("Expected direct externally owned evaluator process group")
-    with open(lock_path,"rb") as f:
-        try:fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError:pass
-        else:raise RuntimeError("External exclusive GPU lock is not held")
+    if not is_file_locked(lock_path):
+        raise RuntimeError("External exclusive GPU lock is not held")
 
 
 def run_closed_loop_eval_v4_1(

@@ -48,6 +48,12 @@ def finalize_owner(out,plan,guard):
         r.require(binding["ema_manifest_sha256"]==plan["ema_manifest_sha256"] and binding["qualification_sha256"]==plan["qualification_sha256"] and binding["native_source_code"]==plan["native_source_code"] and pending["dual_asset_contract_digest"]==plan["asset_contract_digest"],"child same qualified model/source/asset")
         summary=dict(pending);summary.update(external_owner_pending=False,post_idle_verified=True,after_vram_mib=guard["after_vram_mib"],after_host_ram_gib=guard["after_host_ram_gib"],post_idle_error=None,external_owner_guard=guard,child_summary_sha256=r.sha(f),partial_rows_sha256=r.sha(j),partial_receipt_sha256=r.sha(p),peak_total_vram_mib=max(pending["peak_total_vram_mib"],guard["peak_vram_mib"]),external_owner_wall_s=guard["wall_s"])
         write_new(out/"eval_seeds_summary.json",summary);ok=True
+        try:
+            from bimanual_so101.evaluation.studio_record import write_eval_studio_record
+            ps=[{"seed":int(s["seed"]),"randomized":bool(s.get("randomized")),"rw_retreat":bool(s.get("real_world_passed") and s.get("retreat_bonus")),"strict1050":bool(s.get("strict_passed")),"pickup":bool((s.get("rw_stages") or {}).get("pickup")),"handover":bool((s.get("rw_stages") or {}).get("handover")),"steps":int(s.get("rw_control_steps") or s.get("control_steps") or 0),"reason":str(s.get("rw_reason") or s.get("strict_failure") or "")} for s in (summary.get("per_seed") or [])]
+            write_eval_studio_record(out,policy_type="cosmos3_edge",split=str(plan.get("split","locked40")),checkpoint_dir=None,per_seed=ps,record_videos=str(plan.get("record_videos","none")),latency_ms={"mean_ms":summary.get("infer_ms_mean")} if summary.get("infer_ms_mean") is not None else {},peak_vram_mib=summary.get("peak_total_vram_mib"))
+        except Exception:
+            pass
     except Exception as exc:error=f"{type(exc).__name__}: {exc}"
     write_new(out/"owner_receipt.json",{"schema":"cosmos_portable_external_dev4_owner_v1","status":"pass" if ok else "HOLD","error":error,"guard":guard,"plan_sha256":r.sha(out/"plan.json"),"child_sha256":r.sha(f) if f.is_file() else None,"final_sha256":r.sha(out/"eval_seeds_summary.json") if ok else None})
     return 0 if ok else 4
@@ -57,6 +63,7 @@ def main():
     p.add_argument("--bundle",required=True,type=Path);p.add_argument("--dataset",required=True,type=Path);p.add_argument("--hub-cache",required=True,type=Path);p.add_argument("--lerobot-python",required=True,type=Path);p.add_argument("--out",required=True,type=Path)
     p.add_argument("--qualification",type=Path);p.add_argument("--qualification-sha");p.add_argument("--approval",type=Path);p.add_argument("--approval-sha")
     p.add_argument("--split",choices=("dev4","dev8","locked40"),default="dev4")
+    p.add_argument("--record-videos",choices=("none","failed","passed","all"),default="none")
     p.add_argument("--robot-usd-path",type=Path);p.add_argument("--analytical-usd-path",type=Path);p.add_argument("--analytical-manifest-path",type=Path);p.add_argument("--analytical-manifest-sha256")
     p.add_argument("--execute",action="store_true");p.add_argument("--explicit-go",action="store_true")
     p.add_argument("--_external_worker",action="store_true",help=argparse.SUPPRESS)
@@ -78,7 +85,7 @@ def main():
         prior=r.read(prior_path)
         r.require(prior["source_code"]==bound_source and prior["ema_manifest_sha256"]==digest,"exact same native source and EMA as no-motion")
     seeds=resolve_split_seeds(x.split);wall_s=SPLIT_WALL_S[x.split];guard_cfg={**OWNER_GUARD,"wall_s":wall_s}
-    plan={"schema":"cosmos_portable_eval_plan_v2","split":x.split,"external_owner_guard":guard_cfg,"native_source_code":bound_source,"recipe_sha256":r.sha(r.RECIPE),"ema_manifest_sha256":digest,"qualification_sha256":qsha,"asset_contract_digest":dual_asset_contract_digest(assets) if assets else None,"dataset_manifest_sha256":r.recipe()["causal12_derivative_manifest_sha256"],"seeds":seeds,"scope":f"portable Cosmos {x.split} closed-loop evaluation","server_command":cmd,"wall_s":wall_s,"cap_vram_mib":28672,"out":str(out)}
+    plan={"schema":"cosmos_portable_eval_plan_v2","split":x.split,"record_videos":x.record_videos,"videos_dir":str(out/"videos"),"studio_record_path":str(out/"eval_studio_record.json"),"studio_hint":f"python scripts/factory.py studio --runs-dir {out} --videos-dir {out/'videos'}","external_owner_guard":guard_cfg,"native_source_code":bound_source,"recipe_sha256":r.sha(r.RECIPE),"ema_manifest_sha256":digest,"qualification_sha256":qsha,"asset_contract_digest":dual_asset_contract_digest(assets) if assets else None,"dataset_manifest_sha256":r.recipe()["causal12_derivative_manifest_sha256"],"seeds":seeds,"scope":f"portable Cosmos {x.split} closed-loop evaluation","server_command":cmd,"wall_s":wall_s,"cap_vram_mib":28672,"out":str(out)}
     if not x.execute:
         r.require(os.getenv("CUDA_VISIBLE_DEVICES")=="","CPU-only plan")
         print(json.dumps(plan,indent=2));return 0

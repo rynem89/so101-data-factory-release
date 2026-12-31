@@ -1,5 +1,18 @@
 #!/usr/bin/env python3
-"""Unified beginner CLI for the 4-rigid-task SO-101 Data Factory. Default: dry-run JSON plan."""
+"""Unified CLI entry point for the 4-rigid-task SO-101 Data Factory.
+
+Workflow stages (all print a dry-run JSON plan by default — zero GPU touched):
+  1. ``view``     — Static scene & 4-camera inspector (no physics steps).
+  2. ``expert``   — Plan, physically certify (60 Hz OVPhysX), and render 1 demo at any seed.
+  3. ``generate`` — Multiply clean ScheduleGen demos across randomized seeds (headless).
+  4. ``export``   — Convert accepted demos into LeRobot v3 Parquet + 3× MP4 + manifest.
+  5. ``train``    — Launch ACT, Diffusion, or Cosmos3-Edge training on exported data.
+  6. ``evaluate`` — Run guarded closed-loop ``dev4`` / ``dev8`` / ``locked40`` benchmarks.
+  7. ``studio``   — Launch the read-only Eval Studio v3 web dashboard (no Node.js needed).
+
+Safety invariants: ``--execute`` always requires ``--explicit-go`` so live GPU launches
+cannot happen accidentally, and fresh ``--out`` directories prevent overwriting evidence.
+"""
 from __future__ import annotations
 
 import argparse
@@ -695,7 +708,7 @@ def make_evaluate(a: argparse.Namespace) -> dict:
     assets = asset_args(a, a.execute)
     if a.model == "cosmos":
         require(a, "dataset", "hub_cache")
-        v = ["--bundle", path(a.checkpoint), "--dataset", path(a.dataset), "--hub-cache", path(a.hub_cache), "--lerobot-python", interpreter(a.lerobot_python), "--split", a.split, "--out", path(a.out), *assets]
+        v = ["--bundle", path(a.checkpoint), "--dataset", path(a.dataset), "--hub-cache", path(a.hub_cache), "--lerobot-python", interpreter(a.lerobot_python), "--split", a.split, "--record-videos", a.record_videos, "--out", path(a.out), *assets]
         live = None
         if a.qualification or a.qualification_sha or a.approval or a.approval_sha:
             require(a, "qualification", "qualification_sha")
@@ -703,15 +716,21 @@ def make_evaluate(a: argparse.Namespace) -> dict:
             if a.approval or a.approval_sha:
                 require(a, "approval", "approval_sha")
                 live = ("eval_cosmos_portable.py", [*v, "--approval", path(a.approval), "--approval-sha", digest(a.approval_sha), "--execute", "--explicit-go"])
-        return plan(a, f"Portable guarded Cosmos evaluation (split={a.split}: 20 nominal + 20 randomized for locked40).", ("eval_cosmos_portable.py", v), live, True, (path(a.out),))
-    v = ["--policy-type", a.model, "--checkpoint-dir", path(a.checkpoint), "--split", a.split, "--execution-horizon", "8", "--flow-seed", "0", "--num-envs", "16", "--render-mode", "factory_exact", "--dtype", "float32" if a.model == "act" else "bfloat16", "--lerobot-python", interpreter(a.lerobot_python), "--output-dir", path(a.out), "--max-total-vram-mib", str(a.vram_cap), "--max-wall-s", str(a.wall), *assets]
+        res = plan(a, f"Portable guarded Cosmos evaluation (split={a.split}: 20 nominal + 20 randomized for locked40).", ("eval_cosmos_portable.py", v), live, True, (path(a.out),))
+        res["record_videos"] = a.record_videos
+        res["studio_command"] = f"python scripts/factory.py studio --runs-dir {path(a.out)} --videos-dir {path(a.out / 'videos')}"
+        return res
+    v = ["--policy-type", a.model, "--checkpoint-dir", path(a.checkpoint), "--split", a.split, "--record-videos", a.record_videos, "--execution-horizon", "8", "--flow-seed", "0", "--num-envs", "16", "--render-mode", "factory_exact", "--dtype", "float32" if a.model == "act" else "bfloat16", "--lerobot-python", interpreter(a.lerobot_python), "--output-dir", path(a.out), "--max-total-vram-mib", str(a.vram_cap), "--max-wall-s", str(a.wall), *assets]
     if a.model == "act" and a.split == "locked40":
         if a.diagnostic:
             v.append("--unselected-diagnostic")
         else:
             require(a, "selection", "evidence_root", "selection_sha")
             v += ["--act-selection", path(a.selection), "--act-evidence-root", path(a.evidence_root), "--act-selection-sha256", digest(a.selection_sha)]
-    return plan(a, f"Native guarded handover evaluation (split={a.split}).", ("eval_closed_loop.py", v + ["--plan-only"]), ("eval_closed_loop.py", v + ["--execute", "--explicit-go"]), True, (path(a.out),))
+    res = plan(a, f"Native guarded handover evaluation (split={a.split}).", ("eval_closed_loop.py", v + ["--plan-only"]), ("eval_closed_loop.py", v + ["--execute", "--explicit-go"]), True, (path(a.out),))
+    res["record_videos"] = a.record_videos
+    res["studio_command"] = f"python scripts/factory.py studio --runs-dir {path(a.out)} --videos-dir {path(a.out / 'videos')}"
+    return res
 
 
 def global_opts(p: argparse.ArgumentParser, task: bool = True, resources: bool = False, assets: bool = False) -> None:
@@ -733,7 +752,7 @@ def global_opts(p: argparse.ArgumentParser, task: bool = True, resources: bool =
         p.add_argument("--code-sha")
     if resources:
         p.add_argument("--vram-cap", type=int, default=16384)
-        p.add_argument("--idle-cap", type=int, choices=(4096, 5120), default=4096)
+        p.add_argument("--idle-cap", type=int, choices=(2048, 4096, 5120), default=4096)
         p.add_argument("--wall", type=int, default=900)
 
 
@@ -746,6 +765,7 @@ def scene_opts(p: argparse.ArgumentParser) -> None:
     p.add_argument("--cert-envs", type=int, default=1)
     p.add_argument("--render-envs", type=int, default=1)
     p.add_argument("--workers", type=int, default=1)
+    p.add_argument("--profile", choices=("laptop_8gb", "canonical_n1", "canonical_n16_32g"), default=None, help="Optional hardware preset (e.g., laptop_8gb caps VRAM at 7168 MiB with N=1)")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -845,6 +865,8 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--checkpoint", type=Path)
     q.add_argument("--lerobot-python", type=Path)
     q.add_argument("--split", choices=("dev4", "dev8", "locked40"), default="dev4")
+    q.add_argument("--record-videos", choices=("none", "failed", "passed", "all"), default="none", help="Save per-seed rollout MP4s into <out>/videos/seed_<id>.mp4")
+    q.add_argument("--open-studio", action="store_true", help="Print Eval Studio v3.1 launch hint for inspecting results and videos")
     q.add_argument("--selection", type=Path)
     q.add_argument("--selection-sha")
     q.add_argument("--evidence-root", type=Path)
@@ -856,6 +878,14 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--approval", type=Path)
     q.add_argument("--approval-sha")
     q.set_defaults(vram_cap=28672, wall=3600)
+
+    q = s.add_parser("studio", help="Launch read-only Eval Studio v3 (leaderboard, video inspector & HTML export)")
+    q.add_argument("--runs-dir", type=Path, action="append", default=None, help="Directory to scan for eval receipts (repeatable; defaults to results/)")
+    q.add_argument("--videos-dir", type=Path, action="append", default=None, help="Directory to serve rollout videos/GIFs (repeatable; defaults to assets/media/eval/)")
+    q.add_argument("--host", default="127.0.0.1", help="Bind host (use 0.0.0.0 for LAN sharing)")
+    q.add_argument("--port", type=int, default=8420, help="Bind port (default 8420)")
+    q.add_argument("--export-html", type=Path, default=None, help="Write standalone HTML snapshot and exit")
+    q.add_argument("--dry-run", action="store_true", help="Print JSON server configuration without binding a port")
     return p
 
 
@@ -884,9 +914,95 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         return 0
+    if a.op in ("expert", "generate") and getattr(a, "profile", None):
+        prof_path = ROOT / "configs/data_factory_profiles" / f"{a.profile}.json"
+        if prof_path.is_file():
+            prof = json.loads(prof_path.read_text(encoding="utf-8"))
+            provided = a._provided_options
+            if "--cert-envs" not in provided:
+                a.cert_envs = int(prof["num_cert_envs"])
+            if "--render-envs" not in provided:
+                a.render_envs = int(prof["num_render_envs"])
+            if "--workers" not in provided:
+                a.workers = int(prof["cpu_workers"])
+            if "--vram-cap" not in provided:
+                a.vram_cap = int(prof["max_total_vram_mib"])
+            if "--idle-cap" not in provided:
+                a.idle_cap = int(prof["max_idle_vram_mib"])
+            if "--wall" not in provided:
+                a.wall = int(prof["wall_s"])
     if a.op == "list":
         for key, (tid, desc, scope) in TASKS.items():
             print(f"{key:9} {tid}\n  {desc}\n  {scope}")
+        return 0
+    if a.op == "studio":
+        runs_dirs = [Path(path(d)) for d in (a.runs_dir or [ROOT / "results"])]
+        videos_dirs = [Path(path(d)) for d in (a.videos_dir or [ROOT / "assets/media/eval"])]
+        if a.dry_run:
+            print(
+                json.dumps(
+                    {
+                        "op": "studio",
+                        "version": "3.0",
+                        "read_only": True,
+                        "gpu_touched": False,
+                        "host": a.host,
+                        "port": a.port,
+                        "url": f"http://{a.host}:{a.port}",
+                        "runs_dirs": [str(p) for p in runs_dirs],
+                        "videos_dirs": [str(p) for p in videos_dirs],
+                        "export_html": str(path(a.export_html)) if a.export_html else None,
+                    },
+                    indent=2,
+                )
+            )
+            return 0
+        src_path = str(ROOT / "src")
+        if src_path not in sys.path:
+            sys.path.insert(0, src_path)
+        from bimanual_so101.studio import StudioState, create_server, export_standalone_html
+
+        if a.export_html is not None:
+            st = StudioState(runs_dirs, videos_dirs, host=a.host, port=a.port)
+            locked = st.filter_runs(locked40_only=True)
+            doc = export_standalone_html(
+                locked,
+                sources={
+                    "runs_dirs": [str(p) for p in runs_dirs],
+                    "videos_dirs": [str(p) for p in videos_dirs],
+                },
+            )
+            out_fp = Path(path(a.export_html))
+            out_fp.parent.mkdir(parents=True, exist_ok=True)
+            out_fp.write_text(doc, encoding="utf-8")
+            print(
+                json.dumps(
+                    {
+                        "ok": True,
+                        "exported_html": str(out_fp),
+                        "locked40_count": len(locked),
+                        "bytes": len(doc.encode("utf-8")),
+                        "gpu_touched": False,
+                    },
+                    indent=2,
+                )
+            )
+            return 0
+
+        srv, st = create_server(runs_dirs, videos_dirs, host=a.host, port=a.port)
+        info = st.sources_payload()
+        print(f"SO-101 Eval Studio v3 (read-only) — {info['locked40_count']} locked40 runs loaded", flush=True)
+        print(f"  Local URL:  {info['local_url']}", flush=True)
+        if info.get("lan_url"):
+            print(f"  LAN URL:    {info['lan_url']}", flush=True)
+        print(f"  runs_dir:   {info['active_runs_dir']}", flush=True)
+        print(f"  videos_dir: {info['active_videos_dir']}", flush=True)
+        try:
+            srv.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            srv.server_close()
         return 0
     try:
         need(a.explicit_go == a.execute, "--execute and --explicit-go must be supplied together")

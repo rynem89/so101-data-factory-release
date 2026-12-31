@@ -452,13 +452,11 @@ def select_native_sensor(sim,viz,scene,name,rows,physics_baseline):
 
 
 def worker(args):
-    import fcntl
+    from bimanual_so101.core.file_lock import default_gpu_lock_path, is_file_locked
     need(os.environ.get("SO101_OWNER_PID")==str(os.getppid()),"Canonical owner required")
     need(os.environ.get("CUDA_VISIBLE_DEVICES")=="0" and all(os.environ.get(k)=="1" for k in ("HF_HUB_OFFLINE","TRANSFORMERS_OFFLINE")),"Offline owned GPU only")
-    with open("/tmp/so101_gpu_verify.lock","rb") as lock:
-        try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError: pass
-        else: raise ValueError("GPU lock not held")
+    if not is_file_locked(default_gpu_lock_path()):
+        raise ValueError("GPU lock not held")
     # Rebuild fresh; validate_launch mutates configuration.
     from isaaclab.app import launch_simulation
     from isaaclab.scene import InteractiveScene

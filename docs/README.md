@@ -20,7 +20,9 @@ Start with the [project README](../README.md) or [Quickstart](QUICKSTART.md). Th
 
 - [Hardware and performance tuning](HARDWARE_AND_PERFORMANCE.md) — picking local and cloud hardware, scaling and memory.
 - [CPU profiling and experiment ledger](CPU_PROFILING_AND_LEDGER.md); [adaptive hardware ceilings](ADAPTIVE_HARDWARE_CEILINGS.md) — measured fit, resource planning and limits.
-- [Training recipes: ACT, Diffusion, Cosmos](TRAINING_RECIPES.md) — model-specific setup and commands.
+- [Training recipes: ACT, Diffusion, Cosmos3-Edge, SmolVLA, X-VLA](TRAINING_RECIPES.md) — 5-model hub linking to dedicated recipe pages ([ACT](recipes/act.md), [Diffusion](recipes/diffusion.md), [Cosmos3-Edge](recipes/cosmos3_edge.md), [SmolVLA](recipes/smolvla.md), [X-VLA](recipes/xvla.md)).
+- [Eval Studio v3.1](EVAL_STUDIO.md) — zero-Node.js, wide read-only web dashboard (`factory.py studio`) with 40-seed chips, recipe cards, video inspection & HTML export.
+- [Windows 11 Laptop Qualification Guide](WINDOWS11_LAPTOP_QUALIFICATION.md) — native PowerShell setup (RTX 4070 8 GB, `laptop_8gb` profile, pending physical test).
 - [Training and inference](TRAINING_AND_INFERENCE.md); [cloud training](CLOUD_TRAINING.md); [Colab walkthrough](CLOUD_TRAINING_WALKTHROUGH.md) — native ACT/Diffusion, datasets and bounded cloud training.
 - [Cosmos3-Edge rank32](COSMOS3_EDGE_RANK32.md) and [portable evaluation](COSMOS3_PORTABLE_EVALUATION.md) — CPU-prepared training recipe, actual native no-motion evaluation gate, and remaining closed-loop limitations.
 - [VLA/WAM adapters](VLA_WAM_ADAPTERS.md) — export contracts, not full native trainers for all listed models.
