@@ -24,8 +24,9 @@ lerobot-train \
   --policy.scheduler_warmup_steps=1000 \
   --policy.scheduler_decay_steps=48000 \
   --policy.scheduler_decay_lr=2.5e-6 \
-  --dataset.repo_id="rynem8/so101-newton-clean100-causal12" \
+  --dataset.repo_id="local/so101_clean100" \
   --dataset.root=/path/to/clean100-causal12 \
+  --dataset.video_backend=torchcodec \
   --rename_map='{"observation.images.overview": "observation.images.camera1", "observation.images.left_wrist": "observation.images.camera2", "observation.images.right_wrist": "observation.images.camera3"}' \
   --batch_size=16 \
   --num_workers=4 \
@@ -39,6 +40,8 @@ lerobot-train \
   --trackio.enable=false \
   --output_dir=outputs/smolvla_clean100_48k_ema
 ```
+
+> **Local / Windows Decoder Tip:** Pass `--dataset.video_backend=pyav` if FFmpeg 4–9 Full Shared DLLs for TorchCodec are unavailable on Windows. Always keep `--policy.push_to_hub=false` and `--trackio.enable=false` for local/offline runs, and keep effective batch `16` (`B8 × accum 2` or `B4 × accum 4` on 8 GB GPUs).
 
 ## Prompt & Camera Rename Contract
 

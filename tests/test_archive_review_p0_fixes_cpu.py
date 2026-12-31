@@ -402,6 +402,7 @@ def test_p0_3_plan_bundle_npz_tamper_resign_and_child_rehash(tmp_path: Path) -> 
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.sim_deps
 def test_p0_4_stage2_preserves_custom_sort_pads_without_50mm_shift() -> None:
     custom_ov = {"left_pad_xy_usd": [-0.22, 0.03], "right_pad_xy_usd": [0.22, 0.03]}
     prov = {

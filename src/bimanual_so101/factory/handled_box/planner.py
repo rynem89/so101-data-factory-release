@@ -48,38 +48,83 @@ def _clamp_joints(q12: np.ndarray) -> np.ndarray:
     return out
 
 
+def _solve_arm_pose_delta_iter_sg(
+    q_ref_5: np.ndarray,
+    arm: str,
+    target_delta_xyz_sg: np.ndarray,
+    target_dyaw_rad: float,
+    *,
+    q_init_5: np.ndarray | None = None,
+    max_dq_rad: float = 0.22,
+    n_iters: int = 5,
+    lam: float = 0.005,
+) -> np.ndarray:
+    """Solve a damped-least-squares Gauss-Newton joint delta in ScheduleGen frame.
+
+    Assumes caller is inside ``use_arm_layout("tabletop_parallel_v1")``.
+    Tracks ``p_target = fk(q_ref).p + target_delta_xyz_sg`` and
+    ``yaw_target = fk(q_ref).yaw + target_dyaw_rad`` iteratively so nonlinear
+    Jacobian curvature across lift/carry does not stretch the bimanual handle span.
+    """
+    from bimanual_so101.schedulegen.kinematics import forward_kinematics
+
+    q_ref = np.asarray(q_ref_5, dtype=np.float64)
+    fk_ref = forward_kinematics(q_ref, arm)
+    p_target = fk_ref.T_tcp[:3, 3] + np.asarray(target_delta_xyz_sg, dtype=np.float64)
+    yaw_ref = float(np.arctan2(fk_ref.T_tcp[1, 0], fk_ref.T_tcp[0, 0]))
+    yaw_target = yaw_ref + float(target_dyaw_rad)
+
+    q = (np.asarray(q_init_5, dtype=np.float64) if q_init_5 is not None else q_ref).copy()
+    eps = 1e-4
+    reg = (lam**2) * np.eye(4, dtype=np.float64)
+    for _ in range(max(1, int(n_iters))):
+        fk = forward_kinematics(q, arm)
+        p_cur = fk.T_tcp[:3, 3]
+        yaw_cur = float(np.arctan2(fk.T_tcp[1, 0], fk.T_tcp[0, 0]))
+        dp = p_target - p_cur
+        dyaw = float(np.arctan2(np.sin(yaw_target - yaw_cur), np.cos(yaw_target - yaw_cur)))
+        err = np.array([dp[0], dp[1], dp[2], dyaw], dtype=np.float64)
+        if float(np.linalg.norm(dp)) < 1e-6 and abs(dyaw) < 1e-6:
+            break
+        J = np.zeros((4, 5), dtype=np.float64)
+        for j in range(5):
+            qp = q.copy()
+            qp[j] += eps
+            fk_p = forward_kinematics(qp, arm)
+            J[:3, j] = (fk_p.T_tcp[:3, 3] - p_cur) / eps
+            dy = float(np.arctan2(fk_p.T_tcp[1, 0], fk_p.T_tcp[0, 0]) - yaw_cur)
+            J[3, j] = float(np.arctan2(np.sin(dy), np.cos(dy))) / eps
+        step = J.T @ np.linalg.solve(J @ J.T + reg, err)
+        q = q + step
+        dq_total = np.clip(q - q_ref, -max_dq_rad, max_dq_rad)
+        q = q_ref + dq_total
+        q = np.clip(q, SO101_ARM_LIMITS_5[:, 0], SO101_ARM_LIMITS_5[:, 1])
+    return q - q_ref
+
+
 def _solve_arm_delta_for_pose(
     q_ref_5: np.ndarray,
     arm: str,
     target_delta_xyz_usd: np.ndarray,
     target_dyaw_rad: float,
     *,
-    max_dq_rad: float = 0.18,
+    max_dq_rad: float = 0.22,
+    n_iters: int = 5,
 ) -> np.ndarray:
-    """Compute a small damped-least-squares joint delta tracking a handle perturbation."""
+    """Compute an iterative damped-least-squares joint delta tracking a handle perturbation."""
     from bimanual_so101.schedulegen.arm_layouts import T_SG_FROM_USD
-    from bimanual_so101.schedulegen.kinematics import forward_kinematics, use_arm_layout
+    from bimanual_so101.schedulegen.kinematics import use_arm_layout
 
     delta_sg = T_SG_FROM_USD[:3, :3] @ np.asarray(target_delta_xyz_usd, dtype=np.float64)
-    q = np.asarray(q_ref_5, dtype=np.float64).copy()
-    eps = 1e-4
     with use_arm_layout("tabletop_parallel_v1"):
-        fk0 = forward_kinematics(q, arm)
-        p0 = fk0.T_tcp[:3, 3].copy()
-        yaw0 = float(np.arctan2(fk0.T_tcp[1, 0], fk0.T_tcp[0, 0]))
-        J = np.zeros((4, 5), dtype=np.float64)
-        for j in range(5):
-            qp = q.copy()
-            qp[j] += eps
-            fk_p = forward_kinematics(qp, arm)
-            J[:3, j] = (fk_p.T_tcp[:3, 3] - p0) / eps
-            dy = float(np.arctan2(fk_p.T_tcp[1, 0], fk_p.T_tcp[0, 0]) - yaw0)
-            J[3, j] = (np.arctan2(np.sin(dy), np.cos(dy))) / eps
-    rhs = np.array([delta_sg[0], delta_sg[1], delta_sg[2], target_dyaw_rad], dtype=np.float64)
-    lam = 0.02
-    dq = J.T @ np.linalg.solve(J @ J.T + (lam**2) * np.eye(4), rhs)
-    dq = np.clip(dq, -max_dq_rad, max_dq_rad)
-    return dq
+        return _solve_arm_pose_delta_iter_sg(
+            q_ref_5,
+            arm,
+            delta_sg,
+            target_dyaw_rad,
+            max_dq_rad=max_dq_rad,
+            n_iters=n_iters,
+        )
 
 
 def _perturb_state0(
@@ -198,46 +243,119 @@ def plan_handled_box_from_arrays(
         max_nut_jitter_m=float(max_nut_jitter_m),
     )
 
-    # Handle positions in canonical box frame (left end -x, right end +x)
-    rot_d = Rotation.from_euler("z", yaw_rad)
-    offset_xy = np.array([meta["box_dx_m"], meta["box_dy_m"], 0.0], dtype=np.float64)
-    left_handle_local = np.array([-0.11312, 0.0, 0.054], dtype=np.float64)
-    right_handle_local = np.array([0.11312, 0.0, 0.054], dtype=np.float64)
-    d_left = offset_xy + (rot_d.apply(left_handle_local) - left_handle_local)
-    d_right = offset_xy + (rot_d.apply(right_handle_local) - right_handle_local)
+    from bimanual_so101.schedulegen.arm_layouts import T_SG_FROM_USD
+    from bimanual_so101.schedulegen.kinematics import forward_kinematics, use_arm_layout
 
-    q_close = np.asarray(base_tapes["close"][-1], dtype=np.float64)
-    dq_l = _solve_arm_delta_for_pose(q_close[:5], "left", d_left, yaw_rad)
-    dq_r = _solve_arm_delta_for_pose(q_close[6:11], "right", d_right, yaw_rad)
-    dq12 = np.zeros(12, dtype=np.float64)
-    dq12[:5] = dq_l
-    dq12[6:11] = dq_r
+    r_sg_from_usd = T_SG_FROM_USD[:3, :3]
 
-    tapes: dict[str, np.ndarray] = {}
-    for p in PHASES:
-        arr = np.asarray(base_tapes[p], dtype=np.float64).copy()
-        n = len(arr)
-        if p == "approach":
-            w = _smoothstep_ramp(n)[:, None]
-            arr = arr + w * dq12
-        elif p in ("descend", "close", "lift"):
-            arr = arr + dq12
-        elif p == "carry":
-            w = (1.0 - _smoothstep_ramp(n))[:, None]
-            arr = arr + w * dq12
-        tapes[p] = _clamp_joints(arr)
+    def _retarget_tapes_cartesian(dx_m: float, dy_m: float, yaw_delta_rad: float) -> dict[str, np.ndarray]:
+        """Solve per-tick rigid-body Cartesian handle tracking across descend/close/lift/carry."""
+        solved: dict[str, np.ndarray] = {}
+        # Precompute exact canonical TCP poses & rigid-body deltas for contacting/carried phases.
+        with use_arm_layout("tabletop_parallel_v1"):
+            prev_dq_l: np.ndarray | None = None
+            prev_dq_r: np.ndarray | None = None
+            for p in ("descend", "close", "lift", "carry"):
+                base_arr = np.asarray(base_tapes[p], dtype=np.float64)
+                n = len(base_arr)
+                out_arr = base_arr.copy()
+                weights = (1.0 - _smoothstep_ramp(n)) if p == "carry" else np.ones(n, dtype=np.float64)
+                for i in range(n):
+                    w_i = float(weights[i])
+                    if w_i <= 1e-12:
+                        continue
+                    q_ref = base_arr[i]
+                    p_l = forward_kinematics(q_ref[:5], "left").T_tcp[:3, 3]
+                    p_r = forward_kinematics(q_ref[6:11], "right").T_tcp[:3, 3]
+                    c_mid = 0.5 * (p_l + p_r)
+                    offset_sg = r_sg_from_usd @ np.array([w_i * dx_m, w_i * dy_m, 0.0], dtype=np.float64)
+                    yaw_i = w_i * yaw_delta_rad
+                    rz = Rotation.from_euler("z", yaw_i)
+                    v_l = p_l - c_mid
+                    v_r = p_r - c_mid
+                    d_l_sg = offset_sg + (rz.apply(v_l) - v_l)
+                    d_r_sg = offset_sg + (rz.apply(v_r) - v_r)
+                    q_init_l = (q_ref[:5] + prev_dq_l) if prev_dq_l is not None else None
+                    q_init_r = (q_ref[6:11] + prev_dq_r) if prev_dq_r is not None else None
+                    dq_l = _solve_arm_pose_delta_iter_sg(
+                        q_ref[:5], "left", d_l_sg, yaw_i, q_init_5=q_init_l
+                    )
+                    dq_r = _solve_arm_pose_delta_iter_sg(
+                        q_ref[6:11], "right", d_r_sg, yaw_i, q_init_5=q_init_r
+                    )
+                    prev_dq_l = dq_l
+                    prev_dq_r = dq_r
+                    out_arr[i, :5] = q_ref[:5] + dq_l
+                    out_arr[i, 6:11] = q_ref[6:11] + dq_r
+                    # Preserve exact canonical gripper commands (q[5], q[11]).
+                solved[p] = _clamp_joints(out_arr)
 
+        dq12_descend_start = solved["descend"][0] - np.asarray(base_tapes["descend"][0], dtype=np.float64)
+        for p in PHASES:
+            if p in solved:
+                continue
+            arr = np.asarray(base_tapes[p], dtype=np.float64).copy()
+            if p == "approach":
+                w = _smoothstep_ramp(len(arr))[:, None]
+                arr = arr + w * dq12_descend_start
+            solved[p] = _clamp_joints(arr)
+        return {p: solved[p] for p in PHASES}
+
+    base_max_step = float(
+        np.max(np.abs(np.diff(np.vstack([HOME, *[np.asarray(base_tapes[p], dtype=np.float64) for p in PHASES]]), axis=0)))
+    )
+    dx_orig = float(meta["box_dx_m"])
+    dy_orig = float(meta["box_dy_m"])
+    yaw_orig = float(yaw_rad)
+    tapes = _retarget_tapes_cartesian(dx_orig, dy_orig, yaw_orig)
     full = np.vstack([HOME, *[tapes[p] for p in PHASES]])
     observed_max_step = float(np.max(np.abs(np.diff(full, axis=0))))
-    # If the perturbed step slightly exceeds max_step_rad, scale delta smoothly so step rate stays inside guard.
+
+    # If a perturbed step exceeds max_step_rad, scale the Cartesian perturbation (NOT joint deltas)
+    # and re-solve so rigid-body inter-TCP handle span remains exact while respecting the step guard.
     if observed_max_step > float(max_step_rad):
-        excess = max(1e-9, observed_max_step - float(np.max(np.abs(np.diff(np.vstack([HOME, *[np.asarray(base_tapes[p], dtype=np.float64) for p in PHASES]]), axis=0)))))
-        scale = max(0.0, min(1.0, (float(max_step_rad) - 0.0200) / excess))
-        for p in PHASES:
-            base_arr = np.asarray(base_tapes[p], dtype=np.float64)
-            tapes[p] = _clamp_joints(base_arr + scale * (tapes[p] - base_arr))
-        full = np.vstack([HOME, *[tapes[p] for p in PHASES]])
-        observed_max_step = float(np.max(np.abs(np.diff(full, axis=0))))
+        excess = max(1e-9, observed_max_step - base_max_step)
+        scale = max(0.0, min(0.95, (float(max_step_rad) - 0.0200) / excess))
+        for _ in range(4):
+            tapes = _retarget_tapes_cartesian(scale * dx_orig, scale * dy_orig, scale * yaw_orig)
+            full = np.vstack([HOME, *[tapes[p] for p in PHASES]])
+            observed_max_step = float(np.max(np.abs(np.diff(full, axis=0))))
+            if observed_max_step <= float(max_step_rad) + 1e-6:
+                break
+            scale *= 0.75
+        if scale != 1.0:
+            # Keep state0 box/nut perturbation strictly consistent with scaled Cartesian solve.
+            scaled_dx = scale * dx_orig
+            scaled_dy = scale * dy_orig
+            scaled_yaw = scale * yaw_orig
+            old_box = np.asarray(base_state0["Box"], dtype=np.float64)
+            old_pos = old_box[:3]
+            old_rot = Rotation.from_quat(old_box[[4, 5, 6, 3]])
+            new_pos = old_pos + np.array([scaled_dx, scaled_dy, 0.0], dtype=np.float64)
+            new_rot = Rotation.from_euler("z", scaled_yaw) * old_rot
+            nut_names = [n for n in DYN[1:] if n in base_state0]
+            unscaled_rot = Rotation.from_euler("z", yaw_orig) * old_rot
+            unscaled_pos = start_pos
+            new_state0: dict[str, np.ndarray] = {}
+            box_s = np.zeros(13, dtype=np.float64)
+            box_s[:3] = new_pos
+            box_s[3:7] = new_rot.as_quat()[[3, 0, 1, 2]]
+            new_state0["Box"] = box_s
+            for n in nut_names:
+                ns_prev = np.asarray(state0[n], dtype=np.float64)
+                lp = unscaled_rot.inv().apply(ns_prev[:3] - unscaled_pos)
+                lr = unscaled_rot.inv() * Rotation.from_quat(ns_prev[[4, 5, 6, 3]])
+                ns = np.zeros(13, dtype=np.float64)
+                ns[:3] = new_pos + new_rot.apply(lp)
+                ns[3:7] = (new_rot * lr).as_quat()[[3, 0, 1, 2]]
+                new_state0[n] = ns
+            state0 = new_state0
+            start_pos = new_pos
+            yaw_rad = scaled_yaw
+            meta["box_dx_m"] = scaled_dx
+            meta["box_dy_m"] = scaled_dy
+            meta["box_yaw_deg"] = float(np.rad2deg(scaled_yaw))
+            meta["cartesian_step_scale"] = float(scale)
 
     need(all(np.isfinite(tapes[p]).all() for p in PHASES), "nonfinite randomized box trajectory")
     need(observed_max_step <= float(max_step_rad) + 1e-6, f"randomized box step rate {observed_max_step:.5f} exceeds {max_step_rad}")

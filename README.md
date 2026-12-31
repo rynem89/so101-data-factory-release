@@ -72,9 +72,9 @@ Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
 | Task | `view` | `expert` | `generate` | `export` (LeRobot v3) | `train` (`fresh`) | `evaluate` (built-in) | `studio` |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | **`handover`** *(flagship)* | Yes | Yes | Clean + corrective | Yes | ACT / Diff / Cosmos | **Yes** (`dev4`/`dev8`/`locked40`) | **Yes** |
-| **`stack`** | Yes | Yes | Clean (`10+` seeds) | Yes | ACT / Diff / Cosmos | Wire task evaluator* | Via custom receipt |
-| **`sorting`** | Yes | Yes | Clean (`10+` seeds) | Yes | ACT / Diff / Cosmos | Wire task evaluator* | Via custom receipt |
-| **`box`** | Yes | Yes | Clean (`10+` seeds) | Yes | ACT / Diff / Cosmos | Wire task evaluator* | Via custom receipt |
+| **`stack`** | Yes | Yes | Clean* (`CPU fixed; GPU rerun pending`) | Yes | ACT / Diff / Cosmos | Wire task evaluator* | Via custom receipt |
+| **`sorting`** | Yes | Yes | Clean* (`CPU fixed; GPU rerun pending`) | Yes | ACT / Diff / Cosmos | Wire task evaluator* | Via custom receipt |
+| **`box`** | Yes | Yes | Clean* (`FK fixed; GPU rerun pending`) | Yes | ACT / Diff / Cosmos | Wire task evaluator* | Via custom receipt |
 
 *\*Built-in learned-policy closed-loop evaluation currently targets `handover` (`cube_handover_v1`). See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#evaluating-stack-sorting-box-or-custom-tasks-closed-loop) to wire `stack`, `sorting`, `box`, or custom evaluators.*
 
@@ -83,7 +83,7 @@ Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
 | Platform | Status | Scope |
 |---|---|---|
 | **Ubuntu Linux** | **Verified** (`RTX 5090 32 GB`) | Full Stage 0/1/2 generation, LeRobot v3 export, training, `locked40` eval, Eval Studio |
-| **Native Windows 11** | **Partially tested** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; physical sim & 8 GB training qualification in progress |
+| **Native Windows 11** | **Pending live laptop qualification** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; physical sim & 8 GB training qualification in progress |
 | **WSL2** | **CUDA-only** | Local `OVRTX` camera rendering is **not supported** under WSL2 |
 
 | GPU VRAM Tier | Profile | Generation (`480×480` OVRTX) | Training (`ACT` / `SmolVLA` / `Diffusion` / `Cosmos` / `X-VLA`) | Evaluation (`evaluate`) |
@@ -198,7 +198,7 @@ python scripts/factory.py evaluate --task handover --model cosmos --split locked
 | **[Diffusion 28K EMA](docs/recipes/diffusion.md)** | **28/40 (70.0%)** (17/11) | **28/40 (70.0%)** (17/11) | **`1.792M` draws (`~22` passes)** | **`56.51 / 63.60 ms`** (**`0.14×` RT**) |
 | **[SmolVLA 32K EMA](docs/recipes/smolvla.md)** | **26/40 (65.0%)** (16/10) | **25/40 (62.5%)** (16/9) | **`512K` draws (`6.20` passes)** | **`89.89 ms` (`98.52 ms` p95 · `0.22×` RT)** |
 | **[ACT Adaptive v2 EMA](docs/recipes/act.md)** | **20/40 (50.0%)** (8/12) | **18/40 (45.0%)** (7/11) | **`1.792M` draws (`~22.5` passes)** | **`21.50 / 22.03 ms`** (**`0.05×` RT**) |
-| **[X-VLA (`auto`)](docs/recipes/xvla.md)** | `3K`: **16/40 (40.0%)** (10/6) · `8K`: `dev4 3/4` *(locked40 in progress)* | `3K`: **13/40 (32.5%)** | `48K` (`3K`) / `128K` (`8K`) | **`57.64 ms` mean** (`0.14×` RT) |
+| **[X-VLA (`auto`)](docs/recipes/xvla.md)** | `v4 8K`: **21/40 (52.5%)** (10/11) · *v5 EMA in progress / held* | `v4 8K`: **19/40 (47.5%)** | `128K` (`v4 8K`) | **`67.11 ms` mean** (`0.17×` RT) |
 
 *Simulation only — not a physical-robot benchmark. Training exposure and checkpoint selection differ across policies. Policy-only latency measured on RTX 5090 at `H=8` (`400 ms` chunk budget); see [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#policy-only-latency--smoothness-rtx-5090-4-shared-seeds) and [Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md) for smoothness/jerk and exact recovered train/eval VRAM.*
 

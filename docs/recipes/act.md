@@ -23,10 +23,12 @@ Legacy all-BF16 ACT training (`B=8`, `256K` draws) hit **negative KL loss cancel
 ```bash
 python scripts/factory.py train --task handover --model act --data-profile fresh \
   --python "$TRAIN_PY" --dataset "$DATA" --manifest "$MANIFEST" --manifest-sha "$SHA" \
-  --backbone /path/to/resnet18-f37072fd.pth --out outputs/act_run --check
+  --backbone /path/to/resnet18-f37072fd.pth --video-backend torchcodec --out outputs/act_run --check
 ```
 
 Replace `--check` with `--execute --explicit-go` when ready to launch on GPU. Direct recipe JSON: [`configs/act_adaptive_1792k_clean100.json`](../../configs/act_adaptive_1792k_clean100.json).
+
+> **Windows 11 Video Decoder Note:** Upstream TorchCodec requires **FFmpeg 4–9 Full Shared** DLLs (`avcodec-*.dll`, `avformat-*.dll`, `avutil-*.dll`) on `PATH` — FFmpeg **Essentials** builds lack shared DLLs. Verify with `python scripts/check_env.py` (runs a real synthetic `480×480@20` encode/decode probe) or pass **`--video-backend pyav`** as a clean portable fallback.
 
 ## Prompt & Data Contract
 

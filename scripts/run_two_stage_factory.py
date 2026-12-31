@@ -1178,20 +1178,26 @@ def main(argv: list[str] | None = None) -> int:
                 auto_bundle_dir = out_dir / "stage0_plans"
                 env_pair_s0 = (int(args.num_cert_envs), int(args.num_render_envs))
                 auto_job_spec = build_factory_job_spec(
-                    task=task_spec,
-                    embodiment=emb_spec,
+                    task_id=task_spec.task_id,
+                    generator_id=task_spec.default_generator_id,
                     category="randomized",
                     seeds=s_list,
                     profile_id=_infer_profile_id(env_pair_s0, res_hw),
+                    environment_profile=args.environment_profile,
+                    physics_backend="ov_physx",
+                    renderer_variant=args.renderer_variant,
+                    resolution_hw=res_hw,
+                    arm_layout_preset=args.arm_layout,
+                    home_pose_preset=args.home_pose,
+                    overview_camera_preset=args.overview_camera_preset,
+                    custom_camera_poses=eff_custom_cams or None,
                     num_cert_envs=int(args.num_cert_envs),
                     num_render_envs=int(args.num_render_envs),
                     cpu_workers=int(args.cpu_workers),
-                    environment_profile=args.environment_profile,
-                    resolution_hw=res_hw,
-                    renderer_variant=args.renderer_variant,
-                    overview_camera_preset=args.overview_camera_preset,
-                    custom_camera_poses=eff_custom_cams or None,
-                    scene_overrides=scene_ov,
+                    quota_tight=bool(args.quota_tight),
+                    template_scene_digest=template_scene_digest,
+                    embodiment_digest=emb_digest,
+                    scene_overrides=scene_ov or None,
                 )
                 plan_task_episodes(
                     task_spec,
@@ -1213,7 +1219,70 @@ def main(argv: list[str] | None = None) -> int:
                 )
                 planned_cases_for_s1 = list(bundle_preview["planned_cases"])
                 s1_source = "plan_bundle_bridge"
+                skill_source_lbl = "plan_bundle_bridge"
                 plan_bundle_manifest_sha = str(bundle_preview["bundle_manifest_sha256"])
+                auto_eff_ov = dict(bundle_preview.get("applied_overrides") or {})
+                effective_scene_digest = compute_factory_scene_identity(
+                    task_id=args.task,
+                    template_scene_digest=template_scene_digest,
+                    embodiment_digest=emb_digest,
+                    environment_profile=contract.environment_profile,
+                    arm_layout_preset=args.arm_layout,
+                    home_pose_preset=args.home_pose,
+                    applied_overrides=auto_eff_ov,
+                    renderer_variant=args.renderer_variant,
+                    resolution_hw=res_hw,
+                    overview_camera_preset=args.overview_camera_preset,
+                    custom_camera_poses=eff_custom_cams,
+                )
+                job_identity_digest = compute_factory_job_identity(
+                    task_id=args.task,
+                    environment_profile=contract.environment_profile,
+                    template_scene_digest=template_scene_digest,
+                    effective_scene_digest=effective_scene_digest,
+                    embodiment_digest=emb_digest,
+                    arm_layout_preset=args.arm_layout,
+                    home_pose_preset=args.home_pose,
+                    dual_asset_contract_digest=dual_digest,
+                    clean100_manifest=bool(args.clean100_manifest),
+                    plan_bundle_manifest_sha256=plan_bundle_manifest_sha,
+                    job_spec_digest=bundle_preview.get("job_spec_digest"),
+                )
+                target_summary = {
+                    "source": "plan_bundle_bridge",
+                    "bundle_dir": bundle_preview["bundle_dir"],
+                    "task_id": bundle_preview["task_id"],
+                    "generator_ids": bundle_preview["generator_ids"],
+                    "case_count": bundle_preview["case_count"],
+                    "seeds": bundle_preview["seeds"],
+                    "bundle_manifest_sha256": plan_bundle_manifest_sha,
+                }
+                run_request_digest = compute_run_request_digest(
+                    _build_stage_run_request_payload(
+                        job_identity_digest=job_identity_digest,
+                        mode=args.mode,
+                        task_id=args.task,
+                        environment_profile=contract.environment_profile,
+                        effective_scene_digest=effective_scene_digest,
+                        embodiment_digest=emb_digest,
+                        dual_asset_contract_digest=dual_digest,
+                        target_summary=target_summary,
+                        args=args,
+                        res_hw=res_hw,
+                        custom_camera_poses=eff_custom_cams,
+                        skill_source=skill_source_lbl,
+                        source_parquet_sha256=source_parquet_sha,
+                        stop_after_quotas=stop_after_quotas,
+                        expected_stage1_receipt_sha256=(args.expected_stage1_receipt_sha256 or preview_s1_receipt_sha),
+                        expected_stage1_run_request_digest=(
+                            args.expected_stage1_run_request_digest
+                            or (stage1_preview.get("stage1_run_request_digest") if stage1_preview is not None else None)
+                        ),
+                    )
+                )
+                owner_receipt["effective_scene_digest"] = effective_scene_digest
+                owner_receipt["job_identity_digest"] = job_identity_digest
+                owner_receipt["run_request_digest"] = run_request_digest
             else:
                 from bimanual_so101.data.batched_factory import plan_schedulegen_cases_parallel
 

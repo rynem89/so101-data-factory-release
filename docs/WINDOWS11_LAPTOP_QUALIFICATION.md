@@ -2,7 +2,7 @@
 
 > [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) · [Assets & Licenses](ASSETS_AND_LICENSES.md) · [Training Recipes](TRAINING_RECIPES.md) · [Eval Studio v3.1](EVAL_STUDIO.md)
 >
-> **Status: Partially tested — stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; physical RTX 4070 8 GB sim & training qualification in progress.** Copy-paste **PowerShell** commands for **native Windows 11** (Python 3.12 + `uv`). Note: **WSL2 is CUDA-only** (local `OVRTX` camera rendering is not supported under WSL2).
+> **Status: Pending live laptop qualification** — stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; physical RTX 4070 8 GB sim & training qualification in progress. Copy-paste **PowerShell** commands for **native Windows 11** (Python 3.12 + `uv`). Note: **WSL2 is CUDA-only** (local `OVRTX` camera rendering is not supported under WSL2).
 
 ---
 
@@ -18,8 +18,13 @@ Verify driver, Long Paths, and tools in PowerShell:
 nvidia-smi --query-gpu=driver_version,name,memory.total --format=csv
 Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled
 winget install --id astral-sh.uv -e
-winget install --id Gyan.FFmpeg -e
+# Install FFmpeg 9.1 FULL SHARED (NOT Essentials!) so avcodec/avformat/avutil DLLs are on PATH for TorchCodec:
+winget install --id Gyan.FFmpeg.Shared -e
+# Verify shared DLLs and synthetic 480x480@20 encode/decode after opening a new PowerShell window:
+where.exe ffmpeg
 ```
+
+> **FFmpeg Full Shared vs. Essentials:** Upstream TorchCodec requires FFmpeg 4–9 **Full Shared** builds exposing `avcodec-*.dll`, `avformat-*.dll`, and `avutil-*.dll` on `PATH` (`Gyan.FFmpeg.Shared`). Essentials builds lack these DLLs. `scripts\check_env.py` probes both DLL discovery and a synthetic `480×480@20` encode/decode cycle. If TorchCodec DLL loading fails, pass **`--video-backend pyav`** (ACT) or **`--dataset.video_backend=pyav`** (SmolVLA).
 
 If `LongPathsEnabled` is `0`, enable it in an elevated PowerShell:
 `Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1`
@@ -67,8 +72,8 @@ Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
 
 External NVIDIA-derived USD assets are **not** bundled in Git (see [Assets & Licenses](ASSETS_AND_LICENSES.md#3-stage-robot-usd-derivation-chain-not-fully-self-contained)). For the laptop retest, copy your existing local `portable_dual_assets` bundle to a local folder (e.g., `C:\robotics\portable_dual_assets`) containing:
 - `source_physx_native_hulls_GEOMETRY_ONLY.usd` (`27,855,688` bytes, SHA-256 `0750e2d969d0515be9c4770a74b46ff95a10805572649f70eb4118cc8de101b9`)
-- `camera_equipped\robotstudio_camera.usda`
-- `camera_equipped\portable_manifest.json`
+- `camera_equipped\robotstudio_camera.usda` (`SHA-256 7b87484c1fb307fc19beffbd3b8e61cb997c6fba12e6bac99d36b01fdeff386b`)
+- `camera_equipped\portable_manifest.json` (`SHA-256 046c19d7bc02dd9cd42b9e7db681fbdfbe3a9a225906f8e2e817195e39176d69`, `21/21` internal hashes verified on Ubuntu)
 
 Verify locally before GPU launch:
 
@@ -118,14 +123,18 @@ Use gradient accumulation to preserve full effective batch & optimizer updates:
   ```powershell
   .\.venv-train\Scripts\lerobot-train.exe `
     --policy.path=C:\path\to\smolvla_base `
+    --policy.push_to_hub=false `
     --policy.n_action_steps=8 --policy.chunk_size=50 `
     --policy.optimizer_lr=1e-4 --policy.scheduler_warmup_steps=1000 `
     --policy.scheduler_decay_steps=32000 --policy.scheduler_decay_lr=2.5e-6 `
+    --dataset.repo_id="local/so101_clean100" `
     --dataset.root=outputs\win_handover_5\dataset\lerobot_v3_dataset `
+    --dataset.video_backend=pyav `
     --rename_map='{"observation.images.overview":"observation.images.camera1","observation.images.left_wrist":"observation.images.camera2","observation.images.right_wrist":"observation.images.camera3"}' `
     --batch_size=8 --accelerator.gradient_accumulation.steps=2 `
     --steps=32000 --accelerator.mixed_precision=bf16 `
-    --ema.type=power --ema.sigma_rel=0.1 --output_dir=outputs\win_smolvla_32k
+    --ema.type=power --ema.sigma_rel=0.1 --trackio.enable=false `
+    --output_dir=outputs\win_smolvla_32k
   ```
 - **ACT Adaptive v2 (`8.89 GiB` reserved / `12,104 MiB` total @ `B24×4` on 5090 → *Candidate* on 8 GB via `B8×12` or `B12×8`):**
   ```powershell
@@ -134,7 +143,7 @@ Use gradient accumulation to preserve full effective batch & optimizer updates:
     --dataset outputs\win_handover_5\dataset\lerobot_v3_dataset `
     --manifest outputs\win_handover_5\dataset\sha256_manifest.json --manifest-sha <SHA> `
     --backbone C:\path\to\resnet18-f37072fd.pth `
-    --phys-batch 8 --eff-batch 96 --workers 4 --out outputs\win_act_8gb --check
+    --video-backend pyav --phys-batch 8 --eff-batch 96 --workers 4 --out outputs\win_act_8gb --check
   ```
 - **Diffusion H32 (`293.1M` params):** `~5.86 GiB` static FP32/Adam/EMA before activations — recommended for `12–16 GB+`.
 - **Cosmos3-Edge R32 (`19.72 GiB` PyTorch) & X-VLA (`21.63 GiB` PyTorch / `25.1 GiB` total):** require `24–32 GB` workstation or cloud A100/G4.

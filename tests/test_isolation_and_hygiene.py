@@ -76,11 +76,23 @@ def test_zero_private_paths_secrets_or_sibling_imports() -> None:
     assert not hits, "Hygiene violations:\n" + "\n".join(hits[:30])
 
 
+_EXCLUDED_DIR_NAMES = frozenset(
+    {".git", "__pycache__", ".pytest_cache", "outputs", "build", "dist", "node_modules", ".mypy_cache", ".ruff_cache"}
+)
+
+
+def _is_excluded_release_path(rel: Path) -> bool:
+    for part in rel.parts:
+        if part in _EXCLUDED_DIR_NAMES or part.startswith(".venv") or part.endswith(".egg-info"):
+            return True
+    return False
+
+
 def test_allowlisted_assets_and_no_large_files() -> None:
     usd_files = sorted(
-        str(p.relative_to(REPO_ROOT))
+        p.relative_to(REPO_ROOT).as_posix()
         for p in REPO_ROOT.rglob("*")
-        if p.is_file() and ".git" not in p.parts and p.suffix in (".usd", ".usda", ".usdc")
+        if p.is_file() and not _is_excluded_release_path(p.relative_to(REPO_ROOT)) and p.suffix in (".usd", ".usda", ".usdc")
     )
     assert usd_files == ["assets/hex_prism.usda"], f"Unexpected USD files: {usd_files}"
 
@@ -93,9 +105,9 @@ def test_allowlisted_assets_and_no_large_files() -> None:
     assert mount_stl.is_file()
     assert hashlib.sha256(mount_stl.read_bytes()).hexdigest() == "e17a626158951ac8cdf8d960962c1a3c8bf23b64635a02f88b62016fe895cef8"
 
-    oversized = [
-        str(p.relative_to(REPO_ROOT))
+    oversized = sorted(
+        p.relative_to(REPO_ROOT).as_posix()
         for p in REPO_ROOT.rglob("*")
-        if p.is_file() and ".git" not in p.parts and p.stat().st_size > 1_048_576
-    ]
+        if p.is_file() and not _is_excluded_release_path(p.relative_to(REPO_ROOT)) and p.stat().st_size > 1_048_576
+    )
     assert not oversized, f"Files > 1 MiB found: {oversized}"

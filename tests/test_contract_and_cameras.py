@@ -83,6 +83,7 @@ def test_missing_robot_usd_fails_with_actionable_error(monkeypatch: pytest.Monke
         resolve_robot_usd_path(tmp_path / "does_not_exist.usd", must_exist=True)
 
 
+@pytest.mark.sim_deps
 def test_hex_prism_usda_opens_if_pxr_available() -> None:
     Usd = pytest.importorskip("pxr.Usd")
     stage = Usd.Stage.Open(str(HEX_PRISM_USDA_PATH))

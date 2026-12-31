@@ -9,7 +9,7 @@
 - **Base model:** [`lerobot/xvla-base`](https://huggingface.co/lerobot/xvla-base) + pinned BART tokenizer
 - **Dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - **Training environment:** [LeRobot v0.7.1 setup](../TRAINING_RECIPES.md#lerobot-v071-training-environment-setup) (`lerobot==0.7.1`, separate `.venv-train`)
-- **Current status:** **`dev4` `3/4` verified at `8K` updates (`128K` draws)** · **`locked40` evaluation in progress** (slot reserved below)
+- **Current status:** **`v4 8K` baseline `locked40` complete (`21/40` RW / `19/40` Strict1050, `0` guards, `67.11 ms`)** · **Held / in progress pending `v5 EMA` `8K/12K` evaluation** (HF weights not published yet)
 
 ## Key Recipe Settings
 
@@ -69,7 +69,8 @@ lerobot-train \
 | `dev4` (`stage3k`) | `48K` draws | `1/4` | `1/4` | Verified development gate |
 | **`dev4` (`stage8k`)** | **`128K` draws** | **`3/4`** | **`3/4`** | **Best verified `dev4` checkpoint** |
 | `dev4` (`stage16k`) | `256K` draws | `1/4` | `1/4` | Verified development gate |
-| **`locked40` (`stage3k`)** | **`48K` draws** | **`16/40` (`10/20 · 6/20`)** | **`13/40`** | **Verified (`57.64 ms` mean, `17,347 MiB` eval VRAM)** |
-| **`locked40` (`stage8k`)** | `128K` draws | *Pending* | *Pending* | *In progress — slot reserved for finished 8K 40-seed run* |
+| **`locked40` (`v4 stage3k`)** | **`48K` draws** | **`16/40` (`10/20 · 6/20`)** | **`13/40`** | Verified baseline (`57.64 ms` mean, `17,347 MiB` eval VRAM) |
+| **`locked40` (`v4 stage8k`)** | **`128K` draws** | **`21/40` (`10/20 · 11/20`)** | **`19/40` (`9/20 · 10/20`)** | **`v4` baseline (`0` guards, `67.11 ms` mean, `17,698 MiB` eval VRAM; `17` OOB scalars: `4` in `H=8`, `13` tail on `left_joint_3`)** |
+| **`v5 EMA` (`8K/12K`)** | `128K–192K` draws | *In progress / held* | *In progress / held* | *Weights held pending `v5 EMA` evaluation* |
 
 > ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →

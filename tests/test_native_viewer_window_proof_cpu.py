@@ -127,6 +127,7 @@ def test_actual_reset_adapter_with_cpu_writer_fixture(fail):
         with pytest.raises(ValueError):m.verify_same_reset_readback(scene,r)
 
 
+@pytest.mark.sim_deps
 def test_workspace_only_visibility_uses_exact_actual_slot_and_keeps_colliders():
     from pxr import Usd,UsdGeom,UsdPhysics
     from bimanual_so101.core.cluttered_room_dr import PARK_PAD_NAME

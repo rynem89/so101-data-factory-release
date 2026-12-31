@@ -50,7 +50,10 @@ from bimanual_so101.evaluation import runner_v4_1 as r
 r.require_cosmos_external_owner(sys.argv[1])
 r.verify_policywire_endpoint=lambda *a,**kw:{'cpu_test':True}
 with r.cosmos_external_group_server([sys.executable,'-c','import time;time.sleep(10)'],host='127.0.0.1',port=5557,ready_timeout_s=1,expected_policy_type='cpu') as (p,_):
- assert os.getpgid(p.pid)==os.getpgrp()
+ if os.name != 'nt':
+  assert os.getpgid(p.pid)==os.getpgrp()
+ else:
+  assert p.pid != os.getpid()
 assert p.poll() is not None
 print('CPU child server same PGID and reaped')
 """

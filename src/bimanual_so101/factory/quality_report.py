@@ -7,6 +7,7 @@ import json
 import math
 from pathlib import Path
 import subprocess
+import threading
 import time
 from typing import Any
 
@@ -60,45 +61,76 @@ def distribution(values):
     if not len(v): return None
     return {'n': len(v), 'p50': float(np.quantile(v,.5)), 'p95': float(np.quantile(v,.95)), 'max': float(np.max(v))}
 
-def scan_decoded_rgb(path: Path, width: int, height: int, expected_frames: int, fps: int, *, timeout_s=120):
-    """Exact RGB24 mean and contiguous duplicate frames from CPU ffmpeg, streaming bounded memory."""
+def scan_decoded_rgb(path: Path, width: int, height: int, expected_frames: int, fps: int, *, timeout_s: float = 120.0, cmd_override: list[str] | None = None):
+    """Exact RGB24 mean and contiguous duplicate frames from CPU ffmpeg, streaming bounded memory.
+
+    Uses portable Python watchdog timer + cross-platform owned-process-tree reaping instead
+    of GNU ``timeout`` so identical bounded behavior runs on Linux and native Windows 11.
+    """
     import numpy as np
     from bimanual_so101.data.lerobot_v3_exporter import verify_mp4_container
+    from bimanual_so101.sim.gpu_guard import reap_owned_child_group, spawn_owned_subprocess
+
     require(width > 0 and height > 0 and 0 < expected_frames <= 100000 and 0 < fps <= 240, 'invalid video contract')
-    pts = verify_mp4_container(path, expected_frames=expected_frames, expected_width=width, expected_height=height, expected_fps=fps)
-    cmd = ['timeout','--signal=TERM','--kill-after=3s',str(int(timeout_s))+'s','ffmpeg','-v','error','-nostdin','-threads','1','-filter_threads','1','-i',str(path),'-map','0:v:0','-an','-sn','-dn','-vsync','0','-pix_fmt','rgb24','-f','rawvideo','-']
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    require(timeout_s > 0, 'timeout_s must be positive')
+    pts = verify_mp4_container(path, expected_frames=expected_frames, expected_width=width, expected_height=height, expected_fps=fps) if cmd_override is None else {'max_pts_err_s': 0.0}
+    cmd = cmd_override if cmd_override is not None else [
+        'ffmpeg', '-v', 'error', '-nostdin', '-threads', '1', '-filter_threads', '1',
+        '-i', str(path), '-map', '0:v:0', '-an', '-sn', '-dn', '-vsync', '0',
+        '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-',
+    ]
+    proc = spawn_owned_subprocess(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    timed_out = threading.Event()
+
+    def _on_timeout() -> None:
+        timed_out.set()
+        reap_owned_child_group(proc, term_seconds=1.5, kill_seconds=1.5)
+
+    timer = threading.Timer(float(timeout_s), _on_timeout)
+    timer.daemon = True
+    timer.start()
     previous = None; frames = black = equal_run = longest = 0; min_mean = 255.
     try:
         assert proc.stdout is not None
-        size = width*height*3
+        size = width * height * 3
         while True:
             raw = proc.stdout.read(size)
-            if not raw: break
-            require(len(raw)==size, 'truncated RGB frame')
+            if timed_out.is_set():
+                raise ValueError('CPU ffmpeg decode timed out')
+            if not raw:
+                break
+            require(len(raw) == size, 'truncated RGB frame')
             frames += 1
             require(frames <= expected_frames, 'excess decoded frames')
-            rgb_mean = float(np.mean(np.frombuffer(raw,dtype=np.uint8),dtype=np.float64))
-            min_mean = min(min_mean,rgb_mean); black += int(rgb_mean < 2.)
-            equal_run = equal_run+1 if previous is not None and raw==previous else 1
-            longest=max(longest,equal_run); previous=raw
-        require(proc.wait(timeout=5)==0, 'CPU ffmpeg decode failed/timed out')
-        require(frames==expected_frames, 'decoded frame count mismatch')
+            rgb_mean = float(np.mean(np.frombuffer(raw, dtype=np.uint8), dtype=np.float64))
+            min_mean = min(min_mean, rgb_mean); black += int(rgb_mean < 2.)
+            equal_run = equal_run + 1 if previous is not None and raw == previous else 1
+            longest = max(longest, equal_run); previous = raw
+        try:
+            rc = proc.wait(timeout=5.0)
+        except subprocess.TimeoutExpired as exc:
+            timed_out.set()
+            reap_owned_child_group(proc, term_seconds=1.5, kill_seconds=1.5)
+            raise ValueError('CPU ffmpeg decode timed out') from exc
+        if timed_out.is_set():
+            raise ValueError('CPU ffmpeg decode timed out')
+        require(rc == 0, 'CPU ffmpeg decode failed')
+        require(frames == expected_frames, 'decoded frame count mismatch')
     finally:
-        if proc.stdout is not None: proc.stdout.close()
+        timer.cancel()
+        if proc.stdout is not None:
+            proc.stdout.close()
         if proc.poll() is None:
-            proc.terminate()
-            try: proc.wait(timeout=5)
-            except subprocess.TimeoutExpired: proc.kill(); proc.wait()
-    return {'frames':frames,'black_frames':black,'min_rgb_mean':min_mean,'longest_bitwise_equal_frames':longest,'longest_bitwise_equal_seconds':max(0,longest-1)/fps,'frozen_ge_1s':longest-1>=fps,'max_pts_err_s':pts['max_pts_err_s']}
+            reap_owned_child_group(proc, term_seconds=1.5, kill_seconds=1.5)
+    return {'frames': frames, 'black_frames': black, 'min_rgb_mean': min_mean, 'longest_bitwise_equal_frames': longest, 'longest_bitwise_equal_seconds': max(0, longest - 1) / fps, 'frozen_ge_1s': longest - 1 >= fps, 'max_pts_err_s': pts['max_pts_err_s']}
+
 
 def safe_manifest(root, manifest, export_summary):
+    from bimanual_so101.core.paths import resolve_safe_manifest_path
     from bimanual_so101.data.clean100_manifest import verify_dataset_sha256
     for rel, digest in manifest.items():
-        p=Path(rel)
-        require(not p.is_absolute() and '..' not in p.parts and len(p.parts)>0 and len(str(digest))==64, 'invalid payload manifest path/hash')
-        target=root/p
-        require(target.is_file() and not target.is_symlink() and target.resolve().is_relative_to(root.resolve()), 'payload missing or escapes root')
+        require(isinstance(digest, str) and len(digest) == 64, 'invalid payload manifest hash')
+        resolve_safe_manifest_path(root, rel, require_file=True)
     actual={p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}
     require(actual-set(manifest) in (set(),{'export_summary.json'}) and not set(manifest)-actual, 'payload inventory differs from exact hash manifest')
     result=verify_dataset_sha256(root,manifest)

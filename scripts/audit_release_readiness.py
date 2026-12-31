@@ -69,15 +69,27 @@ def is_exact_external_cosmos_provenance(rel: Path, content: str, match_text: str
     return len(paths) == content.count(match_text) == 6 and all(k.startswith("src/" + match_text + "/") and _HEX64.fullmatch(doc["external_native_sources"][k]) for k in paths)
 
 
+_EXCLUDED_DIR_NAMES = frozenset(
+    {".git", "__pycache__", ".pytest_cache", "outputs", "build", "dist", "node_modules", ".mypy_cache", ".ruff_cache"}
+)
+
+
+def _is_excluded_release_path(rel: Path) -> bool:
+    for part in rel.parts:
+        if part in _EXCLUDED_DIR_NAMES or part.startswith(".venv") or part.endswith(".egg-info"):
+            return True
+    return False
+
+
 def run_audit(root: Path | None = None) -> dict[str, Any]:
     r = REPO_ROOT if root is None else Path(root).resolve()
     root_license_files = [name for name in ("LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING") if (r / name).is_file()]
     root_license_present = bool(root_license_files)
 
     usd_files = sorted(
-        str(p.relative_to(r))
+        p.relative_to(r).as_posix()
         for p in r.rglob("*")
-        if p.is_file() and ".git" not in p.parts and p.suffix in (".usd", ".usda", ".usdc")
+        if p.is_file() and not _is_excluded_release_path(p.relative_to(r)) and p.suffix in (".usd", ".usda", ".usdc")
     )
     assets_ok = usd_files == ["assets/hex_prism.usda"]
     hex_p = r / "assets/hex_prism.usda"
@@ -87,11 +99,11 @@ def run_audit(root: Path | None = None) -> dict[str, Any]:
     stl_sha_ok = stl_p.is_file() and _sha256_file(stl_p) == "e17a626158951ac8cdf8d960962c1a3c8bf23b64635a02f88b62016fe895cef8"
     stl_lic_ok = (r / "assets/camera_mount/LICENSE").is_file()
 
-    oversized = [
-        str(p.relative_to(r))
+    oversized = sorted(
+        p.relative_to(r).as_posix()
         for p in r.rglob("*")
-        if p.is_file() and ".git" not in p.parts and p.stat().st_size > 1_048_576
-    ]
+        if p.is_file() and not _is_excluded_release_path(p.relative_to(r)) and p.stat().st_size > 1_048_576
+    )
 
     # Exclude self and test_isolation_and_hygiene.py (which hold the literal regex definitions).
     skip_scan = {

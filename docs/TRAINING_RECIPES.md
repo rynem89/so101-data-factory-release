@@ -26,7 +26,7 @@ uv pip install -e .
 hf auth login
 ```
 
-Verify your install: `python -c "import lerobot, torch, peft, torchcodec; print(lerobot.__version__, torch.__version__)"`.
+Verify your install: `python -c "import lerobot, torch, peft; print(lerobot.__version__, torch.__version__)"` and `python scripts/check_env.py` (tests a synthetic `480×480@20` H.264 encode/decode probe). On **native Windows 11**, TorchCodec requires **FFmpeg 4–9 Full Shared** DLLs (`avcodec-*.dll`, `avformat-*.dll`, `avutil-*.dll`) on `PATH` (not Essentials); otherwise pass `--video-backend pyav` (ACT) or `--dataset.video_backend=pyav` (SmolVLA/Diffusion).
 
 ---
 
@@ -40,7 +40,7 @@ Click any recipe link to open its dedicated architecture diagram, exact command,
 | **[Diffusion H32 EMA](recipes/diffusion.md)** | 3× ResNet-18 + 1D U-Net (DDIM `100→10`) | `293.1M` | `H=32` / `H=8` | `1.792M` (`21.9×`) | **`28/40` (70.0%)** | **`28/40` (70.0%)** | **`56.51 ms`** | *Not rec.* / `18.1 GiB` | `15.3 GiB` |
 | **[SmolVLA 32K EMA](recipes/smolvla.md)** | SmolVLM2-500M + Flow-Matching Expert | `~100M` | `H=50` / `H=8` | `512K` (`6.20×`) | **`26/40` (65.0%)** | **`25/40` (62.5%)** | **`89.89 ms`** | **`5.98 GiB`** / *Not rec.* | **`14.15 GiB`** |
 | **[ACT Adaptive v2 EMA](recipes/act.md)** | Shared ResNet-18 + CVAE Transformer | `51.6M` | `H=30` / `H=8` | `1.792M` (`22.5×`) | **`20/40` (50.0%)** | **`18/40` (45.0%)** | **`21.50 ms`** | **`8.89 GiB`** / `11.8 GiB` | `14.6 GiB` |
-| **[X-VLA (`auto`)](recipes/xvla.md)** | 880M Soft-Prompted VLA (`12→20→12`) | `880M` | `H=30` / `H=8` | `48K` (`3K`) / `128K` (`8K`) | `3K`: **`16/40`** (`8K dev4 3/4`) | `3K`: **`13/40`** | **`57.64 ms`** (`3K`) | `21.6 GiB` / `25.1 GiB` | `16.9 GiB` |
+| **[X-VLA (`auto`)](recipes/xvla.md)** | 880M Soft-Prompted VLA (`12→20→12`) | `880M` | `H=30` / `H=8` | `128K` (`v4 8K`) | `v4 8K`: **`21/40`** *(v5 EMA in progress / held)* | `v4 8K`: **`19/40`** | **`67.11 ms`** (`v4 8K`) | `21.6 GiB` / `25.1 GiB` | `17.3 GiB` |
 
 *Simulation only — policy-only latency measured on RTX 5090 at `H=8` (`400 ms` budget). Zero simulator FPS benchmarks. For **8 GB laptop recipes** (SmolVLA `B8×2`, ACT `B8×12`, honest Diffusion H32 audit), see [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) and [Windows 11 Laptop Guide](WINDOWS11_LAPTOP_QUALIFICATION.md).*
 

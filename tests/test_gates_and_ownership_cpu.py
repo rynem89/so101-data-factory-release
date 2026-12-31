@@ -5,7 +5,7 @@ Strictly zero GPU, zero simulator launch, zero rendering, zero training, zero do
 
 from __future__ import annotations
 
-import fcntl
+from bimanual_so101.core.file_lock import acquire_file_lock, release_file_lock
 import hashlib
 import json
 import os
@@ -90,6 +90,15 @@ def _run_py(*args: str, env_override: dict[str, str] | None = None) -> subproces
 
 
 def _group_alive(pid: int) -> bool:
+    if os.name == "nt":
+        proc = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {int(pid)}", "/NH"],
+            capture_output=True,
+            text=True,
+            timeout=5.0,
+            check=False,
+        )
+        return str(int(pid)) in (proc.stdout or "")
     try:
         os.killpg(pid, 0)
         return True
@@ -100,10 +109,13 @@ def _group_alive(pid: int) -> bool:
 def test_acquire_gpu_lock_fails_closed_under_contention(tmp_path: Path) -> None:
     lock_file = tmp_path / "gpu.lock"
     with lock_file.open("a+") as held:
-        fcntl.flock(held.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        with pytest.raises(TimeoutError, match="Timed out waiting"):
-            with acquire_gpu_lock(str(lock_file), timeout_s=0.15, poll_interval_s=0.05):
-                pytest.fail("Lock should not have been acquired while held by another fd")
+        acquire_file_lock(held.fileno(), blocking=False)
+        try:
+            with pytest.raises(TimeoutError, match="Timed out waiting"):
+                with acquire_gpu_lock(str(lock_file), timeout_s=0.15, poll_interval_s=0.05):
+                    pytest.fail("Lock should not have been acquired while held by another fd")
+        finally:
+            release_file_lock(held.fileno())
 
 
 def test_enforce_live_gpu_guards_rejects_missing_go_empty_cuda_and_online(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -164,6 +176,7 @@ def test_owned_subprocess_reaps_pgid_on_vram_ram_wall_and_telemetry_failures(tmp
         assert not _group_alive(child_pid), f"{name} leaked child PGID {child_pid}"
 
 
+@pytest.mark.sim_deps
 def test_robot_usd_path_propagates_into_scene_cfg(tmp_path: Path) -> None:
     pytest.importorskip("isaaclab")
     from bimanual_so101.sim.newton_runtime import build_m16_closed_loop_scene_cfg
@@ -224,6 +237,7 @@ def test_stage2_only_receipt_validation_positive_and_negative(tmp_path: Path) ->
         load_stage1_cert_receipt(bad_npz)
 
 
+@pytest.mark.sim_deps
 def test_act_milestone_dataset_checkpoint_rng_and_cli_gates(tmp_path: Path) -> None:
     # Deterministic sample order & digest
     o1 = build_deterministic_sample_order(np.arange(100), 250, seed=1000)
@@ -336,6 +350,7 @@ def test_diffusion_owner_fork_tail_proof_and_cli_gates(tmp_path: Path) -> None:
     assert _run_py("scripts/train_diffusion.py", "--execute", "--explicit-go").returncode != 0
 
 
+@pytest.mark.sim_deps
 def test_robot_usd_builder_hull_validation_and_bake_no_overwrite(tmp_path: Path) -> None:
     # Closed outward regular tetrahedron
     verts = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
@@ -462,6 +477,7 @@ def _mesh_geom_sha(prim) -> str:
     return h.hexdigest()
 
 
+@pytest.mark.sim_deps
 def test_robot_usd_builder_stage_a_to_c_external_reference_multi_hull(tmp_path: Path) -> None:
     Gf = pytest.importorskip("pxr.Gf")
     Sdf = pytest.importorskip("pxr.Sdf")
@@ -572,6 +588,7 @@ def test_robot_usd_builder_stage_a_to_c_external_reference_multi_hull(tmp_path: 
     assert reopened.GetPrimAtPath("/so101_new_calib/gripper/wowrobo_2MP_camera/pinhole").IsValid()
 
 
+@pytest.mark.sim_deps
 def test_diffusion_tail_native_resume_wrapper_positive_and_negative(tmp_path: Path) -> None:
     torch = pytest.importorskip("torch")
     tail = DiffusionTailSchedule()
@@ -708,11 +725,11 @@ def test_owned_subprocess_runs_post_idle_before_lock_release_on_failure(tmp_path
         # Called during await_gpu_idle after child exits/reaped
         with lock_a.open("a+") as probe_fd:
             try:
-                fcntl.flock(probe_fd.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                acquire_file_lock(probe_fd.fileno(), blocking=False)
             except BlockingIOError:
                 lock_held_during_post_idle = True
             else:
-                fcntl.flock(probe_fd.fileno(), fcntl.LOCK_UN)
+                release_file_lock(probe_fd.fileno())
                 lock_held_during_post_idle = False
         return 1200.0
 
@@ -777,6 +794,7 @@ def test_owned_subprocess_runs_post_idle_before_lock_release_on_failure(tmp_path
     assert "not verified" in str(res_b["post_idle_error"])
 
 
+@pytest.mark.sim_deps
 def test_act_multistage_32k_adam153_and_dev4_selection_gates(tmp_path: Path) -> None:
     torch = pytest.importorskip("torch")
     good_state = {

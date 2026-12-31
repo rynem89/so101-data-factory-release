@@ -6,10 +6,12 @@ from __future__ import annotations
 import argparse
 import importlib.metadata
 import json
+import os
 import platform
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -120,6 +122,128 @@ def _check_windows_long_paths() -> bool | None:
         return None
 
 
+def _detect_windows_ffmpeg_shared_dlls(
+    ffmpeg_path: str | None,
+    *,
+    is_windows: bool | None = None,
+    env_path: str | None = None,
+) -> dict[str, Any]:
+    """Check for FFmpeg 4–9 Full Shared DLLs required by upstream TorchCodec on Windows."""
+    win = (platform.system().lower() == "windows") if is_windows is None else bool(is_windows)
+    if not win:
+        return {"checked": False, "shared_dlls_found": None, "note": "Non-Windows host."}
+    search_dirs: list[Path] = []
+    if ffmpeg_path:
+        search_dirs.append(Path(ffmpeg_path).resolve().parent)
+    raw_path = os.environ.get("PATH", "") if env_path is None else env_path
+    for entry in raw_path.split(";"):
+        e = entry.strip().strip('"')
+        if e:
+            search_dirs.append(Path(e))
+    prefixes = ("avcodec-", "avformat-", "avutil-")
+    found: dict[str, str] = {}
+    seen: set[Path] = set()
+    for d in search_dirs:
+        if d in seen or not d.is_dir():
+            continue
+        seen.add(d)
+        for prefix in prefixes:
+            if prefix in found:
+                continue
+            matches = sorted(d.glob(f"{prefix}*.dll"))
+            if matches:
+                found[prefix.rstrip("-")] = str(matches[0])
+    ok = all(k in found for k in ("avcodec", "avformat", "avutil"))
+    return {
+        "checked": True,
+        "shared_dlls_found": ok,
+        "shared_dlls": found,
+        "note": (
+            "FFmpeg shared DLLs detected (compatible with TorchCodec)."
+            if ok
+            else "Missing FFmpeg 4-9 Full Shared DLLs (avcodec-*.dll, avformat-*.dll, avutil-*.dll) on PATH. "
+            "Install FFmpeg Full Shared (not Essentials) for TorchCodec, or train with --video-backend pyav."
+        ),
+    }
+
+
+def _check_ffmpeg_and_video_io() -> dict[str, Any]:
+    """Run a tiny synthetic 480x480@20fps H.264 encode+decode check + Windows DLL probe."""
+    is_win = platform.system().lower() == "windows"
+    ffmpeg_bin = shutil.which("ffmpeg")
+    ffprobe_bin = shutil.which("ffprobe")
+    dll_info = _detect_windows_ffmpeg_shared_dlls(ffmpeg_bin, is_windows=is_win)
+    out: dict[str, Any] = {
+        "ffmpeg_path": ffmpeg_bin,
+        "ffprobe_path": ffprobe_bin,
+        "windows_shared_dlls": dll_info if is_win else None,
+        "encode_ok": False,
+        "decode_ffmpeg_ok": False,
+        "decode_pyav_ok": None,
+        "decode_torchcodec_ok": None,
+        "recommended_video_backend": "pyav",
+    }
+    if not ffmpeg_bin:
+        out["note"] = "ffmpeg not found on PATH."
+        return out
+    with tempfile.TemporaryDirectory() as tmp:
+        mp4 = Path(tmp) / "probe_480x480_20.mp4"
+        enc_cmd = [
+            ffmpeg_bin, "-v", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc=size=480x480:rate=20:duration=0.2",
+            "-frames:v", "4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+            str(mp4),
+        ]
+        try:
+            enc = subprocess.run(enc_cmd, capture_output=True, text=True, timeout=15.0, check=False)
+            out["encode_ok"] = enc.returncode == 0 and mp4.is_file() and mp4.stat().st_size > 0
+            if not out["encode_ok"]:
+                out["encode_error"] = (enc.stderr or enc.stdout or "").strip()[-200:]
+                return out
+            dec_cmd = [
+                ffmpeg_bin, "-v", "error", "-nostdin", "-threads", "1",
+                "-i", str(mp4), "-map", "0:v:0", "-pix_fmt", "rgb24", "-f", "rawvideo", "-",
+            ]
+            dec = subprocess.run(dec_cmd, capture_output=True, timeout=15.0, check=False)
+            expected_bytes = 4 * 480 * 480 * 3
+            out["decode_ffmpeg_ok"] = dec.returncode == 0 and len(dec.stdout) == expected_bytes
+        except (subprocess.TimeoutExpired, OSError) as exc:
+            out["encode_error"] = f"{type(exc).__name__}: {exc}"
+            return out
+
+        # Optional PyAV probe
+        try:
+            import av  # type: ignore[import-not-found]
+
+            with av.open(str(mp4)) as container:
+                n_frames = sum(1 for _ in container.decode(video=0))
+            out["decode_pyav_ok"] = (n_frames == 4)
+        except ImportError:
+            out["decode_pyav_ok"] = None
+        except Exception as exc:  # noqa: BLE001
+            out["decode_pyav_ok"] = False
+            out["decode_pyav_error"] = f"{type(exc).__name__}: {exc}"
+
+        # Optional TorchCodec probe
+        try:
+            from torchcodec.decoders import VideoDecoder  # type: ignore[import-not-found]
+
+            decoder = VideoDecoder(str(mp4))
+            batch = decoder.get_frames_in_range(0, 4)
+            out["decode_torchcodec_ok"] = int(batch.data.shape[0]) == 4
+        except ImportError:
+            out["decode_torchcodec_ok"] = None
+        except Exception as exc:  # noqa: BLE001
+            out["decode_torchcodec_ok"] = False
+            out["decode_torchcodec_error"] = f"{type(exc).__name__}: {exc}"
+
+    if out["decode_torchcodec_ok"] is True:
+        out["recommended_video_backend"] = "torchcodec"
+    elif out["decode_pyav_ok"] is True:
+        out["recommended_video_backend"] = "pyav"
+    return out
+
+
 def _probe_host_ram_gib() -> float | None:
     try:
         from bimanual_so101.sim.gpu_guard import read_host_available_ram_gib
@@ -176,6 +300,7 @@ def run_check(*, strict_assets: bool = False) -> dict[str, Any]:
             "windows_long_paths_enabled": _check_windows_long_paths() if is_windows else None,
         },
         "packages": {name: _pkg_version(name) for name in CHECKED_PACKAGES},
+        "video_io": _check_ffmpeg_and_video_io(),
         "bundled_assets": bundled_checks,
         "external_robot_usd": {
             "expected_path": str(robot_usd_path.relative_to(REPO_ROOT))

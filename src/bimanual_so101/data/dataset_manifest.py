@@ -27,7 +27,9 @@ def load_dataset_manifest(manifest,expected_sha256):
     p=Path(manifest);require(p.is_file() and not p.is_symlink(),'manifest must be regular file');require(isinstance(expected_sha256,str) and re.fullmatch(r'[0-9a-f]{64}',expected_sha256) and sha(p)==expected_sha256,'trusted manifest digest mismatch')
     obj=strict_json(p);require(isinstance(obj,dict) and bool(obj),'nonempty payload manifest')
     for k,v in obj.items():
-        rel=PurePosixPath(k);require(k==rel.as_posix() and not rel.is_absolute() and '..' not in rel.parts and '.' not in rel.parts and '\\' not in k and k not in ('','.') and all(ord(c)>=32 and ord(c)!=127 for c in k) and isinstance(v,str) and re.fullmatch(r'[0-9a-f]{64}',v),f'invalid manifest entry {k!r}')
+        from bimanual_so101.core.paths import validate_portable_manifest_key
+        validate_portable_manifest_key(k)
+        require(isinstance(v,str) and re.fullmatch(r'[0-9a-f]{64}',v),f'invalid manifest entry {k!r}')
     return obj
 
 

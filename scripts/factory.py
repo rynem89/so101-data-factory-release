@@ -624,6 +624,8 @@ def make_export(a: argparse.Namespace) -> dict:
 
 
 def verified_manifest(a: argparse.Namespace) -> tuple[str, str]:
+    from bimanual_so101.core.paths import resolve_safe_manifest_path
+
     require(a, "dataset", "manifest", "manifest_sha")
     root = Path(path(a.dataset))
     m = Path(path(a.manifest))
@@ -632,11 +634,12 @@ def verified_manifest(a: argparse.Namespace) -> tuple[str, str]:
     d = json.loads(m.read_text())
     need(isinstance(d, dict) and d, "Nonempty relative payload manifest required")
     for k, v in d.items():
-        p = Path(k)
-        need(not p.is_absolute() and ".." not in p.parts and str(p) == k and isinstance(v, str), "Only safe relative payload entries are supported")
+        need(isinstance(k, str) and isinstance(v, str), "Only safe relative payload entries are supported")
+        try:
+            q = resolve_safe_manifest_path(root, k, require_file=True)
+        except ValueError as exc:
+            raise Held(f"Unsafe or missing dataset payload {k!r}: {exc}") from exc
         digest(v)
-        q = root / p
-        need(q.is_file() and not q.is_symlink() and q.resolve().is_relative_to(root), "Missing or escaped dataset payload: " + k)
         if a.check or a.execute:
             need(sha(q) == v, "Dataset payload SHA mismatch: " + k)
     needed = {"meta/info.json", "meta/stats.json", "meta/tasks.parquet", "meta/episodes/chunk-000/file-000.parquet", "data/chunk-000/file-000.parquet"}
@@ -711,7 +714,7 @@ def make_train(a: argparse.Namespace) -> dict:
     if a.model == "act":
         need(not a.resume_config and a.start_step is None, "ACT resume uses --resume and --start-draws")
         need((a.start_draws > 0) == bool(a.resume), "ACT --resume requires positive --start-draws")
-        v += ["--recipe", "adaptive_1792k", "--phys-batch", str(a.phys_batch), "--eff-batch", str(a.eff_batch), "--start-draws", str(a.start_draws), "--target-draws", str(a.target_draws), "--precision", "bf16_fp32loss", "--kernel-mode", "fast_equiv", "--video-backend", "torchcodec", "--lr-scale-mode", "sqrt", "--workers", str(a.workers), "--prefetch", "2"]
+        v += ["--recipe", "adaptive_1792k", "--phys-batch", str(a.phys_batch), "--eff-batch", str(a.eff_batch), "--start-draws", str(a.start_draws), "--target-draws", str(a.target_draws), "--precision", "bf16_fp32loss", "--kernel-mode", "fast_equiv", "--video-backend", a.video_backend, "--lr-scale-mode", "sqrt", "--workers", str(a.workers), "--prefetch", "2"]
         opt(v, "--resume", path(a.resume) if a.resume else None)
         opt(v, "--milestone-draws", a.milestone_draws)
         script = "train_act.py"
@@ -896,6 +899,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--data-profile", choices=("historical", "causal12", "fresh"), default="fresh")
     q.add_argument("--seed", type=int, default=1000)
     q.add_argument("--workers", type=int, default=8)
+    q.add_argument("--video-backend", choices=("torchcodec", "pyav"), default="torchcodec", help="Video decoder backend for ACT training (default torchcodec; use pyav if FFmpeg Full Shared DLLs are unavailable)")
     q.add_argument("--phys-batch", type=int, default=24)
     q.add_argument("--eff-batch", type=int, default=96)
     q.add_argument("--start-draws", type=int, default=0)

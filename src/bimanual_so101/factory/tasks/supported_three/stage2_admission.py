@@ -26,8 +26,8 @@ def file_path(p):
 def dir_path(p):
  need(isinstance(p,(str,Path)),"explicit directory path required");x=Path(p).expanduser().absolute();need(x.is_dir() and not x.is_symlink() and x==x.resolve(),'explicit directory without alias/symlink');return x
 def relative_file(root,name):
- p=Path(name);need(type(name) is str and not p.is_absolute() and '..' not in p.parts and name==p.as_posix(),'nonportable sealed manifest member')
- return file_path(root/p)
+ from bimanual_so101.core.paths import resolve_safe_manifest_path
+ return file_path(resolve_safe_manifest_path(root,name,require_file=True))
 def load_proof(path,expected_sha):
  p=file_path(path);need(exact_digest(expected_sha) and sha(p)==expected_sha,'external reviewed source proof SHA mismatch')
  d=strict_json(p,expected_sha)

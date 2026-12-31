@@ -344,7 +344,10 @@ def test_gpu_guard_windows_shm_conflicts_and_owned_pid_reap(monkeypatch: pytest.
         return subprocess.CompletedProcess(cmd, 0, "", "")
 
     stub = _StubChild()
-    assert gpu_guard._reap_windows_owned_child(stub, term_seconds=0.01, kill_seconds=0.01, runner=_fake_runner) is True
+    snaps = iter([{7777: 1, 9001: 1}, {9001: 1}])
+    assert gpu_guard._reap_windows_owned_child(
+        stub, term_seconds=0.01, kill_seconds=0.05, runner=_fake_runner, ppid_snapshot_fn=lambda: next(snaps)
+    ) is True
     assert stub.terminated is True
     assert captured_cmds == [["taskkill", "/PID", "7777", "/T", "/F"]]
 

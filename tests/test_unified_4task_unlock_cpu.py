@@ -251,6 +251,90 @@ def test_handled_box_multiseed_planner_bounds_and_nonoverlap() -> None:
     assert len(seen_starts) == 10
 
 
+def test_handled_box_planner_preserves_inter_tcp_span_across_lift_and_carry() -> None:
+    """Regression test: per-tick Cartesian IK keeps bimanual handle span < 0.2 mm during lift/carry."""
+    from bimanual_so101.factory.handled_box.bundle import HOME
+    from bimanual_so101.schedulegen.kinematics import forward_kinematics, use_arm_layout
+
+    state0: dict[str, np.ndarray] = {"Box": np.array([0.0, -0.15, 0.0, 1.0, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0], dtype=float)}
+    xs = np.linspace(-0.08, 0.08, 5)
+    ys = np.linspace(-0.174, -0.126, 4)
+    idx = 0
+    for x in xs:
+        for y in ys:
+            state0[f"Nut{idx}"] = np.array([x, y, 0.011, 1.0, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0], dtype=float)
+            idx += 1
+
+    # Varying smooth trajectory starting at HOME mimicking close -> lift -> carry.
+    q_home = np.asarray(HOME, dtype=np.float64).reshape(12)
+    q_low = q_home + np.array([0.0, 0.78, -0.56, 0.0, 0.0, 0.1, 0.0, 0.78, -0.56, 0.0, 0.0, 0.1], dtype=float)
+    q_high = q_low + np.array([0.1, 0.35, -0.45, -0.25, 0.0, 0.0, -0.1, 0.35, -0.45, -0.25, 0.0, 0.0], dtype=float)
+    a_app = np.linspace(0.0, 1.0, 80)[:, None]
+    a_lift = np.linspace(0.0, 1.0, 60)[:, None]
+    tapes = {
+        "approach": (1.0 - a_app) * q_home + a_app * q_low,
+        "descend": np.tile(q_low, (20, 1)),
+        "close": np.tile(q_low, (10, 1)),
+        "lift": (1.0 - a_lift) * q_low + a_lift * q_high,
+        "carry": (1.0 - a_lift) * q_high + a_lift * q_low,
+        "lower": np.tile(q_low, (10, 1)),
+        "release": np.tile(q_low, (10, 1)),
+        "retreat": np.tile(q_low, (10, 1)),
+        "home": np.tile(q_low, (10, 1)),
+    }
+    assert set(tapes) == set(PHASES)
+
+    ep = plan_handled_box_from_arrays(state0, tapes, seed=1)
+    assert ep["max_step_rad"] <= 0.0205 + 1e-6
+    with use_arm_layout("tabletop_parallel_v1"):
+        for p in ("descend", "close", "lift", "carry"):
+            max_span_err_mm = 0.0
+            max_dz_err_mm = 0.0
+            for qb, qp in zip(tapes[p], ep["tapes"][p]):
+                fL_b = forward_kinematics(qb[:5], "left").T_tcp[:3, 3]
+                fR_b = forward_kinematics(qb[6:11], "right").T_tcp[:3, 3]
+                fL_p = forward_kinematics(qp[:5], "left").T_tcp[:3, 3]
+                fR_p = forward_kinematics(qp[6:11], "right").T_tcp[:3, 3]
+                max_span_err_mm = max(
+                    max_span_err_mm,
+                    abs(float(np.linalg.norm(fR_p - fL_p) - np.linalg.norm(fR_b - fL_b))) * 1000.0,
+                )
+                max_dz_err_mm = max(
+                    max_dz_err_mm,
+                    abs(float((fR_p[2] - fL_p[2]) - (fR_b[2] - fL_b[2]))) * 1000.0,
+                )
+            assert max_span_err_mm < 0.20, f"{p}: span error {max_span_err_mm:.4f} mm >= 0.20 mm"
+            assert max_dz_err_mm < 0.20, f"{p}: dz error {max_dz_err_mm:.4f} mm >= 0.20 mm"
+
+
+def test_run_two_stage_factory_autobundle_kwargs_match_contract() -> None:
+    """Regression test: auto-bundle call in run_two_stage_factory.py matches build_factory_job_spec."""
+    import ast
+    import inspect
+    from bimanual_so101.factory.contracts import build_factory_job_spec
+
+    sig = inspect.signature(build_factory_job_spec)
+    allowed = set(sig.parameters.keys())
+    required = {
+        name for name, param in sig.parameters.items() if param.default is inspect.Parameter.empty
+    }
+    tree = ast.parse(TWO_STAGE_PY.read_text(encoding="utf-8"))
+    calls = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "build_factory_job_spec"
+    ]
+    assert len(calls) >= 1
+    for call in calls:
+        passed = {kw.arg for kw in call.keywords if kw.arg is not None}
+        unexpected = passed - allowed
+        missing = required - passed
+        assert not unexpected, f"Unexpected kwargs in build_factory_job_spec call: {unexpected}"
+        assert not missing, f"Missing required kwargs in build_factory_job_spec call: {missing}"
+
+
 def test_cosmos_portable_eval_locked40_contract() -> None:
     sys.path.insert(0, str(REPO_ROOT / "scripts"))
     try:

@@ -305,15 +305,98 @@ def spawn_owned_subprocess(
     return subprocess.Popen(list(cmd), **kwargs)
 
 
+def _collect_descendant_pids(root_pid: int, ppid_map: Mapping[int, int]) -> set[int]:
+    """Return strict descendant PIDs of ``root_pid`` from a ``{pid: ppid}`` snapshot."""
+    root = int(root_pid)
+    children_by_parent: dict[int, list[int]] = {}
+    for pid, ppid in ppid_map.items():
+        p_i, pp_i = int(pid), int(ppid)
+        if p_i <= 0 or p_i == pp_i:
+            continue
+        children_by_parent.setdefault(pp_i, []).append(p_i)
+    descendants: set[int] = set()
+    stack = list(children_by_parent.get(root, ()))
+    while stack:
+        cur = stack.pop()
+        if cur == root or cur in descendants:
+            continue
+        descendants.add(cur)
+        stack.extend(children_by_parent.get(cur, ()))
+    return descendants
+
+
+def _snapshot_windows_ppid_map() -> dict[int, int]:
+    """Snapshot Windows ``{pid: parent_pid}`` via Win32 Toolhelp32 (fail-closed on API errors)."""
+    if os.name != "nt":
+        raise RuntimeError("_snapshot_windows_ppid_map is Windows-only")
+    import ctypes
+    from ctypes import wintypes
+
+    th32cs_snapprocess = 0x00000002
+    invalid_handle_value = ctypes.c_void_p(-1).value
+
+    class _PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", wintypes.LONG),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", wintypes.WCHAR * 260),
+        ]
+
+    k32 = ctypes.windll.kernel32
+    snap = k32.CreateToolhelp32Snapshot(th32cs_snapprocess, 0)
+    if snap == invalid_handle_value or not snap:
+        raise RuntimeError("CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS) failed")
+    ppid_map: dict[int, int] = {}
+    try:
+        entry = _PROCESSENTRY32W()
+        entry.dwSize = ctypes.sizeof(_PROCESSENTRY32W)
+        ok = k32.Process32FirstW(snap, ctypes.byref(entry))
+        if not ok:
+            raise RuntimeError("Process32FirstW failed")
+        while ok:
+            ppid_map[int(entry.th32ProcessID)] = int(entry.th32ParentProcessID)
+            ok = k32.Process32NextW(snap, ctypes.byref(entry))
+    finally:
+        with contextlib.suppress(Exception):
+            k32.CloseHandle(snap)
+    return ppid_map
+
+
 def _reap_windows_owned_child(
     child: subprocess.Popen[Any],
     *,
     term_seconds: float = 5.0,
     kill_seconds: float = 3.0,
     runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+    ppid_snapshot_fn: Callable[[], Mapping[int, int]] | None = None,
 ) -> bool:
-    """Terminate ONLY ``child.pid``'s owned Windows tree (Job Object + taskkill fallback)."""
+    """Terminate ONLY ``child.pid``'s owned Windows tree and fail closed if exit is unverified.
+
+    When a Win32 Job Object is attached, terminates and closes the job, then verifies root
+    exit. When Job Object creation/assignment failed (``job is None``), snapshots the exact
+    owned descendant PID tree via Toolhelp32 BEFORE terminating, issues ``taskkill /T /F``
+    strictly against owned PIDs only (never unrelated apps), and polls until the root AND
+    every owned descendant are verified gone. Returns ``False`` if ownership snapshot or
+    descendant exit cannot be verified.
+    """
     job = getattr(child, "_so101_win_job", None)
+    snap_fn = _snapshot_windows_ppid_map if ppid_snapshot_fn is None else ppid_snapshot_fn
+    owned_pids: set[int] = {int(child.pid)}
+    snapshot_ok = False
+    if job is None:
+        try:
+            snap0 = snap_fn()
+            owned_pids |= _collect_descendant_pids(int(child.pid), snap0)
+            snapshot_ok = True
+        except Exception:
+            snapshot_ok = False
     try:
         if child.poll() is None:
             with contextlib.suppress(OSError):
@@ -324,21 +407,63 @@ def _reap_windows_owned_child(
             _terminate_and_close_windows_job(job)
             with contextlib.suppress(subprocess.TimeoutExpired):
                 child.wait(timeout=float(kill_seconds))
-        if child.poll() is None:
-            with contextlib.suppress(FileNotFoundError, subprocess.TimeoutExpired, OSError):
-                runner(
-                    _build_windows_taskkill_cmd(child.pid),
-                    capture_output=True,
-                    text=True,
-                    timeout=10.0,
-                    check=False,
-                )
-            with contextlib.suppress(subprocess.TimeoutExpired):
-                child.wait(timeout=float(kill_seconds))
+            if child.poll() is None:
+                with contextlib.suppress(FileNotFoundError, subprocess.TimeoutExpired, OSError):
+                    runner(
+                        _build_windows_taskkill_cmd(child.pid),
+                        capture_output=True,
+                        text=True,
+                        timeout=10.0,
+                        check=False,
+                    )
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    child.wait(timeout=float(kill_seconds))
+            return child.poll() is not None
+
+        # Job Object unavailable/failed: strictly scoped recursive owned-PID cleanup.
+        target_pids = sorted(owned_pids)
+        if child.poll() is None or snapshot_ok:
+            for pid in target_pids:
+                with contextlib.suppress(FileNotFoundError, subprocess.TimeoutExpired, OSError):
+                    runner(
+                        _build_windows_taskkill_cmd(pid),
+                        capture_output=True,
+                        text=True,
+                        timeout=10.0,
+                        check=False,
+                    )
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            child.wait(timeout=float(kill_seconds))
+        if not snapshot_ok:
+            # Cannot prove descendants exited without an initial ownership snapshot.
+            return False
+
+        deadline = time.monotonic() + float(kill_seconds)
+        while True:
+            try:
+                cur_map = snap_fn()
+            except Exception:
+                return False
+            # Capture any newly spawned owned descendants while root was still exiting.
+            owned_pids |= _collect_descendant_pids(int(child.pid), cur_map)
+            survivors = sorted(pid for pid in owned_pids if pid in cur_map)
+            if child.poll() is not None and not survivors:
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            for pid in survivors:
+                with contextlib.suppress(FileNotFoundError, subprocess.TimeoutExpired, OSError):
+                    runner(
+                        _build_windows_taskkill_cmd(pid),
+                        capture_output=True,
+                        text=True,
+                        timeout=5.0,
+                        check=False,
+                    )
+            time.sleep(0.05)
     finally:
         if job is not None:
             child._so101_win_job = None  # type: ignore[attr-defined]
-    return child.poll() is not None
 
 
 def reap_owned_child_group(
@@ -423,7 +548,11 @@ def _parse_nvidia_smi_compute_apps(
     my_pid: int,
     parent_pid: int,
 ) -> list[dict[str, Any]]:
-    """Parse ``nvidia-smi --query-compute-apps=pid,process_name,used_memory`` CSV safely."""
+    """Parse ``nvidia-smi --query-compute-apps=pid,process_name,used_memory`` CSV fail-closed.
+
+    Raises ``RuntimeError`` on any non-empty unparseable line so corrupted telemetry
+    blocks GPU admission rather than silently reporting zero conflicts.
+    """
     conflicts: list[dict[str, Any]] = []
     for raw_line in (stdout or "").splitlines():
         line = raw_line.strip()
@@ -431,14 +560,18 @@ def _parse_nvidia_smi_compute_apps(
             continue
         parts = [p.strip() for p in line.split(",")]
         if len(parts) < 2:
-            continue
+            raise RuntimeError(f"Unparseable nvidia-smi compute-apps line: {raw_line!r}")
         try:
             pid = int(parts[0])
-        except ValueError:
-            continue
+        except ValueError as exc:
+            raise RuntimeError(f"Non-integer PID in nvidia-smi compute-apps line: {raw_line!r}") from exc
+        if pid <= 0:
+            raise RuntimeError(f"Invalid PID in nvidia-smi compute-apps line: {raw_line!r}")
         if pid in (my_pid, parent_pid):
             continue
         proc_name = parts[1]
+        if not proc_name:
+            raise RuntimeError(f"Empty process name in nvidia-smi compute-apps line: {raw_line!r}")
         leaf = proc_name.replace("\\", "/").rsplit("/", 1)[-1].lower()
         if leaf in _WINDOWS_BENIGN_GPU_PROCESSES:
             continue
@@ -447,28 +580,43 @@ def _parse_nvidia_smi_compute_apps(
     return conflicts
 
 
+def _query_windows_gpu_conflicts(
+    *,
+    ps_runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+    my_pid: int | None = None,
+    parent_pid: int | None = None,
+) -> list[dict[str, Any]]:
+    """Fail-closed Windows GPU conflict scan using ``nvidia-smi --query-compute-apps``."""
+    try:
+        proc = ps_runner(
+            [
+                "nvidia-smi",
+                "--query-compute-apps=pid,process_name,used_memory",
+                "--format=csv,noheader,nounits",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5.0,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError) as exc:
+        raise RuntimeError(f"FAIL-CLOSED: nvidia-smi compute-apps telemetry failed: {type(exc).__name__}: {exc}") from exc
+    if proc.returncode != 0:
+        tail = (proc.stderr or proc.stdout or "").strip()[-240:]
+        raise RuntimeError(f"FAIL-CLOSED: nvidia-smi compute-apps exited {proc.returncode}: {tail}")
+    return _parse_nvidia_smi_compute_apps(
+        proc.stdout,
+        my_pid=os.getpid() if my_pid is None else int(my_pid),
+        parent_pid=os.getppid() if parent_pid is None else int(parent_pid),
+    )
+
+
 def detect_conflicting_gpu_training_processes(
     *,
     ps_runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
 ) -> list[dict[str, Any]]:
     """Read-only scan detecting active conflicting GPU training/compute processes."""
     if os.name == "nt":
-        try:
-            proc = ps_runner(
-                [
-                    "nvidia-smi",
-                    "--query-compute-apps=pid,process_name,used_memory",
-                    "--format=csv,noheader,nounits",
-                ],
-                capture_output=True,
-                text=True,
-                timeout=5.0,
-            )
-        except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
-            return []
-        if proc.returncode != 0:
-            return []
-        return _parse_nvidia_smi_compute_apps(proc.stdout, my_pid=os.getpid(), parent_pid=os.getppid())
+        return _query_windows_gpu_conflicts(ps_runner=ps_runner)
     try:
         proc = ps_runner(
             ["ps", "-eo", "pid,cmd"],

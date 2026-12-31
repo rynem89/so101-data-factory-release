@@ -73,6 +73,7 @@ def test_bimanual_cube_sort_multi_seed_workers_and_overrides_cpu() -> None:
         validate_task_scene_overrides("bimanual_cube_sort_v1", {"left_cube_xy_usd": [0.5, 0.0]})
 
 
+@pytest.mark.sim_deps
 def test_mimic_se3_retarget_adapter_and_blocked_contracts_cpu(tmp_path: Path) -> None:
     # 1. Exact SE(3) math identity & SLERP orthonormality.
     t_obj = np.eye(4, dtype=np.float64)

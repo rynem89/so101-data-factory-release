@@ -6,6 +6,7 @@ import pytest
 from bimanual_so101.policies import act_milestone as act
 
 
+@pytest.mark.sim_deps
 def test_explicit_verified_copy_cannot_replace_actual_torch_hub_cache(tmp_path, monkeypatch):
     torch = pytest.importorskip('torch')
     monkeypatch.setattr(torch.hub, '_hub_dir', None)

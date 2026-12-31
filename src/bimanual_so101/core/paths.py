@@ -3,7 +3,53 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
+import re
+from pathlib import Path, PurePosixPath
+
+_WIN_DRIVE_RE = re.compile(r"^[A-Za-z]:")
+
+
+def validate_portable_manifest_key(key: str) -> PurePosixPath:
+    """Validate a POSIX-style relative manifest key identically on Linux and Windows.
+
+    Rejects empty strings, NUL/control characters, backslashes, leading ``/`` or UNC
+    prefixes (``//server/...``), Windows drive letters (``C:...``), ``.`` / ``..``
+    segments, empty segments, and non-canonical relative forms.
+    """
+    if not isinstance(key, str) or not key:
+        raise ValueError(f"Manifest key must be a non-empty string, got {key!r}")
+    if "\x00" in key or any(ord(ch) < 32 or ord(ch) == 127 for ch in key):
+        raise ValueError(f"Manifest key contains control characters: {key!r}")
+    if "\\" in key:
+        raise ValueError(f"Manifest key must use POSIX forward slashes: {key!r}")
+    if key.startswith("/") or key.startswith("//"):
+        raise ValueError(f"Manifest key must be relative (no leading slash or UNC prefix): {key!r}")
+    if _WIN_DRIVE_RE.match(key):
+        raise ValueError(f"Manifest key must not include a Windows drive letter: {key!r}")
+    rel = PurePosixPath(key)
+    parts = key.split("/")
+    if rel.is_absolute() or any(p in ("", ".", "..") for p in parts) or ":" in parts[0]:
+        raise ValueError(f"Invalid relative manifest key: {key!r}")
+    if rel.as_posix() != key:
+        raise ValueError(f"Non-canonical manifest key: {key!r}")
+    return rel
+
+
+def resolve_safe_manifest_path(root: Path, key: str, *, require_file: bool = True) -> Path:
+    """Resolve a validated POSIX manifest key safely inside ``root`` (no symlinks or escape)."""
+    rel = validate_portable_manifest_key(key)
+    root_real = Path(os.path.realpath(root))
+    cur = root
+    for part in rel.parts:
+        cur = cur / part
+        if cur.is_symlink():
+            raise ValueError(f"Symlink component rejected in manifest path: {key!r}")
+    cand_real = Path(os.path.realpath(cur))
+    if not cand_real.is_relative_to(root_real):
+        raise ValueError(f"Manifest path escapes dataset root: {key!r}")
+    if require_file and not cur.is_file():
+        raise ValueError(f"Manifest payload file missing: {key!r}")
+    return cur
 
 # src/bimanual_so101/core/paths.py -> parents[3] is repository root
 REPO_ROOT: Path = Path(__file__).resolve().parents[3]
@@ -89,4 +135,6 @@ __all__ = [
     "SEED_SPLITS_JSON_PATH",
     "resolve_lerobot_python",
     "resolve_robot_usd_path",
+    "resolve_safe_manifest_path",
+    "validate_portable_manifest_key",
 ]
