@@ -396,6 +396,7 @@ def test_three_colors_and_two_distractors_yellow_rejected_cpu() -> None:
     assert art.scene_params["bin_colors_rgb"]==same_color_bin_rgb(art.scene_params["color_to_bin"])
 
 
+@pytest.mark.sim_deps
 def test_native_scene_builder_and_contact_bindings_cpu() -> None:
     ns3 = build_multicolor_sort_native_scene_cfg(enable_cameras=True, enable_contacts=True)
     assert ns3.task_id == MULTICOLOR_SORT_TASK_ID

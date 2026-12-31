@@ -318,6 +318,7 @@ class _FakeCamera:
         _ = (dt, force_recompute)
 
 
+@pytest.mark.sim_deps
 def test_run_stage2_batched_render_and_export_finalizes_task_override_on_cpu(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -464,6 +465,7 @@ def test_run_stage2_batched_render_and_export_finalizes_task_override_on_cpu(
     assert (out_dir / "dataset_manifest.json").is_file()
 
 
+@pytest.mark.sim_deps
 def test_run_stage1_batched_certification_writes_receipt_with_planned_t_max_on_cpu(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

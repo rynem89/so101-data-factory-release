@@ -191,6 +191,28 @@ def query_total_gpu_vram_mib_strict(
     return val
 
 
+def _configure_win32_job_apis(k32: Any) -> None:
+    """Apply explicit 64-bit ctypes argtypes/restype to Win32 Job Object & handle APIs."""
+    import ctypes
+    from ctypes import wintypes
+
+    if getattr(k32, "CreateJobObjectW", None) is not None:
+        k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+        k32.CreateJobObjectW.restype = wintypes.HANDLE
+    if getattr(k32, "SetInformationJobObject", None) is not None:
+        k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        k32.SetInformationJobObject.restype = wintypes.BOOL
+    if getattr(k32, "AssignProcessToJobObject", None) is not None:
+        k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        k32.AssignProcessToJobObject.restype = wintypes.BOOL
+    if getattr(k32, "TerminateJobObject", None) is not None:
+        k32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        k32.TerminateJobObject.restype = wintypes.BOOL
+    if getattr(k32, "CloseHandle", None) is not None:
+        k32.CloseHandle.argtypes = [wintypes.HANDLE]
+        k32.CloseHandle.restype = wintypes.BOOL
+
+
 def _create_windows_kill_on_close_job() -> Any | None:
     """Create a Win32 Job Object configured with KILL_ON_JOB_CLOSE (best-effort on Windows)."""
     if os.name != "nt":
@@ -198,6 +220,7 @@ def _create_windows_kill_on_close_job() -> Any | None:
     import ctypes
 
     k32 = ctypes.windll.kernel32
+    _configure_win32_job_apis(k32)
     job = k32.CreateJobObjectW(None, None)
     if not job:
         return None
@@ -249,22 +272,47 @@ def _assign_windows_job(job: Any, child: subprocess.Popen[Any]) -> bool:
         return False
     import ctypes
 
+    k32 = ctypes.windll.kernel32
+    _configure_win32_job_apis(k32)
     proc_handle = getattr(child, "_handle", None)
     if proc_handle is None:
         return False
-    return bool(ctypes.windll.kernel32.AssignProcessToJobObject(job, int(proc_handle)))
+    return bool(k32.AssignProcessToJobObject(job, int(proc_handle)))
 
 
-def _terminate_and_close_windows_job(job: Any) -> None:
+def _terminate_and_close_windows_job(job: Any, *, terminate: bool = True) -> None:
     if os.name != "nt" or not job:
         return
     import ctypes
 
     k32 = ctypes.windll.kernel32
-    with contextlib.suppress(Exception):
-        k32.TerminateJobObject(job, 1)
+    _configure_win32_job_apis(k32)
+    if terminate:
+        with contextlib.suppress(Exception):
+            k32.TerminateJobObject(job, 1)
     with contextlib.suppress(Exception):
         k32.CloseHandle(job)
+
+
+def close_owned_subprocess_resources(
+    child: subprocess.Popen[Any] | None,
+    *,
+    close_handle_fn: Callable[[Any], Any] | None = None,
+) -> bool:
+    """Explicitly release any attached Win32 Job Object handle even on normal exit."""
+    if child is None:
+        return False
+    job = getattr(child, "_so101_win_job", None)
+    if job is None:
+        return False
+    try:
+        if close_handle_fn is not None:
+            close_handle_fn(job)
+        else:
+            _terminate_and_close_windows_job(job, terminate=False)
+        return True
+    finally:
+        child._so101_win_job = None  # type: ignore[attr-defined]
 
 
 def _build_windows_taskkill_cmd(pid: int) -> list[str]:
@@ -464,6 +512,7 @@ def _reap_windows_owned_child(
     finally:
         if job is not None:
             child._so101_win_job = None  # type: ignore[attr-defined]
+        close_owned_subprocess_resources(child)
 
 
 def reap_owned_child_group(
@@ -552,6 +601,8 @@ def _parse_nvidia_smi_compute_apps(
 
     Raises ``RuntimeError`` on any non-empty unparseable line so corrupted telemetry
     blocks GPU admission rather than silently reporting zero conflicts.
+    Preserves ``used_memory_mib`` (float or ``None`` for ``[N/A]``) so WDDM classification
+    can distinguish verified graphics-only clients from real compute/CUDA processes.
     """
     conflicts: list[dict[str, Any]] = []
     for raw_line in (stdout or "").splitlines():
@@ -576,7 +627,161 @@ def _parse_nvidia_smi_compute_apps(
         if leaf in _WINDOWS_BENIGN_GPU_PROCESSES:
             continue
         mem_text = parts[2] if len(parts) >= 3 else ""
-        conflicts.append({"pid": pid, "cmd_preview": f"{proc_name} ({mem_text} MiB)".strip()[:200]})
+        mem_mib: float | None = None
+        if mem_text and mem_text.upper() not in ("[N/A]", "N/A", "NA", "[UNKNOWN ERROR]", "[INSUFFICIENT PERMISSIONS]"):
+            try:
+                val = float(mem_text)
+                if math.isfinite(val) and val >= 0.0:
+                    mem_mib = val
+            except ValueError as exc:
+                raise RuntimeError(f"Unparseable used_memory in nvidia-smi line: {raw_line!r}") from exc
+        conflicts.append(
+            {
+                "pid": pid,
+                "process_name": proc_name,
+                "used_memory_mib": mem_mib,
+                "cmd_preview": f"{proc_name} ({mem_text} MiB)".strip()[:200],
+            }
+        )
+    return conflicts
+
+
+def _query_windows_process_image_path(pid: int) -> str | None:
+    """Resolve Windows full executable image path via QueryFullProcessImageNameW (64-bit safe)."""
+    if os.name != "nt" or int(pid) <= 0:
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    k32 = ctypes.windll.kernel32
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.QueryFullProcessImageNameW.argtypes = [
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        wintypes.LPWSTR,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    k32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    k32.CloseHandle.restype = wintypes.BOOL
+
+    # PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+    h_proc = k32.OpenProcess(0x1000, False, int(pid))
+    if not h_proc:
+        return None
+    try:
+        buf_len = wintypes.DWORD(1024)
+        buf = ctypes.create_unicode_buffer(buf_len.value)
+        if not k32.QueryFullProcessImageNameW(h_proc, 0, buf, ctypes.byref(buf_len)):
+            return None
+        return buf.value
+    finally:
+        with contextlib.suppress(Exception):
+            k32.CloseHandle(h_proc)
+
+
+def _parse_windows_gpu_engine_counters(stdout: str) -> dict[int, dict[str, float]]:
+    """Parse ``Get-Counter '\\GPU Engine(*)\\Utilization Percentage'`` output by PID & engtype."""
+    import re as _re
+
+    pat = _re.compile(r"pid_(\d+)_.*?_engtype_([A-Za-z0-9]+).*?=([0-9eE.+-]+)")
+    result: dict[int, dict[str, float]] = {}
+    for raw_line in (stdout or "").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        m = pat.search(line)
+        if not m:
+            continue
+        pid = int(m.group(1))
+        eng = m.group(2).lower()
+        try:
+            util = float(m.group(3))
+        except ValueError:
+            continue
+        if not math.isfinite(util) or util < 0.0:
+            continue
+        eng_map = result.setdefault(pid, {})
+        eng_map[eng] = max(eng_map.get(eng, 0.0), util)
+    return result
+
+
+def _query_windows_gpu_engine_usage(
+    *,
+    runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> dict[int, dict[str, float]] | None:
+    """Query authoritative Windows GPU-Engine performance counters; return None on error."""
+    if os.name != "nt":
+        return None
+    ps_cmd = [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        r"(Get-Counter '\GPU Engine(*)\Utilization Percentage' -ErrorAction Stop).CounterSamples | "
+        r"ForEach-Object { $_.InstanceName + '=' + $_.CookedValue }",
+    ]
+    try:
+        proc = runner(ps_cmd, capture_output=True, text=True, timeout=8.0, check=False)
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return None
+    if proc.returncode != 0:
+        return None
+    parsed = _parse_windows_gpu_engine_counters(proc.stdout)
+    return parsed if parsed else None
+
+
+def _classify_windows_wddm_compute_apps(
+    entries: Sequence[Mapping[str, Any]],
+    *,
+    gpu_engines: Mapping[int, Mapping[str, float]] | None,
+    process_path_fn: Callable[[int], str | None] = _query_windows_process_image_path,
+) -> list[dict[str, Any]]:
+    """Classify Windows WDDM ``nvidia-smi`` entries without weakening fail-closed safety.
+
+    - Any entry with nonzero numeric ``used_memory_mib`` -> BLOCK (conflict).
+    - Any entry with ``used_memory_mib`` ``None`` (``[N/A]``) or ``0.0``:
+      * If ``gpu_engines`` is unavailable (``None``) -> BLOCK fail-closed.
+      * If the PID uses any ``compute*`` or ``cuda*`` engine -> BLOCK (conflict).
+      * Only if verified graphics-only (zero compute/CUDA engines) AND process identity is
+        either verified via ``process_path_fn`` or explicitly protected system UI
+        (``[Insufficient Permissions]`` / ``[Unknown Error]``) -> ignore as graphics-only.
+    """
+    conflicts: list[dict[str, Any]] = []
+    for raw in entries:
+        entry = dict(raw)
+        pid = int(entry["pid"])
+        mem_mib = entry.get("used_memory_mib")
+        if isinstance(mem_mib, (int, float)) and float(mem_mib) > 0.0:
+            entry["classification"] = "nonzero_compute_vram"
+            conflicts.append(entry)
+            continue
+        if gpu_engines is None:
+            entry["classification"] = "unverified_na_no_engine_counters"
+            conflicts.append(entry)
+            continue
+        pid_engines = gpu_engines.get(pid, {})
+        has_compute = any(
+            eng.startswith("compute") or eng.startswith("cuda")
+            for eng in pid_engines
+        )
+        if has_compute:
+            entry["classification"] = "active_compute_or_cuda_engine"
+            conflicts.append(entry)
+            continue
+        proc_name = str(entry.get("process_name", ""))
+        is_protected_ui = proc_name.strip().lower() in (
+            "[insufficient permissions]",
+            "[unknown error]",
+            "[not found]",
+        )
+        img_path = None if is_protected_ui else process_path_fn(pid)
+        if not is_protected_ui and not img_path and not pid_engines:
+            entry["classification"] = "unverified_na_no_identity_or_engine"
+            conflicts.append(entry)
+            continue
+        # Verified zero compute/CUDA engines (graphics/display/copy only) -> safe to skip.
     return conflicts
 
 
@@ -585,8 +790,10 @@ def _query_windows_gpu_conflicts(
     ps_runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
     my_pid: int | None = None,
     parent_pid: int | None = None,
+    gpu_engine_fn: Callable[[], Mapping[int, Mapping[str, float]] | None] | None = None,
+    process_path_fn: Callable[[int], str | None] = _query_windows_process_image_path,
 ) -> list[dict[str, Any]]:
-    """Fail-closed Windows GPU conflict scan using ``nvidia-smi --query-compute-apps``."""
+    """Fail-closed Windows GPU conflict scan using ``nvidia-smi`` + WDDM GPU-Engine counters."""
     try:
         proc = ps_runner(
             [
@@ -603,10 +810,29 @@ def _query_windows_gpu_conflicts(
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout or "").strip()[-240:]
         raise RuntimeError(f"FAIL-CLOSED: nvidia-smi compute-apps exited {proc.returncode}: {tail}")
-    return _parse_nvidia_smi_compute_apps(
+    raw_entries = _parse_nvidia_smi_compute_apps(
         proc.stdout,
         my_pid=os.getpid() if my_pid is None else int(my_pid),
         parent_pid=os.getppid() if parent_pid is None else int(parent_pid),
+    )
+    if not raw_entries:
+        return []
+    # Only query GPU Engine counters when there are [N/A] or 0 MiB entries needing WDDM classification.
+    needs_wddm = any(
+        e.get("used_memory_mib") is None or float(e.get("used_memory_mib") or 0.0) <= 0.0
+        for e in raw_entries
+    )
+    if not needs_wddm:
+        return raw_entries
+    eng_data = (
+        _query_windows_gpu_engine_usage(runner=ps_runner)
+        if gpu_engine_fn is None
+        else gpu_engine_fn()
+    )
+    return _classify_windows_wddm_compute_apps(
+        raw_entries,
+        gpu_engines=eng_data,
+        process_path_fn=process_path_fn,
     )
 
 
@@ -877,8 +1103,9 @@ def run_owned_gpu_subprocess(
             except Exception as exc:
                 primary_exc = exc
             finally:
-                # Reap owned PGID and verify post-idle release BEFORE releasing flock.
+                # Reap owned PGID and release attached Win32 Job Object handle before releasing flock.
                 cleaned = reap_owned_child_group(child)
+                close_owned_subprocess_resources(child)
                 result["pgid_reaped"] = cleaned
                 if require_idle_release:
                     try:

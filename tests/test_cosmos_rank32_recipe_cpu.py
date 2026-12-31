@@ -21,7 +21,7 @@ def test_inventory_rejects_symlink(tmp_path):
         pytest.skip("Symlink creation requires elevated privilege or Developer Mode on Windows")
     with pytest.raises(ValueError):r.checkpoint_inventory(p)
 
-@pytest.mark.sim_deps
+@pytest.mark.train_deps
 def test_actual_native_parser_and_sampler(tmp_path,monkeypatch):
     pytest.importorskip("lerobot")
     try:r.native_modules()

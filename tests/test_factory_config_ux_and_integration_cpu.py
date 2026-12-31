@@ -8,6 +8,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from bimanual_so101.core.paths import REPO_ROOT
 from bimanual_so101.factory import evaluate_factory_config, load_factory_config
 
@@ -95,6 +97,7 @@ def test_list_and_inspect_expose_configurable_presets_and_overrides() -> None:
     assert json.loads(p_bad.stdout)["status"] == "INVALID_INPUT"
 
 
+@pytest.mark.sim_deps
 def test_init_config_positive_and_negative_roundtrip_cpu(tmp_path: Path) -> None:
     # Positive 1: cube_stack_v1 YAML -> validate-config -> plan.
     stack_yaml = tmp_path / "custom_stack.yaml"
@@ -190,6 +193,7 @@ def test_init_config_positive_and_negative_roundtrip_cpu(tmp_path: Path) -> None
         assert not bad_out.exists(), f"case {idx} must not write file"
 
 
+@pytest.mark.sim_deps
 def test_cooperative_stack_hard_refused_in_two_stage_factory_and_native_scene_check(tmp_path: Path) -> None:
     p_two = _cli(CLI_TWO_STAGE, "--mode", "plan_only", "--task", "cooperative_stack_cpu_v0")
     assert p_two.returncode != 0
@@ -220,6 +224,7 @@ def test_cooperative_stack_hard_refused_in_two_stage_factory_and_native_scene_ch
     assert rep["native_scene_check"]["ok"] is False
 
 
+@pytest.mark.sim_deps
 def test_p0_custom_camera_poses_end_to_end_roundtrip_and_qualification_cpu(tmp_path: Path, monkeypatch) -> None:
     import pytest
 
@@ -421,6 +426,7 @@ def test_p0_custom_camera_poses_end_to_end_roundtrip_and_qualification_cpu(tmp_p
         load_and_verify_plan_bundles(tamp, expected_task_id="cube_stack_v1")
 
 
+@pytest.mark.sim_deps
 def test_p1_profile_env_count_early_rejection_and_custom_gpu_candidate_cpu(tmp_path: Path) -> None:
     # Exact audit repro: init-config rejects canonical_n1 with N=2/2 early (no file written).
     bad_n2 = tmp_path / "bad_canon_n2.yaml"

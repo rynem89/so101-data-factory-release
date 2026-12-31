@@ -242,6 +242,7 @@ def test_five_existing_task_statuses_preserved_and_native_coop_unqualified() -> 
     assert coop_native.qualification.gpu_render_qualified is False
 
 
+@pytest.mark.sim_deps
 def test_cooperative_stack_native_scene_builder_and_overrides() -> None:
     ns = build_task_native_scene_cfg(
         COOPERATIVE_STACK_NATIVE_TASK_ID,
@@ -901,6 +902,7 @@ def _build_valid_coop_native_receipt(tmp_path: Path) -> tuple[Path, Path, Path, 
     return rp, op, usd_p, receipt
 
 
+@pytest.mark.sim_deps
 def test_cooperative_native_cert_gate_and_cli_end_to_end(tmp_path: Path) -> None:
     rp, op, usd_p, receipt = _build_valid_coop_native_receipt(tmp_path)
     gate = validate_stage1_cert_gate(

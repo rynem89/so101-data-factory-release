@@ -44,6 +44,7 @@ def test_actual_public_training_anchors(actual):
     result[0]["anchor"]={"wrong":True}
     with pytest.raises(ValueError):measure_gate(result,anchors)
 
+@pytest.mark.sim_deps
 def test_native_saved_processor_and_mock_wire(actual):
     import torch
     bundle,anchors=actual

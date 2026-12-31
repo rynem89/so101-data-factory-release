@@ -4,17 +4,49 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 
 _WIN_DRIVE_RE = re.compile(r"^[A-Za-z]:")
+_WINDOWS_RESERVED_DEVICE_NAMES: frozenset[str] = frozenset(
+    {
+        "con",
+        "prn",
+        "aux",
+        "nul",
+        *(f"com{i}" for i in range(1, 10)),
+        *(f"lpt{i}" for i in range(1, 10)),
+    }
+)
+_FILE_ATTRIBUTE_REPARSE_POINT = 0x400
+
+
+def _is_symlink_or_reparse(path: Path) -> bool:
+    """Return True if ``path`` is a symlink, Windows junction, or NTFS reparse point."""
+    if path.is_symlink():
+        return True
+    is_junction = getattr(os.path, "isjunction", None)
+    if callable(is_junction):
+        try:
+            if is_junction(str(path)):
+                return True
+        except OSError:
+            pass
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return False
+    attrs = getattr(st, "st_file_attributes", 0)
+    return bool(attrs & _FILE_ATTRIBUTE_REPARSE_POINT)
 
 
 def validate_portable_manifest_key(key: str) -> PurePosixPath:
     """Validate a POSIX-style relative manifest key identically on Linux and Windows.
 
     Rejects empty strings, NUL/control characters, backslashes, leading ``/`` or UNC
-    prefixes (``//server/...``), Windows drive letters (``C:...``), ``.`` / ``..``
-    segments, empty segments, and non-canonical relative forms.
+    prefixes (``//server/...``), colons (drive letters & NTFS Alternate Data Streams),
+    trailing dots or spaces, Windows reserved device names (``CON``, ``NUL``, ``COM1``..),
+    ``.`` / ``..`` segments, empty segments, and non-canonical relative forms.
     """
     if not isinstance(key, str) or not key:
         raise ValueError(f"Manifest key must be a non-empty string, got {key!r}")
@@ -28,22 +60,46 @@ def validate_portable_manifest_key(key: str) -> PurePosixPath:
         raise ValueError(f"Manifest key must not include a Windows drive letter: {key!r}")
     rel = PurePosixPath(key)
     parts = key.split("/")
-    if rel.is_absolute() or any(p in ("", ".", "..") for p in parts) or ":" in parts[0]:
+    if rel.is_absolute() or any(p in ("", ".", "..") for p in parts):
         raise ValueError(f"Invalid relative manifest key: {key!r}")
+    for part in parts:
+        if ":" in part:
+            raise ValueError(f"Colon rejected in manifest path component (ADS/drive): {key!r}")
+        if part.endswith(".") or part.endswith(" "):
+            raise ValueError(f"Trailing dot or space rejected in manifest component: {key!r}")
+        stem = part.split(".", 1)[0].lower()
+        if stem in _WINDOWS_RESERVED_DEVICE_NAMES:
+            raise ValueError(f"Windows reserved device name rejected in manifest key: {key!r}")
     if rel.as_posix() != key:
         raise ValueError(f"Non-canonical manifest key: {key!r}")
     return rel
 
 
+def validate_portable_manifest_keys(keys: Iterable[str]) -> list[PurePosixPath]:
+    """Validate every manifest key and reject case-folded duplicate payload identities."""
+    seen: dict[str, str] = {}
+    out: list[PurePosixPath] = []
+    for raw in keys:
+        rel = validate_portable_manifest_key(raw)
+        folded = raw.casefold()
+        if folded in seen:
+            raise ValueError(
+                f"Case-colliding duplicate manifest keys rejected: {seen[folded]!r} vs {raw!r}"
+            )
+        seen[folded] = raw
+        out.append(rel)
+    return out
+
+
 def resolve_safe_manifest_path(root: Path, key: str, *, require_file: bool = True) -> Path:
-    """Resolve a validated POSIX manifest key safely inside ``root`` (no symlinks or escape)."""
+    """Resolve a validated POSIX manifest key safely inside ``root`` (no symlinks/reparse/escape)."""
     rel = validate_portable_manifest_key(key)
     root_real = Path(os.path.realpath(root))
     cur = root
     for part in rel.parts:
         cur = cur / part
-        if cur.is_symlink():
-            raise ValueError(f"Symlink component rejected in manifest path: {key!r}")
+        if _is_symlink_or_reparse(cur):
+            raise ValueError(f"Symlink/reparse point rejected in manifest path: {key!r}")
     cand_real = Path(os.path.realpath(cur))
     if not cand_real.is_relative_to(root_real):
         raise ValueError(f"Manifest path escapes dataset root: {key!r}")
@@ -137,4 +193,5 @@ __all__ = [
     "resolve_robot_usd_path",
     "resolve_safe_manifest_path",
     "validate_portable_manifest_key",
+    "validate_portable_manifest_keys",
 ]

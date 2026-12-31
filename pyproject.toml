@@ -102,6 +102,7 @@ addopts = "-ra"
 markers = [
     "unit: isolated CPU-only unit test (no GPU, no simulator)",
     "cpu_slow: slower pure-CPU planning/MILP test",
-    "sim_deps: requires optional simulation/training environment deps (isaaclab, pxr, torch, or lerobot)",
+    "sim_deps: requires optional simulation environment deps (isaaclab, pxr, torch, or native scene builder)",
+    "train_deps: requires optional training environment deps (lerobot, torchcodec)",
     "sim_required: requires Isaac Lab 3.1 / OVPhysX / OVRTX runtime and local robot USD",
 ]

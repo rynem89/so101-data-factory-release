@@ -1308,10 +1308,29 @@ def cosmos_external_group_server(cmd, *, host, port, ready_timeout_s, expected_p
         if proc.poll() is None:
             raise RuntimeError("Owned policy server not reaped")
 
-def require_cosmos_external_owner(lock_path):
+def require_cosmos_external_owner(lock_path, *, ppid_snapshot_fn=None):
     from bimanual_so101.core.file_lock import is_file_locked
 
-    if int(os.environ.get("COSMOS_DEV4_OWNER_PID","-1"))!=os.getppid() or (os.name != "nt" and os.getpgrp()!=os.getpid()):
+    owner_pid = int(os.environ.get("COSMOS_DEV4_OWNER_PID", "-1"))
+    if os.name == "nt":
+        # On Windows, uv venvlauncher.exe can interpose a shim between owner and child.
+        valid_owners = {os.getppid()}
+        try:
+            from bimanual_so101.sim.gpu_guard import _snapshot_windows_ppid_map
+
+            snap = _snapshot_windows_ppid_map() if ppid_snapshot_fn is None else ppid_snapshot_fn()
+            cur = os.getppid()
+            for _ in range(3):
+                if cur in valid_owners and cur in snap:
+                    nxt = int(snap[cur])
+                    if nxt > 0 and nxt != cur:
+                        valid_owners.add(nxt)
+                        cur = nxt
+        except Exception:
+            pass
+        if owner_pid not in valid_owners:
+            raise RuntimeError("Expected direct externally owned evaluator process group")
+    elif owner_pid != os.getppid() or os.getpgrp() != os.getpid():
         raise RuntimeError("Expected direct externally owned evaluator process group")
     if not is_file_locked(lock_path):
         raise RuntimeError("External exclusive GPU lock is not held")

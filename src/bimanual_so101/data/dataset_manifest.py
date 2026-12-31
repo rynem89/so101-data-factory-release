@@ -26,9 +26,9 @@ def strict_json(path):
 def load_dataset_manifest(manifest,expected_sha256):
     p=Path(manifest);require(p.is_file() and not p.is_symlink(),'manifest must be regular file');require(isinstance(expected_sha256,str) and re.fullmatch(r'[0-9a-f]{64}',expected_sha256) and sha(p)==expected_sha256,'trusted manifest digest mismatch')
     obj=strict_json(p);require(isinstance(obj,dict) and bool(obj),'nonempty payload manifest')
+    from bimanual_so101.core.paths import validate_portable_manifest_keys
+    validate_portable_manifest_keys(obj.keys())
     for k,v in obj.items():
-        from bimanual_so101.core.paths import validate_portable_manifest_key
-        validate_portable_manifest_key(k)
         require(isinstance(v,str) and re.fullmatch(r'[0-9a-f]{64}',v),f'invalid manifest entry {k!r}')
     return obj
 

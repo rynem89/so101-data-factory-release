@@ -88,6 +88,7 @@ def test_seed_only_supported_for_handover():
     with pytest.raises(ValueError,match="Valid nonnegative"):m.preview_layout(N(task="cooperative_stack_bimanual_v1",seed=-1))
 
 @pytest.mark.parametrize("fail", [None,"object_pose","physics"])
+@pytest.mark.sim_deps
 def test_actual_reset_adapter_with_cpu_writer_fixture(fail):
     import torch
     from bimanual_so101.core.task_contract import NATIVE_ARM_JOINT_NAMES

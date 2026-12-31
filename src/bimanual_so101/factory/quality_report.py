@@ -69,14 +69,18 @@ def scan_decoded_rgb(path: Path, width: int, height: int, expected_frames: int, 
     """
     import numpy as np
     from bimanual_so101.data.lerobot_v3_exporter import verify_mp4_container
-    from bimanual_so101.sim.gpu_guard import reap_owned_child_group, spawn_owned_subprocess
+    from bimanual_so101.sim.gpu_guard import (
+        close_owned_subprocess_resources,
+        reap_owned_child_group,
+        spawn_owned_subprocess,
+    )
 
     require(width > 0 and height > 0 and 0 < expected_frames <= 100000 and 0 < fps <= 240, 'invalid video contract')
     require(timeout_s > 0, 'timeout_s must be positive')
     pts = verify_mp4_container(path, expected_frames=expected_frames, expected_width=width, expected_height=height, expected_fps=fps) if cmd_override is None else {'max_pts_err_s': 0.0}
     cmd = cmd_override if cmd_override is not None else [
         'ffmpeg', '-v', 'error', '-nostdin', '-threads', '1', '-filter_threads', '1',
-        '-i', str(path), '-map', '0:v:0', '-an', '-sn', '-dn', '-vsync', '0',
+        '-i', str(path), '-map', '0:v:0', '-an', '-sn', '-dn', '-fps_mode', 'passthrough',
         '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-',
     ]
     proc = spawn_owned_subprocess(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -122,12 +126,14 @@ def scan_decoded_rgb(path: Path, width: int, height: int, expected_frames: int, 
             proc.stdout.close()
         if proc.poll() is None:
             reap_owned_child_group(proc, term_seconds=1.5, kill_seconds=1.5)
+        close_owned_subprocess_resources(proc)
     return {'frames': frames, 'black_frames': black, 'min_rgb_mean': min_mean, 'longest_bitwise_equal_frames': longest, 'longest_bitwise_equal_seconds': max(0, longest - 1) / fps, 'frozen_ge_1s': longest - 1 >= fps, 'max_pts_err_s': pts['max_pts_err_s']}
 
 
 def safe_manifest(root, manifest, export_summary):
-    from bimanual_so101.core.paths import resolve_safe_manifest_path
+    from bimanual_so101.core.paths import resolve_safe_manifest_path, validate_portable_manifest_keys
     from bimanual_so101.data.clean100_manifest import verify_dataset_sha256
+    validate_portable_manifest_keys(manifest.keys())
     for rel, digest in manifest.items():
         require(isinstance(digest, str) and len(digest) == 64, 'invalid payload manifest hash')
         resolve_safe_manifest_path(root, rel, require_file=True)

@@ -2,7 +2,7 @@
 
 > [← Back to README](../README.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md) · [Training Recipes](TRAINING_RECIPES.md) · [Factory CLI](FACTORY_CLI.md)
 
-**Eval Studio v3.1** (`src/bimanual_so101/studio/`) is a zero-Node.js, zero-external-dependency, strictly **read-only** web dashboard built right into the SO-101 Data Factory. Ships preloaded with verified `locked40` benchmark records (including **all 40 per-seed outcomes** and **structured `training_recipe` provenance cards**) for **Cosmos3-Edge R32**, **Diffusion H32**, **SmolVLA 32K/48K/16K**, **ACT Adaptive v2**, and **X-VLA 3K**.
+**Eval Studio v3.1** (`src/bimanual_so101/studio/`) is a zero-Node.js, zero-external-dependency, strictly **read-only** web dashboard built right into the SO-101 Data Factory. Ships preloaded with **12** verified `locked40` benchmark records across **Cosmos3-Edge R32**, **Diffusion H32**, **SmolVLA 32K/48K/16K**, **ACT Adaptive v2**, and **X-VLA v4 (`3K`/`8K`; `v5` PowerEMA `12K`/`16K` in progress / held)**. **8 of 12** records include **both full 40-seed outcome chips and structured `training_recipe` provenance cards** (while **4** historical Diffusion/legacy ACT records are summary-only / partial: `act_032000` has 40-seed chips without a recipe card; Diffusion `12.5K`/`16K`/`32K` have recipe cards without per-seed chips).
 
 ## Quick Launch
 

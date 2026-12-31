@@ -19,7 +19,7 @@ All results are **simulation only** on **Isaac Lab 3.1.0 + Newton 1.9.0** (`OVPh
 - **Diffusion H32 EMA (`28/40` RW, `28/40` Strict1050):** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
 - **SmolVLA 32K EMA (`26/40` RW, `25/40` Strict1050):** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)
 - **ACT Adaptive v2 EMA (`20/40` RW, `18/40` Strict1050):** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
-- **X-VLA (`auto`):** `v4 8K` baseline `locked40` (`21/40` RW / `19/40` Strict1050, `0` guards, `67.11 ms`); **in progress / held pending `v5 EMA` `8K/12K` evaluation** (no HF weights published yet).
+- **X-VLA (`auto`):** `v4 8K` baseline `locked40` (`21/40` RW / `19/40` Strict1050, `0` guards, `67.11 ms`); **`v5` PowerEMA `12K` (`24/40` RW/Strict) & `16K` in progress / held** (no HF weights published yet).
 
 ## Platform Status
 - **Ubuntu Linux (RTX 5090 32 GB):** Verified baseline.

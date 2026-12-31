@@ -54,7 +54,7 @@ uv pip install "peft>=0.14.0" && uv pip install -e .
 hf auth login   # needed for private HF repos or pretrained base weights
 ```
 
-Verify: `python -c "import lerobot, torch, peft; print(lerobot.__version__, torch.__version__)"` and `python scripts/check_env.py` (includes a synthetic `480×480@20` H.264 encode/decode probe). On **Windows 11**, upstream TorchCodec requires **FFmpeg 9.1 Full Shared** (or FFmpeg 4–9 Full Shared) DLLs on `PATH` — NOT Essentials. If shared DLLs are unavailable, pass `--video-backend pyav` to `factory.py train --model act` (or `--dataset.video_backend=pyav` for SmolVLA/Diffusion).
+Verify: `python -c "import lerobot, torch, peft; print(lerobot.__version__, torch.__version__)"` and `python scripts/check_env.py` (includes a synthetic `480×480@20` H.264 encode/decode probe). On **Windows 11**, upstream TorchCodec requires **FFmpeg 9.1 Full Shared** (or FFmpeg 4–9 Full Shared) DLLs (`avcodec-*.dll`, `avformat-*.dll`, `avutil-*.dll`) **FIRST on `PATH`** ahead of any Essentials build — run `scripts\check_env.py` in **both** `.venv-cpu` and `.venv-train` (see [Windows 11 Laptop Qualification Guide](WINDOWS11_LAPTOP_QUALIFICATION.md#1-driver-long-paths--prerequisite-check)). If shared DLLs are unavailable, pass `--video-backend pyav` to `factory.py train --model act` (or `--dataset.video_backend=pyav` for SmolVLA/Diffusion).
 
 ---
 

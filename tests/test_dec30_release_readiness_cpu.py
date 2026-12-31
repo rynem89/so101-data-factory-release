@@ -552,6 +552,7 @@ def _make_synth_adaptive_checkpoint(
     return ck_dir, sha256_file(rcpt_p)
 
 
+@pytest.mark.sim_deps
 def test_act_adaptive_module_selection_resume_and_eval_dispatch(tmp_path: Path) -> None:
     import torch
 

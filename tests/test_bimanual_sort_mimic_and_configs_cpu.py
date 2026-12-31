@@ -129,6 +129,7 @@ def test_mimic_se3_retarget_adapter_and_blocked_contracts_cpu(tmp_path: Path) ->
     assert "add_uniform_noise_to_pose" in probe["pose_utils_missing_attrs"]
 
 
+@pytest.mark.sim_deps
 def test_example_yaml_configs_and_negative_config_probes_cpu(tmp_path: Path) -> None:
     expected_yamls = (
         "cube_handover_canonical.yaml",

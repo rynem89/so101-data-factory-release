@@ -617,6 +617,7 @@ def test_stage2_encode_export_and_composite_cpu() -> None:
         benchmark_factory_composite_cpu(task_id="cube_handover_v1", seeds=(995400,), resolution_hw=(64, 64))
 
 
+@pytest.mark.sim_deps
 def test_training_ceiling_cpu_positive_and_negatives(monkeypatch: pytest.MonkeyPatch) -> None:
     rec = benchmark_training_ceiling_cpu(
         effective_batch_size=8,

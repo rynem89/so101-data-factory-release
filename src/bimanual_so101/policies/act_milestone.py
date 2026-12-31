@@ -296,7 +296,7 @@ def verify_act_checkpoint(
     if expected_batch is not None:
         _req(batch == int(expected_batch), f"Checkpoint batch mismatch: {batch} != {expected_batch}")
 
-    actual_files = {str(f.relative_to(ck)) for f in ck.rglob("*") if f.is_file() or f.is_symlink()}
+    actual_files = {f.relative_to(ck).as_posix() for f in ck.rglob("*") if f.is_file() or f.is_symlink()}
     _req(
         actual_files == (ACT_CHECKPOINT_FILES | {"checkpoint_receipt.json"}),
         f"Unexpected checkpoint file set: {sorted(actual_files)}",
@@ -935,7 +935,7 @@ def run_act_milestone_worker(
         "Strict native reload prediction mismatch",
     )
 
-    files = {str(f.relative_to(tmp_dir)): sha256_file(f) for f in sorted(tmp_dir.rglob("*")) if f.is_file()}
+    files = {f.relative_to(tmp_dir).as_posix(): sha256_file(f) for f in sorted(tmp_dir.rglob("*")) if f.is_file()}
     _req(set(files.keys()) == ACT_CHECKPOINT_FILES, f"Unexpected saved files: {sorted(files)}")
     next_ids = rows[int(target_step) * int(batch_size) :].tolist()
     ckpt_receipt = {

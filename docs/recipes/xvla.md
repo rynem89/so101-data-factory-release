@@ -71,6 +71,6 @@ lerobot-train \
 | `dev4` (`stage16k`) | `256K` draws | `1/4` | `1/4` | Verified development gate |
 | **`locked40` (`v4 stage3k`)** | **`48K` draws** | **`16/40` (`10/20 · 6/20`)** | **`13/40`** | Verified baseline (`57.64 ms` mean, `17,347 MiB` eval VRAM) |
 | **`locked40` (`v4 stage8k`)** | **`128K` draws** | **`21/40` (`10/20 · 11/20`)** | **`19/40` (`9/20 · 10/20`)** | **`v4` baseline (`0` guards, `67.11 ms` mean, `17,698 MiB` eval VRAM; `17` OOB scalars: `4` in `H=8`, `13` tail on `left_joint_3`)** |
-| **`v5 EMA` (`8K/12K`)** | `128K–192K` draws | *In progress / held* | *In progress / held* | *Weights held pending `v5 EMA` evaluation* |
+| **`v5 PowerEMA` (`12K` / `16K`)** | `192K–256K` draws | `12K`: `24/40` *(in progress / held)* | `12K`: `24/40` *(in progress / held)* | *`v5 PowerEMA` `12K` (`24/40` RW/Strict) & `16K` in progress; weights held pending final eval* |
 
 > ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →

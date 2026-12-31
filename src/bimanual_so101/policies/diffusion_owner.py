@@ -48,7 +48,7 @@ def sha256_file(path: str | Path) -> str:
 def checkpoint_file_inventory(ckpt_dir: str | Path) -> dict[str, str]:
     root = Path(ckpt_dir).expanduser().resolve()
     return {
-        str(f.relative_to(root)): sha256_file(f)
+        f.relative_to(root).as_posix(): sha256_file(f)
         for f in sorted(root.rglob("*"))
         if f.is_file() and not f.is_symlink()
     }

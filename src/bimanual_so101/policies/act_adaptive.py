@@ -806,7 +806,7 @@ def verify_act_adaptive_checkpoint(
     if expected_kernel_mode is not None:
         _req(km == str(expected_kernel_mode), f"kernel_mode mismatch: {km} != {expected_kernel_mode}")
 
-    actual_files = {str(f.relative_to(ck)) for f in ck.rglob("*") if f.is_file() or f.is_symlink()}
+    actual_files = {f.relative_to(ck).as_posix() for f in ck.rglob("*") if f.is_file() or f.is_symlink()}
     _req(
         actual_files == (ACT_ADAPTIVE_CHECKPOINT_FILES | {"checkpoint_receipt.json"}),
         f"Adaptive checkpoint file set mismatch in {ck}: {sorted(actual_files)}",
@@ -1052,7 +1052,7 @@ def save_and_verify_act_adaptive_checkpoint(
         if device.type == "cuda":
             torch.cuda.empty_cache()
 
-        files = {str(f.relative_to(tmp)): sha256_file(f) for f in sorted(tmp.rglob("*")) if f.is_file()}
+        files = {f.relative_to(tmp).as_posix(): sha256_file(f) for f in sorted(tmp.rglob("*")) if f.is_file()}
         _req(set(files) == ACT_ADAPTIVE_CHECKPOINT_FILES, f"Unexpected checkpoint file set: {sorted(files)}")
 
         receipt = {

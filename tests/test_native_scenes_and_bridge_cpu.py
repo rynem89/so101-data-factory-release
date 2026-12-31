@@ -404,6 +404,7 @@ def _build_synthetic_multi_object_fixture(
     }
 
 
+@pytest.mark.sim_deps
 def test_native_scene_builders_cpu() -> None:
     # 1. Canonical cube_handover_v1 stays qualified; custom resolution revokes canonical flag.
     ho_canon = build_task_native_scene_cfg("cube_handover_v1", num_envs=1, enable_cameras=True, enable_contacts=True)

@@ -271,14 +271,46 @@ def _read_proc_meminfo_mib() -> tuple[float | None, float | None]:
     return total_mib, avail_mib
 
 
-def _read_windows_peak_rss_mib(*, kernel32: Any = None, psapi: Any = None) -> float:
-    """Measure peak working-set / Job Object memory in MiB on native Windows via ctypes."""
+def _configure_win32_memory_apis(k32: Any, ps: Any, pmc_cls: type[Any]) -> None:
+    """Apply explicit 64-bit Win32 ctypes argtypes/restype so HANDLEs are never truncated."""
     import ctypes
+    import types
+    from ctypes import wintypes
+
+    def _bind(fn: Any, argtypes: list[Any], restype: Any) -> None:
+        if fn is None or (os.name != "nt" and isinstance(fn, types.MethodType)):
+            return
+        fn.argtypes = argtypes
+        fn.restype = restype
+
+    _bind(getattr(k32, "GetCurrentProcess", None), [], wintypes.HANDLE)
+    _bind(
+        getattr(ps, "GetProcessMemoryInfo", None),
+        [wintypes.HANDLE, ctypes.POINTER(pmc_cls), wintypes.DWORD],
+        wintypes.BOOL,
+    )
+    _bind(
+        getattr(k32, "QueryInformationJobObject", None),
+        [
+            wintypes.HANDLE,
+            ctypes.c_int,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD),
+        ],
+        wintypes.BOOL,
+    )
+
+
+def _read_windows_memory_breakdown(*, kernel32: Any = None, psapi: Any = None) -> dict[str, float | None]:
+    """Return separated physical working set and Job Object commit peaks in MiB on Windows."""
+    import ctypes
+    from ctypes import wintypes
 
     class _PROCESS_MEMORY_COUNTERS(ctypes.Structure):
         _fields_ = [
-            ("cb", ctypes.c_uint32),
-            ("PageFaultCount", ctypes.c_uint32),
+            ("cb", wintypes.DWORD),
+            ("PageFaultCount", wintypes.DWORD),
             ("PeakWorkingSetSize", ctypes.c_size_t),
             ("WorkingSetSize", ctypes.c_size_t),
             ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
@@ -324,23 +356,38 @@ def _read_windows_peak_rss_mib(*, kernel32: Any = None, psapi: Any = None) -> fl
 
     k32 = kernel32 if kernel32 is not None else ctypes.windll.kernel32
     ps = psapi if psapi is not None else ctypes.windll.psapi
+    _configure_win32_memory_apis(k32, ps, _PROCESS_MEMORY_COUNTERS)
 
     pmc = _PROCESS_MEMORY_COUNTERS()
     pmc.cb = ctypes.sizeof(_PROCESS_MEMORY_COUNTERS)
     proc_handle = k32.GetCurrentProcess()
     if not ps.GetProcessMemoryInfo(proc_handle, ctypes.byref(pmc), pmc.cb):
         raise RuntimeError("Win32 GetProcessMemoryInfo failed while measuring peak working set")
-    peak_bytes = int(pmc.PeakWorkingSetSize)
+    working_set_bytes = int(pmc.PeakWorkingSetSize)
+    job_commit_bytes: int | None = None
+    proc_commit_bytes: int | None = None
 
-    # Also capture peak child-tree memory when running inside a Win32 Job Object (info class 9).
     jinfo = _JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
     with contextlib.suppress(Exception):
         if k32.QueryInformationJobObject(None, 9, ctypes.byref(jinfo), ctypes.sizeof(jinfo), None):
-            job_peak = max(int(jinfo.PeakJobMemoryUsed), int(jinfo.PeakProcessMemoryUsed))
-            if job_peak > peak_bytes:
-                peak_bytes = job_peak
+            job_commit_bytes = int(jinfo.PeakJobMemoryUsed)
+            proc_commit_bytes = int(jinfo.PeakProcessMemoryUsed)
 
-    return round(float(peak_bytes) / (1024.0 * 1024.0), 2)
+    mib = 1024.0 * 1024.0
+    ws_mib = round(float(working_set_bytes) / mib, 2)
+    job_mib = round(float(job_commit_bytes) / mib, 2) if job_commit_bytes is not None else None
+    proc_mib = round(float(proc_commit_bytes) / mib, 2) if proc_commit_bytes is not None else None
+    effective_mib = max(v for v in (ws_mib, job_mib, proc_mib) if v is not None)
+    return {
+        "peak_working_set_mib": ws_mib,
+        "job_peak_commit_mib": job_mib,
+        "process_peak_commit_mib": proc_mib,
+        "effective_peak_mib": effective_mib,
+    }
+
+
+def _read_windows_peak_rss_mib(*, kernel32: Any = None, psapi: Any = None) -> float:
+    return float(_read_windows_memory_breakdown(kernel32=kernel32, psapi=psapi)["effective_peak_mib"])
 
 
 def read_process_peak_rss_mib() -> float:

@@ -20,11 +20,20 @@ Get-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name
 winget install --id astral-sh.uv -e
 # Install FFmpeg 9.1 FULL SHARED (NOT Essentials!) so avcodec/avformat/avutil DLLs are on PATH for TorchCodec:
 winget install --id Gyan.FFmpeg.Shared -e
-# Verify shared DLLs and synthetic 480x480@20 encode/decode after opening a new PowerShell window:
+
+# Put Gyan.FFmpeg.Shared\bin FIRST on PATH ahead of any Essentials build (current shell):
+$sharedBin = (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Recurse -Filter "avcodec-*.dll" -ErrorAction SilentlyContinue | Select-Object -First 1).DirectoryName
+if ($sharedBin) { $env:PATH = "$sharedBin;$env:PATH" }
+# Optional persistent User PATH prepend (restart terminal afterwards):
+# [Environment]::SetEnvironmentVariable("Path", "$sharedBin;" + [Environment]::GetEnvironmentVariable("Path", "User"), "User")
+
+# Confirm Full Shared wins PATH precedence and passes check_env.py in BOTH .venv-cpu and .venv-train:
 where.exe ffmpeg
+.\.venv-cpu\Scripts\python.exe scripts\check_env.py
+.\.venv-train\Scripts\python.exe scripts\check_env.py
 ```
 
-> **FFmpeg Full Shared vs. Essentials:** Upstream TorchCodec requires FFmpeg 4–9 **Full Shared** builds exposing `avcodec-*.dll`, `avformat-*.dll`, and `avutil-*.dll` on `PATH` (`Gyan.FFmpeg.Shared`). Essentials builds lack these DLLs. `scripts\check_env.py` probes both DLL discovery and a synthetic `480×480@20` encode/decode cycle. If TorchCodec DLL loading fails, pass **`--video-backend pyav`** (ACT) or **`--dataset.video_backend=pyav`** (SmolVLA).
+> **FFmpeg Full Shared vs. Essentials:** Upstream TorchCodec requires FFmpeg 4–9 **Full Shared** builds exposing `avcodec-*.dll`, `avformat-*.dll`, and `avutil-*.dll` **first on `PATH`** (`Gyan.FFmpeg.Shared`). Essentials builds lack these DLLs. `scripts\check_env.py` probes both DLL discovery and a synthetic `480×480@20` encode/decode cycle (and fails `ok: false` if a required decode or driver check fails). If TorchCodec DLL loading fails, pass **`--video-backend pyav`** (ACT) or **`--dataset.video_backend=pyav`** (SmolVLA).
 
 If `LongPathsEnabled` is `0`, enable it in an elevated PowerShell:
 `Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1`
@@ -56,6 +65,22 @@ uv --no-config pip install --python .\.venv-sim\Scripts\python.exe --index-strat
 # 3) Training environment (.venv-train — cu132 / torch==2.15.0)
 uv venv --python 3.12 .venv-train
 uv --no-config pip install --python .\.venv-train\Scripts\python.exe --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cu132 -r configs\requirements-lerobot.txt "torch==2.15.0+cu132" "torchvision==0.29.2+cu132" -e .
+
+# Optional: install pytest inside .venv-sim and .venv-train to run the 3-tier test suite
+uv --no-config pip install --python .\.venv-sim\Scripts\python.exe pytest
+uv --no-config pip install --python .\.venv-train\Scripts\python.exe pytest
+```
+
+**3-Tier Pure-CPU Test Split (`CUDA_VISIBLE_DEVICES=""`):**
+
+```powershell
+$env:PYTHONPATH = "$PWD\src;$PWD"
+$env:CUDA_VISIBLE_DEVICES = ""
+$env:HF_HUB_OFFLINE = "1"
+$env:TRANSFORMERS_OFFLINE = "1"
+.\.venv-cpu\Scripts\pytest.exe -q -m "not sim_deps and not train_deps"
+.\.venv-sim\Scripts\pytest.exe -q -m sim_deps
+.\.venv-train\Scripts\pytest.exe -q -m train_deps
 ```
 
 **Verify real CUDA compute (clear `CUDA_VISIBLE_DEVICES` before GPU work):**

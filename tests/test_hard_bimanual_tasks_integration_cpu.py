@@ -203,6 +203,7 @@ def _base_stage1_receipt(
         ),
     ],
 )
+@pytest.mark.sim_deps
 def test_both_retained_rigid_tasks_validate_plan_bridge_pipeline_cpu(
     tmp_path: Path,
     task_id: str,

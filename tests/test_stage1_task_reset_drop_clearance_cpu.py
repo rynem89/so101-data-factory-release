@@ -269,6 +269,7 @@ def _cached_sort_cases(tmp_path_factory: pytest.TempPathFactory) -> list[dict[st
         ("bad_settle_ticks", 0.0, 0.0),
     ],
 )
+@pytest.mark.sim_deps
 def test_run_stage1_task_batched_certification_reset_drop_and_fail_closed_mock_cpu(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

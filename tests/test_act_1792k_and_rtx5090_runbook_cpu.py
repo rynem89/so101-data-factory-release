@@ -175,6 +175,7 @@ def test_rtx5090_runbook_shas_and_fresh_seeds() -> None:
     assert chk["conflicts"] == []
 
 
+@pytest.mark.sim_deps
 def test_rtx5090_runbook_cpu_plan_only_and_task_bridges(tmp_path: Path) -> None:
     # Priority 1 plan_only
     p1 = _run_py(

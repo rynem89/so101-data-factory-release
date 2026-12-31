@@ -499,6 +499,7 @@ def test_streaming_mp4_writer_sentinel_only_and_error_precedence(tmp_path: Path)
         writer2.close()
 
 
+@pytest.mark.sim_deps
 def test_lower_cost_profiles_and_example_yaml_configs() -> None:
     profs = load_hardware_profiles()
     qualified = [pid for pid, p in profs.items() if p.qualification.status == "gpu_qualified"]

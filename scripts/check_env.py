@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import gc
 import importlib.metadata
 import json
 import os
@@ -211,20 +212,31 @@ def _check_ffmpeg_and_video_io() -> dict[str, Any]:
             out["encode_error"] = f"{type(exc).__name__}: {exc}"
             return out
 
-        # Optional PyAV probe
+        # Optional PyAV probe (explicitly release references before TemporaryDirectory exit)
+        container = None
         try:
             import av  # type: ignore[import-not-found]
 
-            with av.open(str(mp4)) as container:
-                n_frames = sum(1 for _ in container.decode(video=0))
+            container = av.open(str(mp4))
+            n_frames = sum(1 for _ in container.decode(video=0))
             out["decode_pyav_ok"] = (n_frames == 4)
         except ImportError:
             out["decode_pyav_ok"] = None
         except Exception as exc:  # noqa: BLE001
             out["decode_pyav_ok"] = False
             out["decode_pyav_error"] = f"{type(exc).__name__}: {exc}"
+        finally:
+            if container is not None:
+                try:
+                    container.close()
+                except Exception:
+                    pass
+                del container
+            gc.collect()
 
-        # Optional TorchCodec probe
+        # Optional TorchCodec probe (release decoder/batch + GC before unlink to prevent WinError 32)
+        decoder = None
+        batch = None
         try:
             from torchcodec.decoders import VideoDecoder  # type: ignore[import-not-found]
 
@@ -236,6 +248,12 @@ def _check_ffmpeg_and_video_io() -> dict[str, Any]:
         except Exception as exc:  # noqa: BLE001
             out["decode_torchcodec_ok"] = False
             out["decode_torchcodec_error"] = f"{type(exc).__name__}: {exc}"
+        finally:
+            if batch is not None:
+                del batch
+            if decoder is not None:
+                del decoder
+            gc.collect()
 
     if out["decode_torchcodec_ok"] is True:
         out["recommended_video_backend"] = "torchcodec"
@@ -282,7 +300,16 @@ def run_check(*, strict_assets: bool = False) -> dict[str, Any]:
     is_windows = sys_name.lower() == "windows"
     drv, gpu_name, gpu_mib = _probe_nvidia_driver()
 
-    ok = bundled_ok and splits["disjoint"] and (robot_usd_present or not strict_assets)
+    drv_advisory = check_windows_driver_kb5074109(drv) if is_windows else None
+    video_io = _check_ffmpeg_and_video_io()
+    video_ok = bool(
+        video_io["encode_ok"]
+        and video_io["decode_ffmpeg_ok"]
+        and (video_io["decode_pyav_ok"] is not False)
+        and (video_io["decode_torchcodec_ok"] is not False)
+    )
+    driver_ok = not (is_windows and drv_advisory is not None and drv_advisory.get("ok") is False)
+    ok = bundled_ok and splits["disjoint"] and video_ok and driver_ok and (robot_usd_present or not strict_assets)
     return {
         "ok": ok,
         "python": sys.version.split()[0],
@@ -296,11 +323,11 @@ def run_check(*, strict_assets: bool = False) -> dict[str, Any]:
             "nvidia_driver_version": drv,
             "gpu_name": gpu_name,
             "gpu_memory_mib": gpu_mib,
-            "windows_kb5074109_vulkan_advisory": check_windows_driver_kb5074109(drv) if is_windows else None,
+            "windows_kb5074109_vulkan_advisory": drv_advisory,
             "windows_long_paths_enabled": _check_windows_long_paths() if is_windows else None,
         },
         "packages": {name: _pkg_version(name) for name in CHECKED_PACKAGES},
-        "video_io": _check_ffmpeg_and_video_io(),
+        "video_io": video_io,
         "bundled_assets": bundled_checks,
         "external_robot_usd": {
             "expected_path": str(robot_usd_path.relative_to(REPO_ROOT))

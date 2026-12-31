@@ -138,6 +138,7 @@ def test_select_hardware_profile_auto_and_manual_no_downgrade() -> None:
     assert s_man["forced_downgrade"] is False
 
 
+@pytest.mark.sim_deps
 def test_adaptive_high_end_custom_candidate_and_example_yamls(tmp_path: Path) -> None:
     task = get_task_spec("cube_stack_v1")
     emb = canonical_so101_embodiment()

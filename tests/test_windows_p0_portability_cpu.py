@@ -14,7 +14,11 @@ from unittest import mock
 
 import pytest
 
-from bimanual_so101.core.paths import resolve_safe_manifest_path, validate_portable_manifest_key
+from bimanual_so101.core.paths import (
+    resolve_safe_manifest_path,
+    validate_portable_manifest_key,
+    validate_portable_manifest_keys,
+)
 from bimanual_so101.factory import quality_report
 from bimanual_so101.sim import gpu_guard
 
@@ -296,6 +300,7 @@ def test_p03_windows_gpu_conflict_telemetry_fails_closed() -> None:
         parent_pid=1,
     )
     assert len(conflicts) == 1 and conflicts[0]["pid"] == 777
+    assert conflicts[0]["used_memory_mib"] == 4096.0
 
     # enforce_live_gpu_guards blocks when Windows telemetry fails
     with mock.patch.object(gpu_guard.os, "name", "nt"), mock.patch.dict(
@@ -308,6 +313,183 @@ def test_p03_windows_gpu_conflict_telemetry_fails_closed() -> None:
                 device="cuda:0",
                 ps_runner=lambda *a, **kw: subprocess.CompletedProcess(a[0], 1, "", "boom"),
             )
+
+    # WDDM GPU-Engine counter classifier: graphics-only [N/A] allowed, compute/CUDA or missing telemetry blocked.
+    sample_counters = (
+        "pid_501_luid_0x0_phys_0_eng_0_engtype_3D=1.5\n"
+        "pid_501_luid_0x0_phys_0_eng_1_engtype_Copy=0.2\n"
+        "pid_602_luid_0x0_phys_0_eng_0_engtype_Compute_0=12.4\n"
+        "pid_703_luid_0x0_phys_0_eng_0_engtype_Cuda=0.0\n"
+    )
+    eng = gpu_guard._parse_windows_gpu_engine_counters(sample_counters)
+    assert eng[501] == {"3d": 1.5, "copy": 0.2}
+    assert "compute" in eng[602] and "cuda" in eng[703]
+
+    na_gfx = {"pid": 501, "process_name": "C:\\Program Files\\App\\WebView2.exe", "used_memory_mib": None}
+    na_prot = {"pid": 501, "process_name": "[Insufficient Permissions]", "used_memory_mib": None}
+    na_comp = {"pid": 602, "process_name": "python.exe", "used_memory_mib": None}
+    na_cuda = {"pid": 703, "process_name": "trainer.exe", "used_memory_mib": None}
+    nz_vram = {"pid": 804, "process_name": "python.exe", "used_memory_mib": 2048.0}
+
+    assert gpu_guard._classify_windows_wddm_compute_apps(
+        [na_gfx], gpu_engines=eng, process_path_fn=lambda pid: "C:\\Program Files\\App\\WebView2.exe"
+    ) == []
+    assert gpu_guard._classify_windows_wddm_compute_apps(
+        [na_prot], gpu_engines=eng, process_path_fn=lambda pid: None
+    ) == []
+    assert len(gpu_guard._classify_windows_wddm_compute_apps([na_comp], gpu_engines=eng, process_path_fn=lambda pid: "python.exe")) == 1
+    assert len(gpu_guard._classify_windows_wddm_compute_apps([na_cuda], gpu_engines=eng, process_path_fn=lambda pid: "trainer.exe")) == 1
+    assert len(gpu_guard._classify_windows_wddm_compute_apps([nz_vram], gpu_engines=eng, process_path_fn=lambda pid: "python.exe")) == 1
+    # Fail closed if GPU-Engine counters are unavailable for [N/A] entry
+    assert len(gpu_guard._classify_windows_wddm_compute_apps([na_gfx], gpu_engines=None)) == 1
+
+
+def test_p01_quality_report_uses_fps_mode_and_closes_job_handle() -> None:
+    import inspect
+    src = inspect.getsource(quality_report.scan_decoded_rgb)
+    assert "-fps_mode" in src and "passthrough" in src
+    assert "-vsync" not in src
+    assert "close_owned_subprocess_resources" in src
+
+    closed: list[int] = []
+    fake_proc = SimpleNamespace(_so101_win_job=98765)
+    assert gpu_guard.close_owned_subprocess_resources(fake_proc, close_handle_fn=closed.append) is True  # type: ignore[arg-type]
+    assert closed == [98765]
+    assert fake_proc._so101_win_job is None
+    assert gpu_guard.close_owned_subprocess_resources(fake_proc, close_handle_fn=closed.append) is False  # type: ignore[arg-type]
+
+
+def test_p02_policy_checkpoint_inventories_use_posix_keys(tmp_path: Path) -> None:
+    from bimanual_so101.policies import cosmos_recipe, diffusion_owner
+
+    ck = tmp_path / "ckpt"
+    fp = ck / "pretrained_model" / "train_config.json"
+    fp.parent.mkdir(parents=True)
+    fp.write_text("{}", encoding="utf-8")
+    inv_diff = diffusion_owner.checkpoint_file_inventory(ck)
+    inv_cos = cosmos_recipe.checkpoint_inventory(ck)
+    assert "pretrained_model/train_config.json" in inv_diff
+    assert "pretrained_model/train_config.json" in inv_cos
+    assert all("\\" not in k for k in inv_diff) and all("\\" not in k for k in inv_cos)
+
+
+def test_p03_adaptive_ceiling_win32_ctypes_typing_and_separation() -> None:
+    import ctypes
+    from ctypes import wintypes
+    from bimanual_so101.factory import adaptive_ceiling as ac
+
+    class _FakeFn:
+        def __init__(self, impl):
+            self.impl = impl
+            self.argtypes = None
+            self.restype = None
+
+        def __call__(self, *args):
+            return self.impl(*args)
+
+    def _get_cur():
+        return 0x123456789ABCDEF
+
+    def _get_mem(handle, ptr, size):
+        assert handle == 0x123456789ABCDEF
+        ptr._obj.PeakWorkingSetSize = 512 * 1024 * 1024
+        return True
+
+    def _q_job(job, cls, ptr, size, retlen):
+        assert cls == 9
+        ptr._obj.PeakJobMemoryUsed = 1024 * 1024 * 1024
+        ptr._obj.PeakProcessMemoryUsed = 768 * 1024 * 1024
+        return True
+
+    k32 = SimpleNamespace(GetCurrentProcess=_FakeFn(_get_cur), QueryInformationJobObject=_FakeFn(_q_job))
+    ps = SimpleNamespace(GetProcessMemoryInfo=_FakeFn(_get_mem))
+    br = ac._read_windows_memory_breakdown(kernel32=k32, psapi=ps)
+    assert k32.GetCurrentProcess.restype is wintypes.HANDLE
+    assert ps.GetProcessMemoryInfo.restype is wintypes.BOOL
+    assert ps.GetProcessMemoryInfo.argtypes[0] is wintypes.HANDLE
+    assert ps.GetProcessMemoryInfo.argtypes[2] is wintypes.DWORD
+    assert k32.QueryInformationJobObject.restype is wintypes.BOOL
+    assert br["peak_working_set_mib"] == 512.0
+    assert br["process_peak_commit_mib"] == 768.0
+    assert br["job_peak_commit_mib"] == 1024.0
+    assert br["effective_peak_mib"] == 1024.0
+
+
+def test_p04_runner_cosmos_external_owner_windows_shim_chain(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from bimanual_so101.core import file_lock
+    from bimanual_so101.evaluation import runner_v4_1 as r
+
+    lock = tmp_path / "owner.lock"
+    lock.write_text("", encoding="utf-8")
+    monkeypatch.setattr(file_lock, "is_file_locked", lambda _p: True)
+    monkeypatch.setattr(r.os, "name", "nt")
+    monkeypatch.setattr(r.os, "getppid", lambda: 200)
+    snap = {200: 100, 100: 50, 999: 1}
+    monkeypatch.setenv("COSMOS_DEV4_OWNER_PID", "100")
+    r.require_cosmos_external_owner(lock, ppid_snapshot_fn=lambda: snap)
+    monkeypatch.setenv("COSMOS_DEV4_OWNER_PID", "999")
+    with pytest.raises(RuntimeError, match="externally owned"):
+        r.require_cosmos_external_owner(lock, ppid_snapshot_fn=lambda: snap)
+
+
+def test_p05_check_env_strict_ok_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    if str(SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+    import check_env
+
+    # Failing TorchCodec decode must force ok=False even when ffmpeg works
+    monkeypatch.setattr(
+        check_env,
+        "_check_ffmpeg_and_video_io",
+        lambda: {
+            "encode_ok": True,
+            "decode_ffmpeg_ok": True,
+            "decode_pyav_ok": True,
+            "decode_torchcodec_ok": False,
+        },
+    )
+    assert check_env.run_check()["ok"] is False
+
+    # Failing Windows KB5074109 driver advisory must force ok=False
+    monkeypatch.setattr(
+        check_env,
+        "_check_ffmpeg_and_video_io",
+        lambda: {
+            "encode_ok": True,
+            "decode_ffmpeg_ok": True,
+            "decode_pyav_ok": None,
+            "decode_torchcodec_ok": None,
+        },
+    )
+    monkeypatch.setattr(check_env.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(check_env, "_check_windows_long_paths", lambda: True)
+    monkeypatch.setattr(check_env, "_probe_nvidia_driver", lambda: ("570.00", "RTX 4070", 8192))
+    assert check_env.run_check()["ok"] is False
+
+
+@pytest.mark.parametrize(
+    "win_bad_key",
+    [
+        "data/a.txt:fixture",
+        "data/a.txt.",
+        "data/a.txt ",
+        "CON.txt",
+        "NUL",
+        "dir/lpt1.json",
+        "dir/COM9",
+        "aux.parquet",
+        "PRN/file.bin",
+    ],
+)
+def test_p06_validate_windows_ads_trailing_and_reserved_names(win_bad_key: str) -> None:
+    with pytest.raises(ValueError):
+        validate_portable_manifest_key(win_bad_key)
+
+
+def test_p06_reject_case_collision_duplicate_manifest_keys() -> None:
+    with pytest.raises(ValueError, match="Case-colliding"):
+        validate_portable_manifest_keys(["meta/Info.json", "meta/info.json"])
+    assert len(validate_portable_manifest_keys(["meta/info.json", "meta/stats.json"])) == 2
 
 
 # --- P0-4: Portable bounded timeout in quality_report.scan_decoded_rgb ---

@@ -32,6 +32,7 @@ def test_symlink_member(tmp_path):
     m=tmp_path/'m';m.write_text(json.dumps({'file':sha(outside)}))
     with pytest.raises(ValueError,match='symlink'):verify_generic_manifest(root,m,sha(m))
 
+@pytest.mark.sim_deps
 def test_native_projection_and_prompt():
     import torch
     from bimanual_so101.policies.cosmos_custom import project_batch,ref

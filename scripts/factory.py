@@ -624,7 +624,7 @@ def make_export(a: argparse.Namespace) -> dict:
 
 
 def verified_manifest(a: argparse.Namespace) -> tuple[str, str]:
-    from bimanual_so101.core.paths import resolve_safe_manifest_path
+    from bimanual_so101.core.paths import resolve_safe_manifest_path, validate_portable_manifest_keys
 
     require(a, "dataset", "manifest", "manifest_sha")
     root = Path(path(a.dataset))
@@ -633,6 +633,10 @@ def verified_manifest(a: argparse.Namespace) -> tuple[str, str]:
     need(m.is_file() and sha(m) == expected, "Manifest file does not match SHA-256")
     d = json.loads(m.read_text())
     need(isinstance(d, dict) and d, "Nonempty relative payload manifest required")
+    try:
+        validate_portable_manifest_keys(d.keys())
+    except ValueError as exc:
+        raise Held(f"Invalid dataset manifest keys: {exc}") from exc
     for k, v in d.items():
         need(isinstance(k, str) and isinstance(v, str), "Only safe relative payload entries are supported")
         try:

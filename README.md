@@ -28,6 +28,12 @@ Click any task name to open its deep-dive (scene script, initial layout, configu
 
 ---
 
+## Prerequisite: Licensed External Robot USD Assets
+
+NVIDIA-derived SO-101 USD binaries are **not** bundled in this repository. Before running live simulation (`view`, `expert`, `generate`, `evaluate`), supply your locally prepared dual-asset bundle via `SO101_ASSET_ROOT` (or `--asset-root`) — see **[Assets & Licenses](docs/ASSETS_AND_LICENSES.md#3-stage-robot-usd-derivation-chain-not-fully-self-contained)** and `scripts/prepare_robot_assets.py`. CPU planning, schema checks, and Eval Studio run without them.
+
+---
+
 ## 3-Step Install (CPU First)
 
 Requires Python 3.12, [`uv`](https://docs.astral.sh/uv/), and `ffmpeg` / `ffprobe`. Keep `.venv-sim` and `.venv-train` separate because their PyTorch versions differ. See [Quickstart](docs/QUICKSTART.md), [Environment](docs/ENVIRONMENT.md), and [Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md).
@@ -71,10 +77,10 @@ Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
 
 | Task | `view` | `expert` | `generate` | `export` (LeRobot v3) | `train` (`fresh`) | `evaluate` (built-in) | `studio` |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **`handover`** *(flagship)* | Yes | Yes | Clean + corrective | Yes | ACT / Diff / Cosmos | **Yes** (`dev4`/`dev8`/`locked40`) | **Yes** |
-| **`stack`** | Yes | Yes | Clean* (`CPU fixed; GPU rerun pending`) | Yes | ACT / Diff / Cosmos | Wire task evaluator* | Via custom receipt |
-| **`sorting`** | Yes | Yes | Clean* (`CPU fixed; GPU rerun pending`) | Yes | ACT / Diff / Cosmos | Wire task evaluator* | Via custom receipt |
-| **`box`** | Yes | Yes | Clean* (`FK fixed; GPU rerun pending`) | Yes | ACT / Diff / Cosmos | Wire task evaluator* | Via custom receipt |
+| **`handover`** *(flagship)* | Yes | Yes | Clean + corrective | Yes | CLI: ACT/Diff/Cosmos · Recipes: SmolVLA/X-VLA | **Yes** (`dev4`/`dev8`/`locked40`) | **Yes** |
+| **`stack`** | Yes | Yes | Clean* (`CPU fixed; GPU rerun pending`) | Yes | CLI: ACT/Diff/Cosmos · Recipes: SmolVLA/X-VLA | Wire task evaluator* | Via custom receipt |
+| **`sorting`** | Yes | Yes | Clean* (`CPU fixed; GPU rerun pending`) | Yes | CLI: ACT/Diff/Cosmos · Recipes: SmolVLA/X-VLA | Wire task evaluator* | Via custom receipt |
+| **`box`** | Yes | Yes | Clean* (`FK fixed; GPU rerun pending`) | Yes | CLI: ACT/Diff/Cosmos · Recipes: SmolVLA/X-VLA | Wire task evaluator* | Via custom receipt |
 
 *\*Built-in learned-policy closed-loop evaluation currently targets `handover` (`cube_handover_v1`). See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#evaluating-stack-sorting-box-or-custom-tasks-closed-loop) to wire `stack`, `sorting`, `box`, or custom evaluators.*
 
@@ -198,12 +204,12 @@ python scripts/factory.py evaluate --task handover --model cosmos --split locked
 | **[Diffusion 28K EMA](docs/recipes/diffusion.md)** | **28/40 (70.0%)** (17/11) | **28/40 (70.0%)** (17/11) | **`1.792M` draws (`~22` passes)** | **`56.51 / 63.60 ms`** (**`0.14×` RT**) |
 | **[SmolVLA 32K EMA](docs/recipes/smolvla.md)** | **26/40 (65.0%)** (16/10) | **25/40 (62.5%)** (16/9) | **`512K` draws (`6.20` passes)** | **`89.89 ms` (`98.52 ms` p95 · `0.22×` RT)** |
 | **[ACT Adaptive v2 EMA](docs/recipes/act.md)** | **20/40 (50.0%)** (8/12) | **18/40 (45.0%)** (7/11) | **`1.792M` draws (`~22.5` passes)** | **`21.50 / 22.03 ms`** (**`0.05×` RT**) |
-| **[X-VLA (`auto`)](docs/recipes/xvla.md)** | `v4 8K`: **21/40 (52.5%)** (10/11) · *v5 EMA in progress / held* | `v4 8K`: **19/40 (47.5%)** | `128K` (`v4 8K`) | **`67.11 ms` mean** (`0.17×` RT) |
+| **[X-VLA (`auto`)](docs/recipes/xvla.md)** | `v4 8K`: **21/40 (52.5%)** (10/11) · *v5 PowerEMA 12K (`24/40` RW/Strict) & 16K in progress / held* | `v4 8K`: **19/40 (47.5%)** | `128K` (`v4 8K`) | **`67.11 ms` mean** (`0.17×` RT) |
 
 *Simulation only — not a physical-robot benchmark. Training exposure and checkpoint selection differ across policies. Policy-only latency measured on RTX 5090 at `H=8` (`400 ms` chunk budget); see [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#policy-only-latency--smoothness-rtx-5090-4-shared-seeds) and [Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md) for smoothness/jerk and exact recovered train/eval VRAM.*
 
 ### Step 7 — Inspect & Compare in Eval Studio v3.1 (`factory.py studio`)
-Launch the wide, zero-Node.js, strictly read-only web dashboard to filter `locked40` runs, click all 40 per-seed outcome chips, inspect **Policy & Training Recipe** cards, compare 2–4 models side by side, scrub `--record-videos failed` MP4s, and export a standalone HTML snapshot. Ships preloaded with verified [`results/`](results/) records.
+Launch the wide, zero-Node.js, strictly read-only web dashboard to filter `locked40` runs, click per-seed outcome chips, inspect **Policy & Training Recipe** cards, compare 2–4 models side by side, scrub `--record-videos failed` MP4s, and export a standalone HTML snapshot. Ships preloaded with **12** verified [`results/`](results/) `locked40` records (**8 of 12** with both full 40-seed chips and recipe cards; **4** historical Diffusion/legacy ACT records are summary-only/partial).
 → Deep-dive: **[Eval Studio v3.1 Guide](docs/EVAL_STUDIO.md)**
 
 ```bash

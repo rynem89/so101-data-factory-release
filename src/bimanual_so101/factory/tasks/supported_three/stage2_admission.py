@@ -44,6 +44,8 @@ def verify_source(receipt,owner,expected_receipt_sha,proof):
  need(sha(manifest)==d['source_manifest_sha256'],'exact reviewed native source manifest SHA')
  md=strict_json(manifest,d['source_manifest_sha256']);files=md.get('files');need(isinstance(files,dict) and len(files)>0,'source manifest files missing')
  need(rp.is_relative_to(root) and op.is_relative_to(root),'native owner and source root divergence')
+ from bimanual_so101.core.paths import validate_portable_manifest_keys
+ validate_portable_manifest_keys(files.keys())
  for name,h in files.items():need(exact_digest(h) and sha(relative_file(root,name))==h,'sealed source or plan bytes changed: '+name)
  required={'scripts/run_two_stage_factory.py','src/bimanual_so101/data/batched_factory.py','src/bimanual_so101/factory/tasks/supported_three/native_boundary.py','src/bimanual_so101/factory/tasks/supported_three/support_certificate.py','src/bimanual_so101/factory/tasks/supported_three/support_gate.py','src/bimanual_so101/factory/tasks/supported_three/task.py','src/bimanual_so101/factory/profiles.py','src/bimanual_so101/sim/gpu_guard.py'}
  for folder in ('src','scripts','configs'):

@@ -71,7 +71,7 @@ def data_preflight(dataset, *, full=True, profile="historical"):
         require(audit["schema_mode"]=="causal12_only","no same-tick 36D auxiliary in causal12 profile")
 
     # Historical export_summary outside manifest is not a policy input.
-    found={str(f.relative_to(root)) for f in root.rglob("*") if f.is_file() and str(f.relative_to(root)) not in allowed}
+    found={f.relative_to(root).as_posix() for f in root.rglob("*") if f.is_file() and f.relative_to(root).as_posix() not in allowed}
     require(found==set(expected),"unexpected or missing dataset files")
     require(all(not (root/k).is_symlink() and (root/k).resolve().is_relative_to(root.resolve()) for k in expected),"unexpected data link")
     if full: require(verify_dataset_sha256(root,expected)["verified"],"exact 306 data hashes required")
@@ -131,7 +131,7 @@ def checkpoint_inventory(root):
     root=Path(root)
     require(root.is_dir() and not root.is_symlink(),"checkpoint root")
     require(not any(x.is_symlink() for x in root.rglob("*")),"symlinked checkpoint")
-    return {str(f.relative_to(root)):sha(f) for f in sorted(root.rglob("*")) if f.is_file()}
+    return {f.relative_to(root).as_posix():sha(f) for f in sorted(root.rglob("*")) if f.is_file()}
 
 def preflight_cpu(dataset, hub, profile="historical"):
     require(os.getenv("CUDA_VISIBLE_DEVICES")=="","hide CUDA for CPU proof")
