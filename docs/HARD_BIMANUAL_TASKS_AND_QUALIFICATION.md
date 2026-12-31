@@ -6,7 +6,6 @@
 > **STATUS: CPU-CONTRACT-VERIFIED / RETAINED EXPERIMENTAL TASKS REMAIN `status="unqualified"` (LIVE GPU `HOLD`)**
 > Live RTX 5090 probes on sealed immutable archived commits (NOT current `rc/dec30-public-release-v1` `HEAD` after the causal-36D Stage 2 gate update) are recorded below; zero private paths are stored in this repo:
 > - **Sealed `67503f6` archive:** `cube_handover_v1` P1 `N=1` `1/1` (`823` frames, all 5 adapters, S1 `0b34deee...`, S2 `25d36225...`), P2A 4-cat `N=1` `4/4` (`3,618` frames) & `N=4` `4/4` (`3,625` frames, `inter_env_checks=36`, `min_inter_env_mae=0.413`), P3 `N=4` `10/10` (`8,237` frames), `cube_stack_v1` `N=1` `1/1` (`346` frames), `bimanual_cube_sort_v1` `N=1` `1/1` (`364` frames), `cube_stack_v1` nominal repeats `10/10` (`N=2` cert / `N=1` render, `3,460` frames, S2 `3753281c53b4bcbe0b1d999f970cbe6e60d22f6d32b41e4389fcf247b9677e10`, CPU verify ok). `cube_stack_v1` `N=4` render `MAE 0.249` HOLD is **inconclusive** because all action arrays were identical (preserve guard; requires distinct lane/camera perturbation challenge + future render-only rebind; no claims of leakage or verified diversity). This older randomized `bimanual_cube_sort_v1` run accepted `0/10` because reset failed; see the later 9/10 run below.
-> - **Sealed `6c29f73` archive:** repaired `cooperative_stack_native_v0` seed `972400` `1/1` full physics/replan/retreat + 3-camera `981` frames, causal verification passed (S1 `7b5fc635acead57eccdda614be233e560a31c285ee329cd1b7e1fc8459ef4f51`; S2 `33d5d0816a800bc7d0ee31ed5887ed539dfa4274435a41f0642cd59a4214531c`). `cooperative_stack_bimanual_v1` also produced an observed `1/1` receipt (`1,323` frames, S1 `da905ddf...`, S2 `c4840cce...`), still pending full review. `multicolor_cube_sort_v1` scored **`0/1` invalid reset** (diagnostics owned externally; keep `experimental / HOLD` labels). `bimanual_cloth_fold_v1` remains **hard-blocked** on rigid Stage 1/2 (`ov_physx`, `newton_steel`, `newton_optix`).
 >
 > **Right-Arm Tabletop Grasp Repair (`TABLETOP_CUBE_GRASP_CLOSED_RAD = 0.3480 rad`):** Live OVPhysX `p2c`/`p2d` analysis (`cooperative_stack_native_v0` seed `990500`, receipt `7e0ba4a8df5dbe321a2c1564ed0a36f2cbadf955e12af2b8fddc4dc859649903`, `0/1`) showed `RIGHT_GRASP_TIGHT_RAD = 0.3710 rad` is tuned for mid-air lateral H1 handover (`cube_handover_v1`) and collapses to `~0.0447 Nm` on top-down tabletop pickup (and `source_physx_native_hulls_GEOMETRY_ONLY.usd` has 0 explicit `material:binding:physics` bindings so `JawPadMaterial` `μ=0.90` is unbound, yielding `μ_eff≈0.70`). All top-down tabletop pickups across both arms now command `TABLETOP_CUBE_GRASP_CLOSED_RAD = 0.3480 rad`, while `RIGHT_GRASP_TIGHT_RAD = 0.3710 rad` stays strictly reserved for `cube_handover_v1` and L->R mid-air H1 handover reception. No proprietary USD was edited; live GPU re-qualification remains required on the current RC (including the strengthened Stage 2 causal-36D gate).
 
@@ -46,7 +45,6 @@ Use the original SHA-bound plan bundles and the four dual-asset arguments from e
 
 ## 1. Difficulty & Two-Arm Functional Necessity Comparison
 
-All 6 existing baseline tasks remain intact and distinct (in particular, `bimanual_cube_sort_v1` and `multicolor_cube_sort_v1` are separate tasks, generators, scenes, and evaluators; `cloth_half_fold_v0` and clean-room `bimanual_cloth_fold_v1` are separate). Zero new USD files are stored under `assets/` (`assets/hex_prism.usda` remains the sole tracked USD asset).
 
 | Task ID (`default_generator_id`) | Tier | Horizon (`max_plan_steps` / CPU ticks @ 20 Hz) | Dynamic Objects & Distractors | Coordination Primitives (Handover / Online Replan / Stabilization / Tension) | Why Both Arms Are Functionally Necessary & Why Single-Arm Fails | Procedural Asset Provenance | Qualification Status & Blockers |
 |---|---|---|---|---|---|---|---|
@@ -54,9 +52,7 @@ All 6 existing baseline tasks remain intact and distinct (in particular, `bimanu
 | `cube_stack_v1` (`scripted_ik_spline_v1`) | Baseline | `750` / ~300–450 | 2 cubes (`RedCube`, `BlueBaseBlock`), 0 distractors | None (left arm stacks while right arm stays parked at folded home) | Single-arm baseline (`max_right_drift_deg < 1.0 deg`); right arm is intentionally parked | Primitive boxes (`assets/` untouched) | Archived N1 Stage 1/2 pass on `67503f6`; see receipt scope above |
 | `bimanual_cube_sort_v1` (`bimanual_ik_spline_v1`) | Baseline | `650` / ~280–420 | 2 cubes (`RedCubeLeft`, `BlueCubeRight`), 2 static target pads, 0 distractors | Simultaneous independent dual-arm pick-and-place; no cross-arm handover; no online replan | Parallel speedup only — each arm sorts its own workspace cube independently; two separate single-arm sub-policies can succeed without coupling | Primitive cubes + pads (`assets/` untouched) | Archived N1 Stage 1/2 pass and a later 9/10 randomized run; see receipt scope above |
 | `cooperative_stack_native_v0` (`cooperative_two_phase_ik_native_v0`) | Baseline | `1500` / ~620–780 | 2 cubes (`BlueBaseBlock`, `RedCube`), 0 distractors | Sequential two-phase handoff with **1** online measured replan (`Boundary 1`: settled `BlueBaseBlock` -> left arm stacks `RedCube`) | Right arm places base while left arm stays parked, then left arm stacks after base settles (sequential across workspace halves, no concurrent overlap) | Primitive boxes (`assets/` untouched) | Experimental; archived `6c29f73` seed `972400` passed Stage 1/2 |
-| `cloth_half_fold_v0` (`soft_mimic_bilinear_v0`) | Baseline (HOLD) | `950` / ~380–450 | 1 deformable square cloth (`SquareCloth`), 0 distractors | Simultaneous dual-corner lift/fold preview (bilinear hover surrogate) | Single-corner drag bunches/skews cloth; bilateral corner pinch required for half-fold | Procedural grid mesh (runtime only) | `unqualified` / `HOLD` (legacy upstream license HOLD + SO-101 pinch gap + CouplerSolver parity) |
 | **`multicolor_cube_sort_v1`** (`multicolor_cross_arm_ik_v1`) | **Hard v1 (Rigid)** | **`2200`** / `1090–1225` (3 cubes), `1851` (4 cubes) | **3 target cubes** (`RedCube`, `BlueCube`, `GreenCube`; optional 4th `YellowCube`) + **3 non-target distractors** (`Distractor0..2`, 2–3 configurable) + 3 bins (`BinLeft`, `BinCenter`, `BinRight`) | Per-seed **shuffled language prompt** (`color_to_bin`) + **>= 1 calibrated mid-air H1 cross-arm handover** (`L->R` or `R->L`) + bilateral grasps on both arms + distractor disturbance guards (`<= 15 mm`, `<= 20 deg`) | Cubes spawn across opposite arm workspaces and the shuffled prompt guarantees at least one cube must reach the opposite-side bin beyond single-arm kinematics; single-arm policies cannot reach the cross-workspace bin and fail both `left/right_bilateral_grasp_verified` and `cross_arm_handover_count >= 1` | Primitive cubes, bins, and rigid distractors (`assets/` untouched) | **`unqualified`** (live GPU `HOLD`; rigid Stage 1/2 bridged & ready for P1 qualification with `--allow-unqualified-task`) |
-| **`bimanual_cloth_fold_v1`** (`bimanual_tensioned_cloth_ik_v1`) | **Hard v1 (Deformable HOLD)** | **`950`** / `369–393` (CPU hover-surrogate preview only) | 1 rectangular deformable cloth (`FoldCloth`, `0.22 x 0.14 m`, odd grid, `0.22 kg/m^2` areal density) | Synchronized **dual-corner tensioned pinch fold** (`pinch_span_m >= 0.10 m`, `tension_ratio in [0.94, 1.05]`), clean-room original (`public_release_excluded=False`, separate from `cloth_half_fold_v0`) | Grasping a single corner drags, twists, and bunches the cloth without crease formation; separated bilateral pinch tension (`>= 10 cm` span) is physically necessary for symmetric half-fold IoU and edge alignment | Runtime deformable blueprint (`mjwarp_vbd` only; zero files under `assets/`) | **`unqualified` / HARD HOLD**: hard-blocked on rigid Stage 1/2; live deformable blocked by calibrated jaw pinch gap (`18.75/21.66 mm` @ `0.06 rad`, `0.51/3.24 mm` @ `-10 deg` vs `4.0 mm` bilateral contact thickness), `CouplerSolver.contact_sensors=False`, Newton 1.9 VBD DAT/`particle_self_contact_gap` parity, and `newton_optix` deformable surface gap |
 | **`cooperative_stack_bimanual_v1`** (`cooperative_bimanual_replan_v1`) | **Hard v1 (Rigid)** | **`1800`** / `1301–1323` (right-side), `1607–1610` (left cross-handover) | **3 cubes** (`BlueBaseBlock`, `RedCubeMid`, `GreenCubeTop`), 0 distractors | **Genuine concurrent dual-arm motion** (`S1: 538–543`, `S2: 306–345`, `S3: 160–277` concurrent ticks, `>= 25 mm` inter-arm clearance) + **DUAL online measured replans** (`Boundary 1` settled base -> Stage 2; `Boundary 2` settled 2-cube tower -> Stage 3) + optional **cross-side H1 handover** (`green_spawn_side="left"`) | `BlueBaseBlock` and `RedCubeMid` spawn in opposite arm workspaces; concurrent pre-staging during active placement is enforced (`stage1_concurrent_motion`, `stage2_concurrent_motion`, `>= 5` concurrent ticks per stage in NPZ), and `cross_side_handover` requires mid-air `L->R` handover of `GreenCubeTop` | Primitive cubes (`assets/` untouched) | **`unqualified`** (live GPU `HOLD`; rigid Stage 1/2 bridged & ready for P2 qualification with `--allow-unqualified-task`) |
 
 ### CPU-Only Kinematic & Contract Verification Summary (NOT Live GPU Proof)
@@ -64,7 +60,6 @@ All 6 existing baseline tasks remain intact and distinct (in particular, `bimanu
 The retained templates pass deterministic pure-CPU kinematic, clearance, collision, and contract audits on fresh disjoint seeds (`970100..970599`, verified conflict-free via `check_seed_pool_conflicts(..., purpose="fresh_generation")`):
 
 - **`multicolor_cube_sort_v1`** (`970100..970105`): max IK err `1.431–3.613 mm <= 4.0 mm`, `min_gripper_table=9.691–9.941 mm`, `min_camera_table=35.930–43.487 mm`, `min_inter_arm=21.086 mm`, `min_fixed_finger=1.868–2.218 mm`, `min_camera_cube=24.004 mm`, `min_distractor_arm=74.177–145.824 mm`, `min_distractor_carried_cube=98.559–175.972 mm`. Per-episode shuffled prompts export distinctly into LeRobot v3 `meta/tasks.parquet`.
-- **`bimanual_cloth_fold_v1`** (`970300..970304`, CPU hover-surrogate preview ONLY): `369–393` ticks `<= 950`, max IK err `0.184–0.312 mm`, `min_gripper_table=8.754–8.827 mm`, `min_camera_table=39.855–39.909 mm`, `min_inter_arm=70.124–100.041 mm`, `pinch_span_m in [0.1629, 0.1986] m`, `tension_ratio in [0.9998, 1.0182]`. Hard-refused on rigid backends and live Stage 1/2.
 - **`cooperative_stack_bimanual_v1`** (`970400..970404`): `min_concurrent_inter_arm=137.45–141.74 mm` (right-side) / `37.57 mm` (left cross-side) `>= 25.0 mm`, `min_inter_arm_all >= 21.09 mm` (H1 co-grasp), `min_gripper_table=9.81–9.91 mm`, `min_camera_table=42.39–42.81 mm`, `min_fixed_finger=1.57–1.62 mm`.
 
 ---
@@ -90,7 +85,6 @@ All seeds in `970100..970599` are verified clear of all reserved clean100/eval/d
 | Step 0 | External `git archive feat/hard-bimanual-tasks-v1` + portable dual assets + `doctor` + `pose-pack` | — | — | — | CPU-only | Mandatory prerequisite |
 | **P1** | `multicolor_cube_sort_v1` | `970100..970199` | `970100` (3 cubes + 3 distractors) | `configs/factory/internal_diagnostics/multicolor_cube_sort_n1_hold.yaml` | `--wall-s 900 --max-total-vram-mib 16384` | First rigid candidate (primitive boxes, shuffled prompt + H1 handover) |
 | **P2** | `cooperative_stack_bimanual_v1` | `970400..970499` | `970400` (`nominal`), then `970405` (`cross_side_handover`) | `configs/factory/examples/cooperative_stack_bimanual_n1_hold.yaml` | `--wall-s 900 --max-total-vram-mib 16384` | Second (primitive boxes, dual online measured replan + concurrent staging) |
-| **HOLD** | `bimanual_cloth_fold_v1` | `970300..970399` | `970300` (**CPU preview ONLY**) | `configs/factory/examples/bimanual_cloth_fold_n1_hold.yaml` | CPU-only (`CUDA_VISIBLE_DEVICES=""`) | **DO NOT RUN LIVE** until jaw pinch + Newton 1.9 `CouplerSolver` HOLDs are closed |
 
 ---
 
@@ -251,24 +245,6 @@ CUDA_VISIBLE_DEVICES="" "$SIM_PY" scripts/so101_factory.py init-config \
 
 ---
 
-### CPU-Only Preview for `bimanual_cloth_fold_v1` (NEVER Live Rigid Stage 1/2)
-
-```bash
-# Allowed CPU-only blueprint validation + hover-surrogate preview (seed 970300):
-CUDA_VISIBLE_DEVICES="" "$SIM_PY" scripts/so101_factory.py validate-config \
-  --config configs/factory/examples/bimanual_cloth_fold_n1_hold.yaml \
-  --check-native-scene --allow-unqualified --json
-
-CUDA_VISIBLE_DEVICES="" "$SIM_PY" scripts/so101_factory.py plan \
-  --config configs/factory/examples/bimanual_cloth_fold_n1_hold.yaml \
-  --out-dir "$OUT_ROOT/cloth_v1_cpu_preview" --allow-unqualified --json
-
-# Expected fail-closed refusals (exit code 4 / non-zero):
-#   scripts/so101_factory.py stage1-bridge --bundle-dir "$OUT_ROOT/cloth_v1_cpu_preview" ...   -> BRIDGE_REFUSED
-#   scripts/run_two_stage_factory.py --mode stage1_only --task bimanual_cloth_fold_v1 ...     -> rejected at CLI
-```
-
----
 
 ## 3. Explicit HOLDs & Qualification Promotion Gates
 
@@ -278,5 +254,4 @@ No task may be promoted from `status="unqualified"` to `gpu_qualified` without l
 |---|---|---|
 | `multicolor_cube_sort_v1` | `HOLD` (`unqualified`) | Live Stage 1 (`accepted_count >= 1`, `cross_arm_handover_count >= 1`, both arms bilateral grasps, zero wrong-bin/distractor violations) + `certify-gate PASS` + Stage 2 RTPT export with distinct shuffled prompts in `meta/tasks.parquet` + `verify_dataset.py --require-causal-36d` `ok=True` + multi-seed (`>= 4` seeds) parity |
 | `cooperative_stack_bimanual_v1` | `HOLD` (`unqualified`) | Live Stage 1 proving **both** measured online replans (`Boundary 1` + `Boundary 2`, exact float64 tape SHA-256 parity) + `>= 5` concurrent dual-arm ticks in both stages + 3-cube vertical stack & home dwell + `certify-gate PASS` + Stage 2 `verify_dataset.py --require-causal-36d` `ok=True` |
-| `bimanual_cloth_fold_v1` | **HARD HOLD** (`unqualified`, non-bridgeable) | Requires: (1) physically pinchable jaw geometry or compliant pad contact parity (`pinch_physically_possible=True`), (2) Isaac Lab `CouplerSolver` contact-sensor + Newton 1.9 VBD DAT / `particle_self_contact_gap` parity, (3) deformable rendering surface support (`ovrtx` / `newton_optix`), and (4) live deformable Stage 1/2 certification |
-| Legacy HOLDs (`cloth_half_fold_v0`, `cooperative_stack_cpu_v0`, Diffusion DAgger) | `HOLD` / `PARKED` | Unchanged from `docs/RTX5090_QUALIFICATION_RUNBOOK.md` |
+| Legacy HOLDs (`cooperative_stack_cpu_v0`, Diffusion DAgger) | `HOLD` / `PARKED` | Unchanged from `docs/RTX5090_QUALIFICATION_RUNBOOK.md` |

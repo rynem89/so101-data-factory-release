@@ -16,7 +16,6 @@ from typing import Any
 
 from bimanual_so101.core.task_contract import ENV_PROFILE_HYBRID_LEGACY_OVERHEAD
 from bimanual_so101.sim.task_scene_builders import (
-    build_cloth_conditional_scene_blueprint,
     build_task_native_scene_cfg,
     validate_camera_customization,
 )
@@ -325,86 +324,7 @@ def evaluate_factory_config(
 
     native_check: dict[str, Any] = {"checked": bool(check_native_scene), "ok": None}
     if check_native_scene:
-        if task.task_id == "cloth_half_fold_v0":
-            try:
-                bp = build_cloth_conditional_scene_blueprint(
-                    physics_backend=physics,
-                    renderer_variant=render_cfg.renderer_variant,
-                    num_envs=max(1, int(cfg.num_cert_envs or profile.num_cert_envs or 1)),
-                    arm_layout_preset=cfg.arm_layout_preset,
-                    home_pose_preset=cfg.home_pose_preset,
-                    resolution_hw=res_hw,
-                    enable_cameras=(render_cfg.renderer_variant != "none"),
-                )
-                native_check = {
-                    "checked": True,
-                    "ok": True,
-                    "builder": "build_cloth_conditional_scene_blueprint",
-                    "scene_cls": type(bp.scene).__name__,
-                    "contact_sensors_enabled": bool(bp.contact_sensors_enabled),
-                    "qualification_status": bp.qualification_status,
-                    "public_release_excluded": bool(bp.public_release_excluded),
-                    "known_runtime_blockers": list(bp.known_runtime_blockers),
-                }
-            except Exception as exc:  # noqa: BLE001
-                native_check = {
-                    "checked": True,
-                    "ok": False,
-                    "builder": "build_cloth_conditional_scene_blueprint",
-                    "error": f"{type(exc).__name__}: {exc}",
-                }
-        elif task.task_id == "bimanual_cloth_fold_v1":
-            if physics == "none":
-                native_check = {
-                    "checked": True,
-                    "ok": True,
-                    "builder": "build_bimanual_cloth_deformable_scene_blueprint",
-                    "skipped_reason": "physics_backend='none' (CPU-only hover-surrogate preview profile)",
-                }
-            else:
-                try:
-                    from bimanual_so101.sim.scene_bimanual_cloth import (
-                        build_bimanual_cloth_deformable_scene_blueprint,
-                    )
-
-                    bp_kwargs: dict[str, Any] = {
-                        "physics_backend": physics,
-                        "renderer_variant": render_cfg.renderer_variant,
-                        "num_envs": max(1, int(cfg.num_cert_envs or profile.num_cert_envs or 1)),
-                        "arm_layout_preset": cfg.arm_layout_preset,
-                        "home_pose_preset": cfg.home_pose_preset,
-                        "resolution_hw": res_hw,
-                        "enable_cameras": (render_cfg.renderer_variant != "none"),
-                        "overview_camera_preset": cfg.overview_camera_preset,
-                        "custom_camera_poses": clean_poses or None,
-                    }
-                    if "cloth_width_x_m" in overrides:
-                        bp_kwargs["cloth_width_x_m"] = float(overrides["cloth_width_x_m"])
-                    if "cloth_depth_y_m" in overrides:
-                        bp_kwargs["cloth_depth_y_m"] = float(overrides["cloth_depth_y_m"])
-                    if "cloth_center_xy_m" in overrides:
-                        cxy = overrides["cloth_center_xy_m"]
-                        bp_kwargs["cloth_center_xy_m"] = (float(cxy[0]), float(cxy[1]))
-                    bp = build_bimanual_cloth_deformable_scene_blueprint(**bp_kwargs)
-                    native_check = {
-                        "checked": True,
-                        "ok": True,
-                        "builder": "build_bimanual_cloth_deformable_scene_blueprint",
-                        "scene_cls": type(bp.scene).__name__,
-                        "contact_sensors_enabled": bool(bp.contact_sensors_enabled),
-                        "qualification_status": bp.qualification_status,
-                        "public_release_excluded": bool(bp.public_release_excluded),
-                        "pinch_physically_possible": bool(bp.pinch_feasibility_hold["pinch_physically_possible"]),
-                        "known_runtime_blockers": list(bp.known_runtime_blockers),
-                    }
-                except Exception as exc:  # noqa: BLE001
-                    native_check = {
-                        "checked": True,
-                        "ok": False,
-                        "builder": "build_bimanual_cloth_deformable_scene_blueprint",
-                        "error": f"{type(exc).__name__}: {exc}",
-                    }
-        elif task.task_id == "cooperative_stack_cpu_v0":
+        if task.task_id == "cooperative_stack_cpu_v0":
             if physics == "none":
                 native_check = {
                     "checked": True,

@@ -1,5 +1,7 @@
 # SO-101 geometry, motor references and calibration
 
+> [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Environment & Cameras](ENVIRONMENT.md)
+
 **Simulation only.** The factory has two SO-101 follower-style arms. This document records the actual simulator contract and links to physical assembly/calibration references. We have not calibrated, identified or operated a physical dual-arm system; do not copy simulation gains or guard thresholds into a servo controller.
 
 ## Upstream sources and rights

@@ -1,10 +1,12 @@
 # Graphical preview: see your environment and demonstrations
 
+> [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Tasks & Demo Workflow](TASKS_AND_DEMO_WORKFLOW.md)
+
 Two different views are available for this workflow. Neither changes the expert, simulation guards, certificates, or dataset.
 
 ## 1. Watch a recorded demonstration in three synchronized camera views
 
-After [generating one demo](TASKS_AND_DEMO_WORKFLOW.md#4-render-the-certified-demonstration-and-open-the-videos-gpu), use the local desktop browser viewer instead of opening three unrelated video players. It checks actual MP4 video dimensions, frame rates, frame counts and SHA-256 hashes first, then opens a local HTML file with overview, left wrist and right wrist views, common Play/Pause, scrub bar and playback speed.
+After [generating one demo](TASKS_AND_DEMO_WORKFLOW.md), use the local desktop browser viewer instead of opening three unrelated video players. It checks actual MP4 video dimensions, frame rates, frame counts and SHA-256 hashes first, then opens a local HTML file with overview, left wrist and right wrist views, common Play/Pause, scrub bar and playback speed.
 
 From the repository root, with FFprobe installed:
 
@@ -33,11 +35,10 @@ The installed Isaac Lab 3.1 includes a kitless Newton GL visualizer with an OVRT
 
 **Verified native handover inspector (Linux/X11, RTX 5090).** Seed 991100 selects the actual normal ScheduleGen case: folded-home arms, sampled red cube, four active tabletop distractors, and one inactive object on an isolated storage pad. The workspace-only default uses native USD render visibility to hide only the inactive slot and its pad, retaining their physical collisions and pose. Native readback verifies the 12 initial joint states and all six object poses/velocities. The separate 1440×1080 desktop perspective shows the whole tabletop without changing any original policy camera. Use `--show-storage` to inspect the full authored scene including inactive storage.
 
-This inspector initializes the pre-settle environment; it does not step physics, run an expert, perform teleoperation, certify a physical demonstration or generate data. The default seed 991100 and `--seed` select valid CPU-accepted camera-ready normal handover cases using the canonical workspace/clutter sampler. It fails if no accepted CPU case exists. Concurrent stack, same-color sorting and the centered-forward loaded box have separately verified exact-source static inspection routes below. Only cloth still lacks actual native static reset/camera qualification; do not substitute a generic authored layout.
 
 The default window hides the sidebar for an unobstructed native scene and captures the native full-scene framebuffer directly. Press H to toggle the built-in Controls panel, or use `--show-controls` to start with the original sidebar. Use the native Controls panel: scroll to move closer/farther, Ctrl+scroll for FOV zoom, middle-drag to orbit, Shift+middle-drag to pan, WASD/QE to move, F to frame the model. The Camera Source dropdown can show the existing sensor images. Object picking is disabled. These are camera/renderer controls, not robot teleoperation.
 
-Use the same simulator Python and licensed asset paths from [workflow Step 3](TASKS_AND_DEMO_WORKFLOW.md#3-physically-certify-one-demonstration-gpu-simulation). On the native Linux desktop:
+Use the same simulator Python and licensed asset paths from [workflow Step 3](TASKS_AND_DEMO_WORKFLOW.md#handover). On the native Linux desktop:
 
 ```bash
 export PYTHONPATH="$PWD/src"
@@ -83,11 +84,11 @@ For example, adapt the normal static inspector CPU or explicit owned-GPU command
 | Stack 991050 | 408 | `a85c1c03e4e39ae4bb75e4cc48d82c1368fb263338ccf28c32806205d498adf8` |
 | Sorting 996800 | 408 | `981b91845effc657757c2e75b7cc00301c2a9e116a927f51ebba4d49ba88d865` |
 
-Use only the reviewed source identities; no arbitrary seeds, physical success claim, or new dataset. Centered-forward loaded-box inspection is also source-specific; cloth remains unqualified.
+Use only the reviewed source identities; no arbitrary seeds, physical success claim, or new dataset. Centered-forward loaded-box inspection is also source-specific.
 
 ## 3. Run one real guarded handover in a native window
 
-The [moving GUI diagnostic](../scripts/preview_live_handover.py) performs real native OVPhysX simulation under the original guarded expert commands, not pose replay. It requires a previously successful, standard **N1 cat1_normal cube-handover Stage 1** local owner receipt and complete source/dual-asset files. First follow [Step 3A](TASKS_AND_DEMO_WORKFLOW.md#3-physically-certify-one-demonstration-gpu-simulation) and check the native owner passed and one trajectory was accepted. This is a source-bound repeat: arbitrary seeds without a certified source, other task families, teleoperation, policy rollout and general interactive live editing are not qualified.
+The [moving GUI diagnostic](../scripts/preview_live_handover.py) performs real native OVPhysX simulation under the original guarded expert commands, not pose replay. It requires a previously successful, standard **N1 cat1_normal cube-handover Stage 1** local owner receipt and complete source/dual-asset files. First follow [Step 3A](TASKS_AND_DEMO_WORKFLOW.md#handover) and check the native owner passed and one trajectory was accepted. This is a source-bound repeat: arbitrary seeds without a certified source, other task families, teleoperation, policy rollout and general interactive live editing are not qualified.
 
 **Verified on Linux/X11 and RTX 5090:** seed 972100 completed all 831 guarded control ticks (60 Hz physics, 20 Hz control), with no extra physics steps introduced by the viewport. Strict and relaxed native physical success were both true (one accepted attempt); its measured certificate was byte-identical to the previously certified source. The moving window rendered at the intended real-time pace, with real measured joint movement and five distinct native framebuffer screenshots. This is one simulator trajectory, not a general success-rate estimate.
 
@@ -121,8 +122,7 @@ CUDA_VISIBLE_DEVICES=0 "$SIM_PY" scripts/preview_live_handover.py \
 
 The window must be a genuine mapped X11 Newton RTX viewport (requires `DISPLAY` and `xwininfo`). Picking is disabled; keep the window open for the full trial. If closed, a native guard triggers or proof is incomplete, the diagnostic must not be reported as a pass. Check `GUI_OUT/owner_receipt.json` for pass/exit0 and cleanup, `worker_receipt.json`, and `moving_window_evidence.json` for control counts and framebuffer hashes (evidence files remain local).
 
-**Choose the appropriate route:** the static inspector does not step physics; the moving diagnostic reruns one previously certified source in a real native window; the ordinary headless pipeline generates and certifies trajectories, then renders all three training cameras in Stage 2; the recorded viewer displays those videos afterward. The moving GUI produces diagnostic evidence only, not an export-certified dataset. For Stage 2 use the original standard headless owner/certificate, not the GUI diagnostic record. No live moving qualification is claimed for stack, sorting, cloth or loaded box.
+**Choose the appropriate route:** the static inspector does not step physics; the moving diagnostic reruns one previously certified source in a real native window; the ordinary headless pipeline generates and certifies trajectories, then renders all three training cameras in Stage 2; the recorded viewer displays those videos afterward. The moving GUI produces diagnostic evidence only, not an export-certified dataset. For Stage 2 use the original standard headless owner/certificate, not the GUI diagnostic record. No live moving qualification is claimed for stack, sorting or loaded box.
 
 ### Inspect the exact centered-forward loaded-box source
 
-The [centered-forward loaded-box task](HANDLED_BOX_SOURCE.md) has its own exact authorized local source bundle and static inspector (`scripts/preview_handled_box_source.py`). The actual native static run passed 550 render updates with zero physical steps, all twenty independent loose pieces visible, the full clean perspective and three original 480×480 camera snapshots. The exact local source static owner receipt is `54d9a706a7acacb83d871bf079095619bfe4bc4553fab414de8685a7739ae788`. Use the source guide for exact bundle preparation and CPU preflight before explicit native inspection. The separate physical headless expert and three-camera recording passed one source episode (843 frames); it is not a moving GUI qualification or arbitrary-seed generalization. Only cloth remains unproven for actual static inspection.

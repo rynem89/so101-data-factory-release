@@ -1,6 +1,6 @@
 # Contributing (Private Staging — Pre-Public Release)
 
-> **Status:** This repository is currently **private staging** and is **not** approved for public release. Do **not** publish, push publicly, attach proprietary assets, or claim GPU/sim-to-real qualification from CPU tests. See [PUBLICATION_CHECKLIST.md](PUBLICATION_CHECKLIST.md) for the owner sign-off gates required before any public release (including separate asset/data/model rights and explicit publication approval). Original code, documentation and configurations use [Apache 2.0](LICENSE); excluded legacy cloth code is unavailable.
+> **Status:** This repository is currently **private staging** and is **not** approved for public release. Do **not** publish, push publicly, attach proprietary assets, or claim GPU/sim-to-real qualification from CPU tests. See [PUBLICATION_CHECKLIST.md](PUBLICATION_CHECKLIST.md) for the owner sign-off gates required before any public release (including separate asset/data/model rights and explicit publication approval). Original code, documentation and configurations use [Apache 2.0](LICENSE).
 
 ## Design Principles
 

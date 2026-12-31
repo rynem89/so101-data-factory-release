@@ -60,7 +60,7 @@ def _base_entry(**overrides) -> dict:
         execution_domain="cpu_measured",
         qualification_status="cpu_verified_only",
         outcome="cpu_contract_only",
-        config_path_rel="configs/factory/internal_diagnostics/cube_stack_midrange_16g_candidate.yaml",
+        config_path_rel="configs/factory/examples/cube_handover_canonical.yaml",
         seeds=[995100, 995101],
         seed_purpose="synthetic_contract",
         dataset_episodes=2,
@@ -525,8 +525,8 @@ def test_lower_cost_profiles_and_example_yaml_configs() -> None:
         assert mat["default_resolution_hw"] == list(res_hw)
 
     for rel in (
-        "configs/factory/internal_diagnostics/cube_stack_midrange_16g_candidate.yaml",
-        "configs/factory/internal_diagnostics/cube_stack_budget_8g_256_candidate.yaml",
+        "configs/factory/examples/cooperative_stack_bimanual_n1_hold.yaml",
+        "configs/factory/examples/multicolor_cube_sort_n1_hold.yaml",
     ):
         cfg = load_factory_config(REPO_ROOT / rel)
         rep = evaluate_factory_config(cfg, allow_unqualified_override=True, check_native_scene=False)

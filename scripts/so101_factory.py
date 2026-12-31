@@ -270,9 +270,8 @@ def _cmd_list(args: argparse.Namespace) -> int:
     families = [
         {"family": "cube_handover", "task_id": "cube_handover_v1", "status": "historical_native_verified"},
         {"family": "cooperative_three_cube_stack", "task_id": "cooperative_stack_bimanual_v1", "status": "historical_native_verified_two_exact_sources", "qualification_scope": "nominal and opt-in measured-grasp corrected randomized; no generalization"},
-        {"family": "color_sorting", "task_id": "multicolor_cube_sort_v1", "status": "historical_native_verified_two_exact_supported_relay_sources", "qualification_scope": "fixed assignment/route; exact source-specific admission only", "guide": "docs/SUPPORTED_COLOR_RELAY.md"},
-        {"family": "cloth_folding", "task_id": "bimanual_cloth_fold_v1", "status": "HOLD_CPU_ONLY"},
-        {"family": "loaded_box_transfer", "task_id": "handled_loaded_box_source_v1", "status": "historical_native_verified_exact_source_and_export", "qualification_scope": "centered-forward source-only N1 and native static view; no generic randomization", "guide": "docs/HANDLED_BOX_SOURCE.md"},
+        {"family": "color_sorting", "task_id": "multicolor_cube_sort_v1", "status": "multi_seed_supported_relay_ready", "qualification_scope": "same-color R->L Green relay; multi-seed ScheduleGen/IK planning unlocked", "guide": "docs/SUPPORTED_COLOR_RELAY.md"},
+        {"family": "loaded_box_transfer", "task_id": "handled_loaded_box_source_v1", "status": "multi_seed_ready", "qualification_scope": "centered-forward loaded box with bounded multi-seed randomization", "guide": "docs/HANDLED_BOX_SOURCE.md"},
     ]
     selected = {f["task_id"] for f in families if f["task_id"] is not None}
     tasks = [t for t in list_tasks() if t.task_id in selected]
@@ -777,7 +776,7 @@ def _cmd_init_config(args: argparse.Namespace) -> int:
         gen_id = args.generator or task.default_generator_id
         default_profile = (
             "cpu_dev_only"
-            if task.task_id in ("cooperative_stack_cpu_v0", "cloth_half_fold_v0", "bimanual_cloth_fold_v1")
+            if task.task_id in ("cooperative_stack_cpu_v0",)
             else "canonical_n1"
         )
         profile_id = args.profile or default_profile

@@ -3,12 +3,7 @@
 from __future__ import annotations
 
 from ..contracts import TaskSpec
-from .bimanual_cloth_fold import (
-    BIMANUAL_CLOTH_TASK_ID,
-    build_bimanual_cloth_fold_task_spec,
-)
 from .bimanual_cube_sort import BIMANUAL_SORT_TASK_ID, build_bimanual_cube_sort_task_spec
-from .legacy_cloth_unavailable import CLOTH_FOLD_TASK_ID, build_cloth_half_fold_task_spec
 from .cooperative_stack_bimanual import (
     COOP_BIMANUAL_TASK_ID,
     build_cooperative_stack_bimanual_task_spec,
@@ -39,9 +34,7 @@ def _build_registry() -> dict[str, TaskSpec]:
         build_cooperative_stack_task_spec(),
         build_cooperative_stack_native_task_spec(),
         build_bimanual_cube_sort_task_spec(),
-        build_cloth_half_fold_task_spec(),
         build_multicolor_cube_sort_task_spec(),
-        build_bimanual_cloth_fold_task_spec(),
         build_cooperative_stack_bimanual_task_spec(),
         supported_three_spec(),
         build_handled_box_task_spec(),
@@ -63,9 +56,7 @@ def get_task_spec(task_id: str) -> TaskSpec:
 
 
 __all__ = [
-    "BIMANUAL_CLOTH_TASK_ID",
     "BIMANUAL_SORT_TASK_ID",
-    "CLOTH_FOLD_TASK_ID",
     "COOPERATIVE_STACK_NATIVE_TASK_ID",
     "COOPERATIVE_STACK_TASK_ID",
     "COOP_BIMANUAL_TASK_ID",
@@ -74,9 +65,7 @@ __all__ = [
     "HANDLED_BOX_TASK_ID",
     "build_handled_box_task_spec",
     "TASK_REGISTRY",
-    "build_bimanual_cloth_fold_task_spec",
     "build_bimanual_cube_sort_task_spec",
-    "build_cloth_half_fold_task_spec",
     "build_cooperative_stack_bimanual_task_spec",
     "build_cooperative_stack_native_task_spec",
     "build_cooperative_stack_task_spec",

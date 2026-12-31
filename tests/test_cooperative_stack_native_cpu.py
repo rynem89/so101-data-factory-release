@@ -35,7 +35,20 @@ from bimanual_so101.factory.tasks.cooperative_stack_native import (
 from bimanual_so101.sim.task_scene_builders import build_task_native_scene_cfg
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-COOP_NATIVE_CFG = REPO_ROOT / "configs" / "factory" / "internal_diagnostics" / "cooperative_stack_native_n1_hold.yaml"
+import tempfile as _tf
+COOP_NATIVE_CFG = Path(_tf.gettempdir()) / "so101_cooperative_stack_native_n1_hold.yaml"
+COOP_NATIVE_CFG.write_text(
+    "schema_version: so101_factory_config_v1\n"
+    "task_id: cooperative_stack_native_v0\n"
+    "profile_id: canonical_n1\n"
+    "physics_backend: ov_physx\n"
+    "renderer_variant: ovrtx_pathtraced\n"
+    "category: nominal\n"
+    "count: 1\n"
+    "seed_base: 990500\n"
+    "allow_unqualified: true\n",
+    encoding="utf-8",
+)
 ADJ_PAIRS = frozenset(
     frozenset(p)
     for p in (
@@ -215,16 +228,12 @@ def test_five_existing_task_statuses_preserved_and_native_coop_unqualified() -> 
         "cube_stack_v1": ("cpu_verified_only", False, False),
         "bimanual_cube_sort_v1": ("cpu_verified_only", False, False),
         "cooperative_stack_cpu_v0": ("unqualified", False, False),
-        "cloth_half_fold_v0": ("unqualified", False, False),
     }
     for tid, (status, gpu_p, gpu_r) in expected_existing.items():
         spec = get_task_spec(tid)
         assert spec.qualification.status == status, tid
         assert spec.qualification.gpu_physics_qualified is gpu_p, tid
         assert spec.qualification.gpu_render_qualified is gpu_r, tid
-
-    cloth = get_task_spec("cloth_half_fold_v0")
-    assert any("EXCLUDED FROM PUBLIC RELEASE" in b for b in cloth.qualification.blockers)
 
     coop_native = TASK_REGISTRY[COOPERATIVE_STACK_NATIVE_TASK_ID]
     assert coop_native.default_generator_id == COOPERATIVE_STACK_NATIVE_GENERATOR_ID

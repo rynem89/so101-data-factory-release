@@ -8,7 +8,7 @@ def check_root_pose(actual_xyzw,expected,origin):
  pe=float(np.linalg.norm(v[:3]-np.asarray(origin)-b[:3,3]));ae=float(np.linalg.norm(Rotation.from_matrix(b[:3,:3].T@Rotation.from_quat(v[3:]).as_matrix()).as_rotvec())*180/np.pi);need(pe<=.001 and ae<=.15,"native root transform differs from calibrated plan");return {"native_xyzw":v.tolist(),"position_error_m":pe,"angle_error_deg":ae}
 def check_contiguous_clock(prev,t):
  need(np.isfinite(prev) and np.isfinite(t) and abs(t-prev-1/120)<=1e-8,"noncontiguous actual physics clock")
-def run_native(out,bundle,robot_asset_root):
+def run_native(out,bundle,robot_asset_root,*,seed=0):
  import torch
  from isaaclab.app import launch_simulation
  from isaaclab.scene import InteractiveScene
@@ -27,8 +27,10 @@ def run_native(out,bundle,robot_asset_root):
  from bimanual_so101.sim.contact_bridge import native_numpy,reorder_matrix
  from bimanual_so101.factory.task_evaluators import make_multi_object_frame
  from .evaluator import ReleaseBoxEval as BoxEval
+ from .planner import plan_handled_box_episode
  STRADDLE_PLAN_SHA=PINS['plan.npz']
- cfg=build(bundle,robot_asset_root,enable_cameras=True);apply_grav=bool(cfg.motor_profile.apply_live_gravity_comp);model=cfg.model;ev=BoxEval(model,bundle);L,R=ev.bases
+ ep=plan_handled_box_episode(bundle,seed=int(seed))
+ cfg=build(bundle,robot_asset_root,enable_cameras=True);apply_grav=bool(cfg.motor_profile.apply_live_gravity_comp);model=cfg.model;ev=BoxEval(model,bundle,start_pos=ep['start_pos'],tapes=ep['tapes']);L,R=ev.bases
  home=np.tile(np.array([0.,-1.58,1.46,1.1,0.,0.]),2);steps=0;recorder=DiagnosticRecorder(out);last_measured=None;root_pose_readback=[];initial_object_pose_readback={};last_update_t=0.;dwell_t=[]
  try:
   with launch_simulation(cfg,{'headless':True,'visualizer':'none','device':'cuda:0','enable_cameras':True}):
@@ -36,7 +38,7 @@ def run_native(out,bundle,robot_asset_root):
    def check_base(stage):
     rows=[check_root_pose(_to_numpy(arm.data.root_link_pose_w)[0],ev.bases[i],origins[0]) for i,arm in enumerate((la,ra))];root_pose_readback.append({'stage':stage,'rows':rows})
    check_base('before_first_arm_write')
-   source_state0=bundle.state0()
+   source_state0=ep['state0']
    initial_object_pose_readback=initialize_source_state0(sim=sim,scene=scene,objs=objs,source_state0=source_state0,origins=origins,out=out)
    def reset_ev(i,fr):
     check_base('settled_before_first_control');ev.reset(fr)
@@ -97,7 +99,7 @@ def run_native(out,bundle,robot_asset_root):
     return {0:(fr,obj,res)}
    res=_execute_guarded_task_stage1_batch(trajs=[ev.step_tape(0)],n_envs=1,b_sz=1,home_q_12=home,left_names=ln,right_names=rn,evaluators=[ev],reset_evaluator_fn=reset_ev,read_guard_state_fn=guard,write_targets_fn=write,step_sim_fn=step,read_obs_fn=read,req_objs=DYN,apply_grav=apply_grav,settle_ticks=240,decimation=6,control_hz=20,physics_hz=120,limit_nm=STRICT_EFFORT_LIMIT_NM,kp=EXPECTED_KP,kd=EXPECTED_KD,boundary_replan_hook={'has_pending':ev.pending,'replan':ev.advance},max_control_steps=1100,record_reset_evidence=True,record_prestep_evidence=True)
    dwell_span=float(dwell_t[-1]-dwell_t[0]) if len(dwell_t)>1 else 0.;actual_success=bool(ev.success and len(dwell_t)>=121 and dwell_span>=1.-1e-8 and res['guard_fail'][0] is None and len(root_pose_readback)==2 and len(initial_object_pose_readback)==21 and len(ev.release_events)==4 and ev.lower_support_run>=60)
-   report={'payload_variant':'source_derived_all20_exact_hex_nuts','grasp_plan_variant':'source_derived_balanced_end_handles_centered_forward_v1','straddle_plan_sha256':STRADDLE_PLAN_SHA,'not_exact_airseai_benchmark':True,'adapted_payload_fixture_sha256':'2e02abc6fa684b091aaca2f7138644b414261d2e3b5e02f08b5b4ea6cfd1cd4a','payload_independent_parts':20,'loaded_mass_kg':.07514163522012579,'approved_handle_adaptation':True,'fixture_scope':'EXACT_CENTERED_FORWARD_SOURCE_NATIVE_REFERENCE_PASS','approved_stock_higher_shelf_adaptation':True,'source_box_start_m':[0.,-.15,0.],'destination_shelf_top_m':[0.,0.,.12],'centered_forward_depth_transfer':True,'original_stock_mount_unchanged':True,'release_events':ev.release_events,'lower_support_run':ev.lower_support_run,'status':'PASS_NATIVE_DIAGNOSTIC_ONLY' if actual_success else 'HOLD_NATIVE_DIAGNOSTIC','native_score':actual_success,'not_certified_stage1':True,'no_export':True,'actual_physics_steps':steps,'guard_fail':res['guard_fail'],'guard_detail':res['guard_detail'],'phase':ev.phase,'failure':ev.failure,'evaluator':{'lifted':ev.lifted,'carried':ev.carried,'released':ev.released,'place_run':ev.place_run,'max_surface_m':ev.max_surface},'boundaries':ev.boundaries,'trace':ev.trace,'controls_executed':len(res['rec_a12'][0]),'reset_geometry_rows':ev.reset_rows,'last_measured':last_measured,'source_bundle_plan_sha256':STRADDLE_PLAN_SHA,'source_reference_native_receipt_sha256':PINS['prior_native_receipt.json'],'root_pose_readback':root_pose_readback,'initial_object_pose_readback':initial_object_pose_readback,'terminal_dwell_span_s':dwell_span,'actual_terminal_dwell_samples':len(dwell_t),'guard_metrics':{k:res[k] for k in ('max_res_n','max_ca_diff','torque_checks','closure_checks')}}
+   report={'seed':int(seed),'randomized':bool(ep['randomized']),'perturbation':ep['perturbation'],'payload_variant':'source_derived_all20_exact_hex_nuts','grasp_plan_variant':'source_derived_balanced_end_handles_centered_forward_v1','straddle_plan_sha256':STRADDLE_PLAN_SHA,'not_exact_airseai_benchmark':True,'adapted_payload_fixture_sha256':'2e02abc6fa684b091aaca2f7138644b414261d2e3b5e02f08b5b4ea6cfd1cd4a','payload_independent_parts':20,'loaded_mass_kg':.07514163522012579,'approved_handle_adaptation':True,'fixture_scope':'EXACT_CENTERED_FORWARD_SOURCE_NATIVE_REFERENCE_PASS','approved_stock_higher_shelf_adaptation':True,'source_box_start_m':ep['start_pos'].tolist(),'destination_shelf_top_m':[0.,0.,.12],'centered_forward_depth_transfer':True,'original_stock_mount_unchanged':True,'release_events':ev.release_events,'lower_support_run':ev.lower_support_run,'status':'PASS_NATIVE_DIAGNOSTIC_ONLY' if actual_success else 'HOLD_NATIVE_DIAGNOSTIC','native_score':actual_success,'not_certified_stage1':True,'no_export':True,'actual_physics_steps':steps,'guard_fail':res['guard_fail'],'guard_detail':res['guard_detail'],'phase':ev.phase,'failure':ev.failure,'evaluator':{'lifted':ev.lifted,'carried':ev.carried,'released':ev.released,'place_run':ev.place_run,'max_surface_m':ev.max_surface},'boundaries':ev.boundaries,'trace':ev.trace,'controls_executed':len(res['rec_a12'][0]),'reset_geometry_rows':ev.reset_rows,'last_measured':last_measured,'source_bundle_plan_sha256':STRADDLE_PLAN_SHA,'source_reference_native_receipt_sha256':PINS['prior_native_receipt.json'],'root_pose_readback':root_pose_readback,'initial_object_pose_readback':initial_object_pose_readback,'terminal_dwell_span_s':dwell_span,'actual_terminal_dwell_samples':len(dwell_t),'guard_metrics':{k:res[k] for k in ('max_res_n','max_ca_diff','torque_checks','closure_checks')}}
    recorder.close()
    report['three_camera_causal_diagnostic']=False
    if actual_success:

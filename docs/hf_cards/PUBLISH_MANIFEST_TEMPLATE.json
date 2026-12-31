@@ -5,7 +5,7 @@
   "license_status": "OWNER_LICENSE_DECISION_REQUIRED",
   "environment_domain": "simulation",
   "dataset": {
-    "repo_id_placeholder": "<OWNER_HF_NAMESPACE>/so101-bimanual-handover-clean100",
+    "repo_id_placeholder": "rynem8/so101-newton-clean100-causal12",
     "card_path": "docs/hf_cards/DATASET_CARD_clean100.md",
     "dataset_manifest_sha256": "2e7b59275c1c3d38de100942d33f8eb0b90dc3a41135aa4998eff1f06bdaadfc",
     "sha256_manifest_sha256": "73a92981b7c1a3e047f0689e1cc613b5f6043783b150d43c72266560f48cf037",
@@ -25,7 +25,7 @@
     }
   },
   "dataset_causal12_derivative": {
-    "repo_id_placeholder": "<OWNER_HF_NAMESPACE>/so101-bimanual-handover-clean100-causal12",
+    "repo_id_placeholder": "rynem8/so101-newton-clean100-causal12",
     "schema_mode": "causal12_only",
     "state_36d_status": "inapplicable_absent_in_causal12_schema",
     "release_manifest_sha256": "ce7e63dcd7fe7e1c693fd52861bde2f8d2e31283a6e20fd30967c88a3628ba35",
@@ -45,7 +45,7 @@
   "models": [
     {
       "model_id": "diffusion_028000_ema",
-      "repo_id_placeholder": "<OWNER_HF_NAMESPACE>/so101-diffusion-28k-ema-clean100",
+      "repo_id_placeholder": "rynem8/so101-newton-diffusion-clean100-ema",
       "card_path": "docs/hf_cards/MODEL_CARD_diffusion_28k_ema.md",
       "config_path": "configs/diffusion_clean100.json",
       "payload_file_count": 6,
@@ -59,7 +59,7 @@
     },
     {
       "model_id": "act_adaptive_v2_d1792000_u018667_ema",
-      "repo_id_placeholder": "<OWNER_HF_NAMESPACE>/so101-act-adaptive-1792k-ema-clean100",
+      "repo_id_placeholder": "rynem8/so101-newton-act-clean100-ema",
       "card_path": "docs/hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md",
       "config_path": "configs/act_adaptive_1792k_clean100.json",
       "payload_file_count": 6,
@@ -78,8 +78,7 @@
   "rights_review_pending": [
     "Root repository LICENSE selection by owner",
     "NVIDIA Isaac Sim Asset License terms for 6.2 RobotStudio SO-101 & SysID inputs governing rendered dataset outputs",
-    "TorchVision IMAGENET1K_V1 pretrained ResNet-18 & ImageNet terms governing derived fine-tuned EMA weights",
-    "Legacy cloth_folding.py (rev 550056d) ownership clearance or removal"
+    "TorchVision IMAGENET1K_V1 pretrained ResNet-18 & ImageNet terms governing derived fine-tuned EMA weights"
   ],
   "backbone_reference_only": {
     "name": "ResNet18_Weights.IMAGENET1K_V1",
@@ -88,7 +87,6 @@
   },
   "excluded_from_upload": [
     "NVIDIA-derived SO-101 USD binaries and OmniPBR.mdl shaders",
-    "src/bimanual_so101/factory/tasks/cloth_folding.py (pending owner license confirmation)",
     "Raw credentials, local absolute paths, and unverified/parked DAgger runs"
   ]
 }

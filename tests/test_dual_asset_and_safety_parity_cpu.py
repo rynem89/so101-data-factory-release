@@ -398,7 +398,7 @@ def test_run_two_stage_factory_dry_run_seed_guard_and_identities() -> None:
     assert len(plan["run_request_digest"]) == 64
 
     # Immutable config_digest invariance to notes/source_path vs sensitivity to semantic fields.
-    cfg = load_factory_config(REPO_ROOT / "configs/factory/internal_diagnostics/cube_stack_n1.yaml")
+    cfg = load_factory_config(REPO_ROOT / "configs/factory/examples/bimanual_cube_sort_n1.yaml")
     ev1 = evaluate_factory_config(cfg)
     import dataclasses
 

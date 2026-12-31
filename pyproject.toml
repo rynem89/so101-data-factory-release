@@ -3,9 +3,9 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "bimanual-so101-act-diffusion-benchmark"
+name = "so101-data-factory"
 version = "2.0.0"
-description = "Reproducible bimanual SO-101 mid-air handover simulation benchmark for ACT and Diffusion policies (Isaac Lab 3.1 OVPhysX/OVRTX + ScheduleGen + LeRobot v0.7.1)."
+description = "Zero-teleop bimanual SO-101 simulation Data Factory for four rigid manipulation tasks (handover, stack, sorting, box) with Isaac Lab 3.1 / Newton 1.9, ScheduleGen, LeRobot v3 export, and ACT/Diffusion/Cosmos recipes."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = "Apache-2.0"

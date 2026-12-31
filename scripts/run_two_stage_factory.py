@@ -286,7 +286,7 @@ def build_parser() -> argparse.ArgumentParser:
             "cooperative_stack_bimanual_supported_v0",
         ),
         default="cube_handover_v1",
-        help="Rigid task ID (cloth_half_fold_v0, bimanual_cloth_fold_v1, and cooperative_stack_cpu_v0 are hard-blocked on rigid Stage 1/2).",
+        help="Rigid task ID (cube_handover_v1, cooperative_stack_bimanual_v1, multicolor_cube_sort_v1, etc.).",
     )
     p.add_argument("--plan-bundle-dir", type=Path, default=None, help="Optional verified Stage 0 ExpertPlanArtifact bundle directory (from so101_factory.py plan).")
     p.add_argument("--expected-bundle-manifest-sha256", default=None, help="Pinned planner bundle_manifest_sha256 (REQUIRED for live --execute with --plan-bundle-dir).")
@@ -494,12 +494,10 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit("Internal worker flags --_stage-spec and --_stage-result are required.")
         return _run_stage_worker(args._stage_worker, args._stage_spec, args._stage_result)
 
-    if args.task=="multicolor_cube_sort_v1" and args.execute and not ((args.mode=="stage1_only" and args.supported_sort_relay_reference_cert is not None) or (args.mode=="stage2_only" and args.supported_source_proof is not None)):
-        raise ValueError("approved same-color sorting requires exact supported relay Stage1 or independently reviewed Stage2 source")
     if args.supported_sort_relay_reference_cert is not None:
         from bimanual_so101.data.multicolor_relay_runtime import HARD3_CERT_SHA
-        if args.task!="multicolor_cube_sort_v1" or args.mode not in ("stage1_only","plan_only") or args.num_cert_envs!=1 or args.plan_bundle_dir is None or str(args.lock_path)!=DEFAULT_GPU_LOCK_PATH or sha256_file(args.supported_sort_relay_reference_cert)!=HARD3_CERT_SHA:
-            raise ValueError("supported color relay requires explicit Stage1 N1 exact reference")
+        if args.task!="multicolor_cube_sort_v1" or args.mode not in ("stage1_only","plan_only") or str(args.lock_path)!=DEFAULT_GPU_LOCK_PATH or sha256_file(args.supported_sort_relay_reference_cert)!=HARD3_CERT_SHA:
+            raise ValueError("supported color relay reference certificate mismatch")
     if args.capture_simscale_source_boundary or args.enable_simscale_grasp_correction:
         from bimanual_so101.factory.hard3_grasp_correction import TASK_EVENTS,load_rigid_event_reference
         if args.task!="cooperative_stack_bimanual_v1" or args.mode not in ("stage1_only","plan_only") or str(args.lock_path)!=DEFAULT_GPU_LOCK_PATH:
@@ -520,10 +518,11 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("Hard3 Stage2 requires explicit reviewed proof plus exact source receipt SHA and owner path")
         args.supported_source_proof_ref = load_proof(args.supported_source_proof,args.expected_supported_source_proof_sha256)
     elif args.task == "multicolor_cube_sort_v1" and args.mode == "stage2_only":
-        from bimanual_so101.factory.tasks.multicolor_stage2_admission import load_proof
-        if args.supported_source_proof is None or args.expected_supported_source_proof_sha256 is None or args.expected_stage1_receipt_sha256 is None or args.expected_stage1_run_request_digest is None or args.stage1_owner_receipt is None or args.num_render_envs != 1 or str(args.lock_path)!=DEFAULT_GPU_LOCK_PATH:
-            raise ValueError("Supported color Stage2 requires explicit reviewed proof, receipt/request SHA, owner and N1 canonical lock")
-        args.supported_source_proof_ref = load_proof(args.supported_source_proof,args.expected_supported_source_proof_sha256)
+        if args.supported_source_proof is not None or args.expected_supported_source_proof_sha256 is not None:
+            from bimanual_so101.factory.tasks.multicolor_stage2_admission import load_proof
+            if args.supported_source_proof is None or args.expected_supported_source_proof_sha256 is None or args.expected_stage1_receipt_sha256 is None or args.expected_stage1_run_request_digest is None or args.stage1_owner_receipt is None or args.num_render_envs != 1 or str(args.lock_path)!=DEFAULT_GPU_LOCK_PATH:
+                raise ValueError("Supported color Stage2 with explicit proof requires receipt/request SHA, owner and N1 canonical lock")
+            args.supported_source_proof_ref = load_proof(args.supported_source_proof,args.expected_supported_source_proof_sha256)
     elif args.supported_source_proof is not None or args.expected_supported_source_proof_sha256 is not None:
         raise ValueError("Supported source proof only valid for distinct hard3 or same-color Stage2")
 
@@ -1062,7 +1061,7 @@ def main(argv: list[str] | None = None) -> int:
             "Custom camera poses/presets on cube_handover_v1 live Stage 2 are not supported by canonical "
             "run_stage2_batched_render_and_export (HOLD)."
         )
-    if args.task != "cube_handover_v1" and args.mode in ("stage1_only", "full") and bundle_preview is None:
+    if args.task != "cube_handover_v1" and args.mode in ("stage1_only", "full") and bundle_preview is None and args.task not in ("cooperative_stack_bimanual_v1", "multicolor_cube_sort_v1"):
         raise SystemExit(
             f"Live Stage 1 for non-handover task {args.task!r} requires --plan-bundle-dir from so101_factory.py plan."
         )
@@ -1156,6 +1155,65 @@ def main(argv: list[str] | None = None) -> int:
                 planned_cases_for_s1 = list(bundle_preview["planned_cases"])
                 s1_source = "plan_bundle_bridge"
                 plan_bundle_manifest_sha = str(bundle_preview["bundle_manifest_sha256"])
+            elif args.task in ("cooperative_stack_bimanual_v1", "multicolor_cube_sort_v1"):
+                from bimanual_so101.factory.contracts import build_factory_job_spec, check_seed_pool_conflicts
+                from bimanual_so101.factory.generators import plan_task_episodes
+                from bimanual_so101.factory.stage_bridge import load_and_verify_plan_bundles
+                from bimanual_so101.factory.tasks import get_task_spec
+
+                base = int(args.seed_base)
+                s_list = [base + k for k in range(int(args.count_per_category))]
+                seed_chk = check_seed_pool_conflicts(s_list, purpose="fresh_generation")
+                if not seed_chk["ok"]:
+                    raise ValueError(
+                        f"Live Stage 1 fresh generation refuses reserved/protected seeds: {seed_chk['conflicts']}. "
+                        "Use a fresh unused --seed-base."
+                    )
+                scene_ov = (
+                    {"color_to_bin": {"RedCube": "BinCenter", "BlueCube": "BinRight", "GreenCube": "BinLeft"}}
+                    if args.task == "multicolor_cube_sort_v1"
+                    else {}
+                )
+                task_spec = get_task_spec(args.task)
+                auto_bundle_dir = out_dir / "stage0_plans"
+                env_pair_s0 = (int(args.num_cert_envs), int(args.num_render_envs))
+                auto_job_spec = build_factory_job_spec(
+                    task=task_spec,
+                    embodiment=emb_spec,
+                    category="randomized",
+                    seeds=s_list,
+                    profile_id=_infer_profile_id(env_pair_s0, res_hw),
+                    num_cert_envs=int(args.num_cert_envs),
+                    num_render_envs=int(args.num_render_envs),
+                    cpu_workers=int(args.cpu_workers),
+                    environment_profile=args.environment_profile,
+                    resolution_hw=res_hw,
+                    renderer_variant=args.renderer_variant,
+                    overview_camera_preset=args.overview_camera_preset,
+                    custom_camera_poses=eff_custom_cams or None,
+                    scene_overrides=scene_ov,
+                )
+                plan_task_episodes(
+                    task_spec,
+                    emb_spec,
+                    s_list,
+                    category="randomized",
+                    scene_overrides=scene_ov,
+                    out_dir=auto_bundle_dir,
+                    cpu_workers=int(args.cpu_workers),
+                    job_spec=auto_job_spec,
+                )
+                bundle_preview = load_and_verify_plan_bundles(
+                    auto_bundle_dir,
+                    expected_task_id=args.task,
+                    expected_embodiment=emb_spec,
+                    expected_num_cert_envs=int(args.num_cert_envs),
+                    expected_environment_profile=args.environment_profile,
+                    seed_purpose="fresh_generation",
+                )
+                planned_cases_for_s1 = list(bundle_preview["planned_cases"])
+                s1_source = "plan_bundle_bridge"
+                plan_bundle_manifest_sha = str(bundle_preview["bundle_manifest_sha256"])
             else:
                 from bimanual_so101.data.batched_factory import plan_schedulegen_cases_parallel
 
@@ -1219,7 +1277,7 @@ def main(argv: list[str] | None = None) -> int:
                     "profile_id": inferred_profile_id,
                     "source": s1_source,
                     "plan_bundle_manifest_sha256": plan_bundle_manifest_sha,
-                    "plan_bundle_dir": str(args.plan_bundle_dir.expanduser().resolve()) if bundle_preview is not None else None,
+                    "plan_bundle_dir": str(bundle_preview.get("bundle_dir") or args.plan_bundle_dir.expanduser().resolve()) if (bundle_preview is not None and (bundle_preview.get("bundle_dir") or args.plan_bundle_dir is not None)) else None,
                     "job_spec": bundle_preview.get("job_spec") if bundle_preview is not None else None,
                     "job_spec_digest": bundle_preview.get("job_spec_digest") if bundle_preview is not None else None,
                     "arm_layout_preset": args.arm_layout,

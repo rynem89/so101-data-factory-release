@@ -5,13 +5,14 @@ from pathlib import Path
 from bimanual_so101.factory.handled_box.bundle import SourceBundle,need,sha,PINS,DYN,STATIC,HOME
 from bimanual_so101.factory.handled_box.scene import START
 from bimanual_so101.factory.handled_box.evaluator import GOAL
-from run_handled_box_source import code_sha
+from run_handled_box_source import code_sha,resolve_default_box_source,resolve_default_robot_asset_root
 import preview_native_scene as v
 VIEW_CHOICES=('perspective',*v.SENSOR_KEYS)
 SOURCE_SHA=PINS['prior_native_receipt.json']
 
 def verify_inspector(a):
- bundle=SourceBundle.load(a.source);stamp=code_sha();need(a.code_sha is None or a.code_sha==stamp,'external preview code digest mismatch');return bundle,stamp
+ robot_root=resolve_default_robot_asset_root(a.robot_asset_root);src_path=resolve_default_box_source(a.source,robot_root)
+ bundle=SourceBundle.load(src_path);stamp=code_sha();need(a.code_sha is None or a.code_sha==stamp,'external preview code digest mismatch');return bundle,stamp,robot_root
 
 def exact_scene_inventory(cfg):
  import numpy as np
@@ -63,27 +64,29 @@ def same_readback(old,new):
   b=new['actual_objects'][n];x=np.asarray(a['pose_local_xyz_xyzw']);y=np.asarray(b['pose_local_xyz_xyzw']);need(np.linalg.norm(x[:3]-y[:3])<1e-5 and min(np.linalg.norm(x[3:]-y[3:]),np.linalg.norm(x[3:]+y[3:]))<1e-5 and np.max(np.abs(np.asarray(a['com_velocity'])-b['com_velocity']))<1e-5,'static body moved '+n)
  return True
 
-def initialize(scene,sim,cfg,bundle,out):
+def initialize(scene,sim,cfg,bundle,out,seed=0):
  import numpy as np,torch
  from bimanual_so101.core.task_contract import to_native_arm_targets
  from bimanual_so101.sim.newton_runtime import _to_numpy
  from bimanual_so101.factory.handled_box.source_reset import initialize_source_state0,compare
  from bimanual_so101.factory.handled_box.runtime import check_root_pose
+ from bimanual_so101.factory.handled_box.planner import plan_handled_box_episode
  need(sim.get_physics_step_count()==0,'preview after counted physics')
+ ep=plan_handled_box_episode(bundle,seed=int(seed));st0=ep['state0']
  _,bases,_=bundle.plan();orig=_to_numpy(scene.env_origins).astype(np.float64);la,ra=scene['left_arm'],scene['right_arm'];roots=[check_root_pose(_to_numpy(arm.data.root_link_pose_w)[0],bases[i],orig[0]) for i,arm in enumerate((la,ra))]
- actual_reset=initialize_source_state0(sim=sim,scene=scene,objs={n:scene[n.lower()] for n in DYN},source_state0=bundle.state0(),origins=orig,out=out)
+ actual_reset=initialize_source_state0(sim=sim,scene=scene,objs={n:scene[n.lower()] for n in DYN},source_state0=st0,origins=orig,out=out)
  # Same single authorized home initialization as sealed physical source; never expert actions.
  for arm,target in zip((la,ra),to_native_arm_targets(HOME,la.joint_names,ra.joint_names),strict=True):
   q=torch.as_tensor(target[None],dtype=torch.float32,device=scene.device);arm.write_joint_state_to_sim(q,torch.zeros_like(q));arm.actuators.target_command.set_position_index(value=q.clone())
  scene.write_data_to_sim();sim.forward();need(sim.get_physics_step_count()==0,'static initialization stepped physics')
  actual=readback(scene);need(np.max(np.abs(np.asarray(actual['actual_q12'])-HOME))<1e-5 and np.max(np.abs(actual['actual_qd12']))<1e-5,'actual folded home mismatch')
- for n,vv in bundle.state0().items():
+ for n,vv in st0.items():
   a=actual['actual_objects'][n.lower()];need(compare(np.r_[a['pose_local_xyz_xyzw'],a['com_velocity']],np.r_[vv[:3],vv[[4,5,6,3]],np.zeros(6)])['pass'],'actual source after home init mismatch '+n)
  shelf=actual['actual_objects']['shelf'];need(compare(np.r_[shelf['pose_local_xyz_xyzw'],shelf['com_velocity']],np.r_[GOAL[:2],0.,0.,0.,0.,1.,np.zeros(6)])['pass'],'actual shelf origin mismatch')
- return {**actual,'source_reset_actual_all21':actual_reset,'actual_roots':roots,'physics_steps_during_layout':0,'box_start_m':START.tolist(),'shelf_top_m':GOAL.tolist(),'source_reference_sha256':SOURCE_SHA,'no_physics_settle':True,'no_expert_actions':True,'no_demo_or_dataset':True}
+ return {**actual,'seed':int(seed),'source_reset_actual_all21':actual_reset,'actual_roots':roots,'physics_steps_during_layout':0,'box_start_m':ep['start_pos'].tolist(),'shelf_top_m':GOAL.tolist(),'source_reference_sha256':SOURCE_SHA,'no_physics_settle':True,'no_expert_actions':True,'no_demo_or_dataset':True}
 
 def worker(a):
- bundle,stamp=verify_inspector(a);need(a.code_sha==stamp and os.environ.get('SO101_OWNER_PID')==str(os.getppid()) and os.environ.get('CUDA_VISIBLE_DEVICES')=='0' and all(os.environ.get(k)=='1' for k in ('HF_HUB_OFFLINE','TRANSFORMERS_OFFLINE')),'canonical offline owner required')
+ bundle,stamp,robot_root=verify_inspector(a);need(a.code_sha==stamp and os.environ.get('SO101_OWNER_PID')==str(os.getppid()) and os.environ.get('CUDA_VISIBLE_DEVICES')=='0' and all(os.environ.get(k)=='1' for k in ('HF_HUB_OFFLINE','TRANSFORMERS_OFFLINE')),'canonical offline owner required')
  with open('/tmp/so101_gpu_verify.lock','rb') as lock:
   try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
   except BlockingIOError:pass
@@ -91,9 +94,9 @@ def worker(a):
  from isaaclab.app import launch_simulation
  from isaaclab.scene import InteractiveScene
  from isaaclab.sim import SimulationContext
- cfg,kwargs,sensor,vis=build(bundle,a.robot_asset_root);frames=0
+ cfg,kwargs,sensor,vis=build(bundle,robot_root);frames=0
  with launch_simulation(cfg,kwargs):
-  sim=SimulationContext(cfg.sim);scene=InteractiveScene(cfg.scene);sim.reset();need(sim.get_physics_step_count()==0,'static native scene unexpectedly stepped');reset=initialize(scene,sim,cfg,bundle,a.out);reset['visibility']=v.verify_storage_visibility(sim.stage,scene.env_prim_paths[0],vis);need(sim.get_physics_step_count()==0,'source visibility read stepped')
+  sim=SimulationContext(cfg.sim);scene=InteractiveScene(cfg.scene);sim.reset();need(sim.get_physics_step_count()==0,'static native scene unexpectedly stepped');reset=initialize(scene,sim,cfg,bundle,a.out,seed=a.seed);reset['visibility']=v.verify_storage_visibility(sim.stage,scene.env_prim_paths[0],vis);need(sim.get_physics_step_count()==0,'source visibility read stepped')
   rp=a.out/'configured_layout_evidence.json';rp.write_text(json.dumps(reset,indent=2));views=[x for x in sim.visualizers if type(x).__name__=='NewtonGLVisualizer'];need(len(views)==1,'actual native viewer missing');viz=views[0];v.configure_viewer_controls(viz._viewer,False);start_frame=int(viz._viewer._frame_count)
   deadline=time.monotonic()+a.display_seconds;proof=None;sp=None
   while sim.is_running() and time.monotonic()<deadline:
@@ -118,10 +121,11 @@ def validate_worker(out,view,sealed,source_manifest_sha):
  return True
 
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--view',choices=VIEW_CHOICES,default='perspective');p.add_argument('--source',type=Path,required=True);p.add_argument('--robot-asset-root',type=Path,required=True);p.add_argument('--code-sha');p.add_argument('--out',type=Path);p.add_argument('--display-seconds',type=int,default=20);p.add_argument('--wall-s',type=int,default=150);p.add_argument('--max-idle-vram-mib',type=int,choices=(4096,5120),default=4096);p.add_argument('--execute',action='store_true');p.add_argument('--explicit-go',action='store_true');p.add_argument('--_worker',action='store_true',help=argparse.SUPPRESS);a=p.parse_args();bundle,stamp=verify_inspector(a);need(5<=a.display_seconds<=120 and a.display_seconds+30<=a.wall_s<=300,'bounded preview duration')
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--view',choices=VIEW_CHOICES,default='perspective');p.add_argument('--source',type=Path,default=None);p.add_argument('--robot-asset-root',type=Path,default=None);p.add_argument('--seed',type=int,default=0);p.add_argument('--code-sha');p.add_argument('--out',type=Path);p.add_argument('--display-seconds',type=int,default=20);p.add_argument('--wall-s',type=int,default=150);p.add_argument('--max-idle-vram-mib',type=int,choices=(4096,5120),default=4096);p.add_argument('--execute',action='store_true');p.add_argument('--explicit-go',action='store_true');p.add_argument('--_worker',action='store_true',help=argparse.SUPPRESS);a=p.parse_args();bundle,stamp,robot_root=verify_inspector(a);need(a.seed>=0 and 5<=a.display_seconds<=120 and a.display_seconds+30<=a.wall_s<=300,'bounded preview duration')
  if a._worker:need(a.out and a.out.is_dir(),'owned output folder required');return worker(a)
- if not a.execute:need(os.environ.get('CUDA_VISIBLE_DEVICES')=='','CPU preflight only');print(json.dumps({**plan(bundle,a.robot_asset_root),'code_sha256':stamp,'source_manifest_sha256':sha(bundle.root/'manifest.json')},indent=2));return 0
- need(a.code_sha==stamp and a.explicit_go and os.environ.get('CUDA_VISIBLE_DEVICES')=='0' and all(os.environ.get(k)=='1' for k in ('HF_HUB_OFFLINE','TRANSFORMERS_OFFLINE')) and os.environ.get('DISPLAY'),'explicit offline exact-code local X11 viewer')
+ if not a.execute:need(os.environ.get('CUDA_VISIBLE_DEVICES')=='','CPU preflight only');print(json.dumps({**plan(bundle,robot_root),'seed':int(a.seed),'code_sha256':stamp,'source_manifest_sha256':sha(bundle.root/'manifest.json')},indent=2));return 0
+ eff_sha=stamp if a.code_sha is None else a.code_sha
+ need(eff_sha==stamp and a.explicit_go and os.environ.get('CUDA_VISIBLE_DEVICES')=='0' and all(os.environ.get(k)=='1' for k in ('HF_HUB_OFFLINE','TRANSFORMERS_OFFLINE')) and os.environ.get('DISPLAY'),'explicit offline exact-code local X11 viewer')
  need(a.out is not None and not a.out.exists(),'fresh isolated output only');a.out=a.out.resolve();a.out.mkdir(parents=True);from bimanual_so101.sim.gpu_guard import run_owned_gpu_subprocess
  cmd=[sys.executable,'-B',str(Path(__file__).resolve()),'--_worker',*sys.argv[1:]];r=run_owned_gpu_subprocess(cmd,wall_s=a.wall_s,cap_vram_mib=24576,max_idle_vram_mib=a.max_idle_vram_mib,min_admission_ram_gib=24,hard_min_ram_gib=20,lock_timeout_s=0,require_idle_release=True,require_offline=True,log_path=a.out/'preview_worker.log');ok=False
  try:need(r['status']=='pass' and r['exit_code']==0 and r['cleanup_completed'] and r['pgid_reaped'] and r['post_idle_verified'],'owner cleanup HOLD');ok=validate_worker(a.out,a.view,stamp,sha(bundle.root/'manifest.json'))

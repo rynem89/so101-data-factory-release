@@ -153,9 +153,8 @@ def test_cube_stack_horizon_decimation_yaw_and_workers_cpu(tmp_path: Path) -> No
     assert [e["scene_digest"] for e in seq["episodes"]] == [e["scene_digest"] for e in par["episodes"]]
 
 
-def test_cube_handover_override_revokes_canonical_and_cloth_stays_unqualified_cpu() -> None:
+def test_cube_handover_override_revokes_canonical_cpu() -> None:
     handover = get_task_spec("cube_handover_v1")
-    cloth = get_task_spec("cloth_half_fold_v0")
     emb = canonical_so101_embodiment()
 
     # workspace_mode override MUST downgrade qualification_status (no longer gpu_qualified!).
@@ -166,12 +165,6 @@ def test_cube_handover_override_revokes_canonical_and_cloth_stays_unqualified_cp
     assert art_ws.scene_digest != handover.scene_spec.spec_digest()
     assert "distractor_placements" in art_ws.scene_params
     assert art_ws.stage1_handoff_supported is False
-
-    # Legacy implementation is unavailable; rigid handover assertions above are unchanged.
-    gen = get_generator("soft_mimic_bilinear_v0")
-    assert gen.qualification.status == "blocked"
-    with pytest.raises(NotImplementedError,match="EXCLUDED"):
-        gen.plan_episode(cloth,emb,985110,category="nominal")
 
 
 def test_ineligible_and_over_horizon_plan_bundles_fail_closed(tmp_path: Path) -> None:

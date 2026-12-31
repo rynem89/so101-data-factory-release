@@ -87,11 +87,10 @@ SUPPORTED_RENDERER_VARIANTS: tuple[str, ...] = (
 )
 
 # Explicit capability matrix for supported/experimental physics backends.
-# OVPhysX is rigid-only in this factory checkout; deformable cloth tasks fail closed on it.
 PHYSICS_BACKEND_CAPABILITIES: dict[str, frozenset[str]] = {
     "ov_physx": frozenset({"rigid_body"}),
-    "newton_mjwarp": frozenset({"rigid_body", "deformable_surface_cloth"}),
-    "isaacsim_physx": frozenset({"rigid_body", "deformable_surface_cloth"}),
+    "newton_mjwarp": frozenset({"rigid_body"}),
+    "isaacsim_physx": frozenset({"rigid_body"}),
     "newton_steel": frozenset({"rigid_body"}),
     "none": frozenset(),
 }

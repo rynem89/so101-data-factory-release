@@ -311,7 +311,6 @@ def test_hardware_profiles_and_render_validation_cpu() -> None:
 
 def test_validate_factory_combination_blocks_overrides_and_blocked_generators() -> None:
     handover = get_task_spec("cube_handover_v1")
-    cloth = get_task_spec("cloth_half_fold_v0")
     emb = canonical_so101_embodiment()
     n16 = get_hardware_profile("canonical_n16_32g")
     r_canon = resolve_render_config(n16)
@@ -332,12 +331,6 @@ def test_validate_factory_combination_blocks_overrides_and_blocked_generators() 
         handover, emb, n16, "ov_physx", r_canon, generator_id="isaaclab_mimic_adapter", allow_unqualified=True
     )
     assert blk["status"] == "HOLD" and blk["hard_blockers"]
-
-    # Cloth hard-blocks on rigid-only ov_physx even with allow_unqualified=True.
-    cloth_blk = validate_factory_combination(cloth, emb, n16, "ov_physx", r_canon, allow_unqualified=True)
-    assert cloth_blk["status"] == "HOLD"
-    assert any("deformable_surface_cloth" in b for b in cloth_blk["hard_blockers"])
-    assert any("blocked" in b.lower() for b in cloth_blk["hard_blockers"])
 
     # N=1 checklist must not claim inter-env MAE runs at N=1.
     assert "n >= 2" in " ".join(ok_gate["qualification_checklist"]).lower()

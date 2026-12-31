@@ -1,5 +1,7 @@
 # Qualified Simulation Environment (`m16_hybrid_legacy_overhead_v1`)
 
+> [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [SO-101 Hardware & Calibration](SO101_HARDWARE_AND_SIM_CALIBRATION.md) · [GUI Preview](GUI_PREVIEW.md)
+
 All benchmark results are produced in a **simulation-only**, kit-less **Isaac Lab 3.1.0** + **Newton 1.9.0** runtime using **OVPhysX** physics and **OVRTX RealTimePathTracing** camera sensors.
 
 ## Backend Selection & Parity Rationale

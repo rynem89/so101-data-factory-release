@@ -28,8 +28,11 @@ def source_geometry(objects,nut):
   if np.any(lo[:2]<-np.array([.112,.044])-.0015) or np.any(hi[:2]>np.array([.112,.044])+.0015) or lo[2]<.008-.0015:extent_errors.append(n)
  return escaped,extent_errors,surfaces
 class BoxEval:
- def __init__(self,model,bundle):
-  self.tapes,self.bases,self.relative=bundle.plan();self.model=model;self.nut=load_nut(bundle);self.index=0;self.phase=PHASES[0];self.failure=None;self.load=None;self.last=None;self.pad_run=0;self.lifted=False;self.carried=False;self.released=False;self.place_run=0;self.place_reference=None;self.max_surface=0.;self.max_attempt_surface=0.;self.trace=[];self.boundaries=[];self.reset_rows=0
+ def __init__(self,model,bundle,*,start_pos=None,tapes=None):
+  base_tapes,self.bases,self.relative=bundle.plan()
+  self.tapes=base_tapes if tapes is None else {p:np.asarray(tapes[p],dtype=np.float64).copy() for p in PHASES}
+  self.start_pos=START.copy() if start_pos is None else np.asarray(start_pos,dtype=np.float64).copy()
+  self.model=model;self.nut=load_nut(bundle);self.index=0;self.phase=PHASES[0];self.failure=None;self.load=None;self.last=None;self.pad_run=0;self.lifted=False;self.carried=False;self.released=False;self.place_run=0;self.place_reference=None;self.max_surface=0.;self.max_attempt_surface=0.;self.trace=[];self.boundaries=[];self.reset_rows=0
  def _fail(self,why):
   if self.failure is None:self.failure=str(why)
  def _base(self,fr):
@@ -57,7 +60,7 @@ class BoxEval:
   return surf
  def reset(self,fr):
   self._base(fr);b=fr.objects['Box']
-  need(np.linalg.norm(b[:2]-START[:2])<.004 and abs(b[2])<.003 and np.linalg.norm(b[7:10])<.01 and np.linalg.norm(b[10:13])<.1,'reset box drift/rest')
+  need(np.linalg.norm(b[:2]-self.start_pos[:2])<.004 and abs(b[2])<.003 and np.linalg.norm(b[7:10])<.01 and np.linalg.norm(b[10:13])<.1,'reset box drift/rest')
   need(max(np.linalg.norm(fr.objects[n][7:10]) for n in DYN[1:])<.01,'reset loose linear')
   need(self.load['table_z']>.8*TOTAL_MG and self.load['shelf_norm']<.05,'reset support')
   self.last=fr
@@ -107,8 +110,8 @@ class BoxEval:
   self.index=nxt;self.phase=n;self.boundaries.append({'tick':tick,'phase':n,'actual_q':fr.q.tolist(),'box':b.tolist(),'pads':pads.tolist(),'support':self.load.copy()});return self.step_tape(nxt)
 
 class ReleaseBoxEval(BoxEval):
- def __init__(self,model,bundle):
-  super().__init__(model,bundle);self.release_marks=MARKS.copy();self.release_samples=0;self.right_clear_run=0;self.both_clear_run=0;self.release_events=[];self.lower_support_run=0
+ def __init__(self,model,bundle,*,start_pos=None,tapes=None):
+  super().__init__(model,bundle,start_pos=start_pos,tapes=tapes);self.release_marks=MARKS.copy();self.release_samples=0;self.right_clear_run=0;self.both_clear_run=0;self.release_events=[];self.lower_support_run=0
  def update(self,fr):
   super().update(fr)
   if self.failure:return

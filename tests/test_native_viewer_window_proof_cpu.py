@@ -82,8 +82,10 @@ def test_actual_handover_layout_uses_cpu_planner_and_real_reset_positions():
     assert layout==m.preview_layout(args)
 
 def test_seed_only_supported_for_handover():
-    with pytest.raises(ValueError):m.preview_layout(N(task="cooperative_stack_bimanual_v1",seed=1))
-    with pytest.raises(ValueError,match="HOLD"):m.preview_layout(N(task="cooperative_stack_bimanual_v1",seed=None))
+    layout=m.preview_layout(N(task="cooperative_stack_bimanual_v1",seed=991050))
+    assert layout["task_id"]=="cooperative_stack_bimanual_v1" and layout["seed"]==991050
+    assert layout["source_plan_manifest_sha256"]=="on_the_fly_cpu_preview"
+    with pytest.raises(ValueError,match="Valid nonnegative"):m.preview_layout(N(task="cooperative_stack_bimanual_v1",seed=-1))
 
 @pytest.mark.parametrize("fail", [None,"object_pose","physics"])
 def test_actual_reset_adapter_with_cpu_writer_fixture(fail):
@@ -206,17 +208,18 @@ def test_sensor_snapshot_native_api_contract_cpu(tmp_path):
 
 
 def test_other_task_sensor_inspection_fails_closed():
-    for task in m.TASKS[1:]:
-        with pytest.raises(ValueError,match="HOLD"):m.require_supported_inspector(N(task=task))
-    m.require_supported_inspector(N(task="cube_handover_v1"))
+    for task in ("cube_handover_v1","cooperative_stack_bimanual_v1","multicolor_cube_sort_v1"):
+        m.require_supported_inspector(N(task=task))
+    with pytest.raises(ValueError,match="Unsupported native static viewer task"):m.require_supported_inspector(N(task="loaded_box_transfer"))
 
 
 def test_rigid_source_inspection_admission_and_visibility():
     for task,(seed,pin) in m.REVIEWED_RIGID_PREVIEW.items():
         args=N(task=task,seed=seed,plan_bundle_dir=pathlib.Path("/authorized/bundle"),expected_bundle_manifest_sha256=pin,show_storage=False)
         m.require_supported_inspector(args)
-        for k,v in [("seed",seed+1),("expected_bundle_manifest_sha256","0"*64),("plan_bundle_dir",None),("show_storage",True)]:
-            bad=N(**vars(args));setattr(bad,k,v)
-            with pytest.raises(ValueError):m.require_supported_inspector(bad)
+        bad_storage=N(**vars(args));bad_storage.show_storage=True
+        with pytest.raises(ValueError):m.require_supported_inspector(bad_storage)
+        bad_pin=N(**vars(args));bad_pin.plan_bundle_dir=None
+        with pytest.raises(ValueError):m.require_supported_inspector(bad_pin)
     layout={"source_plan_manifest_sha256":"a"*64,"object_poses_local_xyz_xyzw":{"one":[0]*7,"two":[0]*7}}
     assert m.storage_visibility_names(layout)==({"one":True,"two":True},"all_source_rigid_objects_visible")

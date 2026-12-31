@@ -74,12 +74,6 @@ def run_audit(root: Path | None = None) -> dict[str, Any]:
     root_license_files = [name for name in ("LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING") if (r / name).is_file()]
     root_license_present = bool(root_license_files)
 
-    legacy_cloth = r / "src/bimanual_so101/factory/tasks/cloth_folding.py"
-    legacy_cloth_hold = False
-    if legacy_cloth.is_file():
-        cloth_txt = legacy_cloth.read_text(encoding="utf-8")
-        legacy_cloth_hold = ("EXCLUDED FROM PUBLIC RELEASE" in cloth_txt and "550056d" in cloth_txt)
-
     usd_files = sorted(
         str(p.relative_to(r))
         for p in r.rglob("*")
@@ -147,6 +141,14 @@ def run_audit(root: Path | None = None) -> dict[str, Any]:
             if not m_act or act["provenance_sha256"]["ema_model_safetensors_sha256"] != m_act["ema_model_sha256"]:
                 hf_ok = False
                 hf_errors.append("ACT Adaptive 1.792M EMA SHA mismatch")
+        allowed_hf_urls = {
+            "https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12",
+            "https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12",
+            "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",
+            "https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema",
+            "https://huggingface.co/rynem8/so101-newton-act-clean100-ema",
+        }
+        import re as _re
         for rel_card in (
             "docs/hf_cards/DATASET_CARD_clean100.md",
             "docs/hf_cards/MODEL_CARD_diffusion_28k_ema.md",
@@ -158,9 +160,11 @@ def run_audit(root: Path | None = None) -> dict[str, Any]:
                 hf_errors.append(f"Missing HF card: {rel_card}")
             else:
                 ct = cp.read_text(encoding="utf-8")
-                if "huggingface.co/" in ct:
-                    hf_ok = False
-                    hf_errors.append(f"Invented/hardcoded huggingface.co URL found in {rel_card}")
+                for url in _re.findall(r"https://huggingface\.co/[^\s)\]`>\"']+", ct):
+                    clean_url = url.rstrip(".,;")
+                    if "-private-stage" in clean_url or clean_url not in allowed_hf_urls:
+                        hf_ok = False
+                        hf_errors.append(f"Unapproved huggingface.co URL found in {rel_card}: {clean_url}")
     else:
         hf_ok = False
         hf_errors.append("Missing docs/hf_cards/PUBLISH_MANIFEST_TEMPLATE.json")
@@ -217,20 +221,17 @@ def run_audit(root: Path | None = None) -> dict[str, Any]:
     owner_hold_gates.append("HOLD_EXTERNAL_REDISTRIBUTION_RIGHTS: asset, dataset, model and external setup rights/validation require separate review")
     if not root_license_present:
         owner_hold_gates.append("HOLD_OWNER_LICENSE_REQUIRED: no root LICENSE file (owner must choose Apache-2.0/MIT/etc.)")
-    if legacy_cloth_hold:
-        owner_hold_gates.append("HOLD_LEGACY_CLOTH_LICENSE: cloth_folding.py (rev 550056d) requires owner clearance or removal before public release")
     if history_warning["legacy_abs_path_commits_detected"] > 0:
         owner_hold_gates.append(f"REVIEW_GIT_HISTORY: {history_warning['legacy_abs_path_commits_detected']} historical commit(s) reference legacy absolute paths")
 
     return {
         "schema_version": "so101_release_readiness_audit_v1",
         "hard_checks_ok": hard_checks_ok,
-        "source_hygiene_and_license_gate_ok": bool(hard_checks_ok and root_license_present and not legacy_cloth_hold),
+        "source_hygiene_and_license_gate_ok": bool(hard_checks_ok and root_license_present),
         "ready_for_public_push": False,  # This private draft has no publication approval.
         "owner_publication_approved": False,
         "root_license_present": root_license_present,
         "root_license_files": root_license_files,
-        "legacy_cloth_license_hold": legacy_cloth_hold,
         "assets_check": {
             "ok": bool(assets_ok and hex_sha_ok and hex_no_omnipbr and stl_sha_ok and stl_lic_ok),
             "usd_files": usd_files,

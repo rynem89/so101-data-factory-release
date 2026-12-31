@@ -1,6 +1,29 @@
 # Training recipes: ACT, Diffusion and Cosmos3-Edge
 
+> [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Hardware & Performance](HARDWARE_AND_PERFORMANCE.md) · [Cosmos3-Edge Deep Dive](COSMOS3_EDGE_RANK32.md) · [VLA/WAM Adapters](VLA_WAM_ADAPTERS.md)
+
 Start with [Quickstart](QUICKSTART.md) for the simulator, dataset and separate training Python environment. This page explains what each policy learns, how our benchmark recipes differ, and how to choose a starting configuration. All results below are **simulation only**, for the same dual SO-101 red-cube handover into a basket. For hardware sizing and speed tuning, see [Hardware and performance](HARDWARE_AND_PERFORMANCE.md).
+
+> **VLAs (GR00T N1.7, π0.5, X-VLA):** Vision-Language-Action models consume the **exact same LeRobot v3 export** (`3 × 480×480` RGB @ 20 Hz + `12D` state/action + `meta/tasks.parquet` prompt). Adapter recipes and benchmarks are **actively in progress** — see [VLA/WAM Adapters](VLA_WAM_ADAPTERS.md).
+
+## What Made Training Fast & What Breaks If Changed
+
+| Policy | Key Speed / Quality Wins | Common Pitfalls (What Breaks) |
+|---|---|---|
+| **ACT** (`adaptive_1792k`) | `bf16_fp32loss` + `fast_equiv` kernel mode + `torchcodec` (`workers=8`), batch `24×4=96`, draw-indexed WSD, EMA (`decay=0.9985`). Reached `1.792M` draws in `~100.5 min` (`~9.1 GiB` reserved peak on RTX 5090). | Pure BF16 loss causes **KL cancellation / negative losses**. Swapping to a larger physical batch without measuring can bottleneck video decode. |
+| **Diffusion** (`28k EMA`) | Dedicated ResNet-18 per camera, BF16 + EMA, `B=64` with `num_workers=6`. Staged continuation `initial_12p5k → cont_16k → tail_32k` (`~94 min` cumulative to 28K, `~18.5 GiB` peak). | Fine-tuning on small off-center/corrective mixes **drifts ResNet-18 BatchNorm stats** (`60` BN layers / `180` buffers), regressing `dev8` from `6/8` → `3–4/8`. Freeze BN stats for small fine-tunes. |
+| **Cosmos3-Edge** (`r32 EMA`) | LoRA `r=32, α=64, dropout=0` on 112 attention projections + 5 full action interface tensors (`21.30M` trainable / `229` tensors), BF16 + PowerEMA. Reached **29/40 RW** on **`~256K` draws (`3.37` passes)**! | Changing LoRA rank silently invalidates resume. Passing a mismatched `task_prompt` or dropping the saved native processor breaks inference. |
+
+## GPU Hardware Training Table
+
+*Starting configurations for `--data-profile fresh`. RTX 5090 (32 GB) numbers are verified reference measurements; other rows are candidate starting settings — always test a short run first and set `--vram-cap` below your card's total VRAM.*
+
+| GPU Class | VRAM | ACT (`phys × accum`) | Diffusion (`batch_size`) | Cosmos3-Edge (`phys × accum`) | Precision / Adaptation |
+|---|---:|---|---|---|
+| **RTX 3090** | 24 GB | `16 × 6` (eff `96`) | `32`–`48` (grad accum `2` if needed) | `2 × 4` (eff `8`, check peak) | BF16 (+ FP32 loss for ACT) · LoRA r32 / EMA |
+| **RTX 4090** | 24 GB | `24 × 4` (eff `96`) | `48`–`64` | `2 × 4`–`4 × 2` (eff `8`) | BF16 (+ FP32 loss for ACT) · LoRA r32 / EMA |
+| **RTX 5090** | 32 GB | **`24 × 4`** (eff `96`, `~9.1 GiB` peak) | **`64 × 1`** (`~18.5 GiB` peak) | **`4 × 2`** (eff `8`, **reference**) | BF16 (+ FP32 loss for ACT) · LoRA r32 / PowerEMA |
+| **A100 40–80 GB** | 40–80 GB | `32 × 3` or `48 × 2` (eff `96`) | `64 × 1` (larger if tuned) | `4 × 2` or `8 × 1` (eff `8`) | BF16 (+ FP32 loss for ACT) · LoRA r32 / PowerEMA |
 
 ## 1. Same robot, different policies
 
@@ -51,56 +74,68 @@ All used 100 certified normal demonstrations (82,527 frames, 20 Hz), not correct
 
 **Batch vs steps:** gradient accumulation combines multiple microbatches before one optimizer update; effective batch = physical batch × accumulation when all are full. Real final/partial batches may be smaller. Equivalent exposure = observed sampled anchors / eligible anchors, not the number of demos or the total raw frame count. Changing batch at fixed updates changes exposure and optimizer behavior. Larger physical batch may reduce speed if decoding or memory bandwidth dominates. Keep data, effective batch, LR schedule and actual sample receipts fixed for controlled comparisons. EMA is a smoothed copy used for inference; it is not a complete resume checkpoint. Preserve raw parameters, optimizer, scheduler, EMA, RNG and sample cursor.
 
-## 3. Run training with the current scripts
+## 3. Run training (`factory.py train`)
 
-Use the common [Factory CLI](FACTORY_CLI.md) for dataset, training and evaluation; the exact native commands below are useful for model-specific configuration. In the factory root, use the pinned native LeRobot interpreter from [Quickstart](QUICKSTART.md) and [requirements](../configs/requirements-lerobot.txt). Set local variables below to existing paths. Keep GPU work offline and give each run a fresh output directory. Obtain the required pretrained assets directly from their providers and comply with their licenses; no base model is bundled.
+Use the unified CLI for fresh training across all four tasks (`handover`, `stack`, `sorting`, `box`). Replace `--check` with `--execute --explicit-go` when ready to run on GPU.
 
 ```bash
-# Set these paths to actual local files first (no angle-bracket placeholders).
-# TRAIN_PY, DATA, MANIFEST, BACKBONE, ACT_OUT, DIFF_OUT, HUB, COSMOS_OUT
+# ACT (Adaptive v2)
+python scripts/factory.py train --task handover --model act --data-profile fresh \
+  --python "$TRAIN_PY" --dataset "$DATA" --manifest "$MANIFEST" --manifest-sha "$SHA" \
+  --backbone /path/to/resnet18-f37072fd.pth --out outputs/act_run --check
+
+# Diffusion (EMA)
+python scripts/factory.py train --task stack --model diffusion --data-profile fresh \
+  --python "$TRAIN_PY" --dataset "$DATA" --manifest "$MANIFEST" --manifest-sha "$SHA" \
+  --backbone /path/to/resnet18-f37072fd.pth --out outputs/diff_run --check
+
+# Cosmos3-Edge rank32 (LoRA + action heads)
+python scripts/factory.py train --task sorting --model cosmos --data-profile fresh \
+  --python "$TRAIN_PY" --dataset "$DATA" --manifest "$MANIFEST" --manifest-sha "$SHA" \
+  --hub-cache /path/to/hf/hub --updates 1000 --save-every-applied 500 \
+  --cpu-receipt outputs/cosmos_cpu.json --out outputs/cosmos_run --check
+```
+
+### Private Hugging Face Models & Data
+- **Clean100 dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
+- **Corrective80 dataset (separate recovery corpus):** [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12)
+- **Cosmos3-Edge R32 EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema)
+- **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
+- **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
+
+<details>
+<summary>Advanced: direct low-level trainer commands (custom batch / continuation / ablation flags)</summary>
+
+See [Factory CLI](FACTORY_CLI.md) and [Cosmos3-Edge Rank32](COSMOS3_EDGE_RANK32.md) for full flag definitions.
+
+```bash
 export PYTHONPATH="$PWD/src" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
-# ACT adaptive recipe (safe preview)
 CUDA_VISIBLE_DEVICES="" "$TRAIN_PY" scripts/train_act.py --recipe adaptive_1792k --custom-ablation \
   --dataset-dir "$DATA" --sha256-manifest "$MANIFEST" --backbone-path "$BACKBONE" \
   --output-dir "$ACT_OUT" --phys-batch 24 --eff-batch 96 --target-draws 1792000 \
   --milestone-draws 1536000,1792000 --precision bf16_fp32loss --kernel-mode fast_equiv \
   --video-backend torchcodec --lr-scale-mode sqrt --workers 8 --prefetch 2 --dry-run
-# Diffusion initial segment (safe preview)
 CUDA_VISIBLE_DEVICES="" "$TRAIN_PY" scripts/train_diffusion.py --stage initial_12p5k --custom-ablation \
   --dataset-dir "$DATA" --sha256-manifest "$MANIFEST" --backbone-path "$BACKBONE" \
   --output-dir "$DIFF_OUT" --batch-size 64 --num-workers 6 --dry-run
-```
-
-Use the actual dataset's own byte manifest. The commands above explicitly label new experiments with `--custom-ablation`; exact historical-corpus mode is reserved for its distinct pinned private archive. The custom recipe keeps all data-quality and physical guards; it is not a way to bypass integrity checks. Use the supplied pinned ResNet18 file `resnet18-f37072fd.pth` for `BACKBONE`.
-
-Once the resolved plan and dataset admission are satisfactory, replace `--dry-run` with `--execute --explicit-go`, set `CUDA_VISIBLE_DEVICES=0`, and specify `--wall-s` and `--max-total-vram-mib` appropriate to your hardware (the reference 32 GiB cap is 28,672 MiB; do not copy it to a smaller card). Use separate GPU ownership and follow the existing guards. The verified Diffusion winner was a continuation, not a fresh 28K cosine run: initial12.5K → `cont_16k` → `tail_32k`, with a 28K EMA checkpoint selected by evaluation. For authoritative full-state continuation syntax, required checkpoint and saved config, see [Training and inference](TRAINING_AND_INFERENCE.md) and [Cloud training](CLOUD_TRAINING.md). Exact reference hyperparameters: [ACT adaptive JSON](../configs/act_adaptive_1792k_clean100.json), [Diffusion JSON](../configs/diffusion_clean100.json).
-
-### Cosmos3-Edge (native, opt-in)
-
-The current portable fresh recipe has passed actual CPU data/sampler/native meta-model checks, but a fresh GPU training run of that wrapper is not established. The verified reference training used a separately qualified segmented native resume chain. Use the native pinned package/module hashes, base and tokenizer revisions in [Cosmos rank32 recipe](COSMOS3_EDGE_RANK32.md) and [config](../configs/cosmos_rank32_clean100.json). The exact causal12 derivative has a supported data profile; other new exports need their own separately qualified recipe.
-
-```bash
-# DATA is the exact causal12 clean100, HUB is the Hugging Face hub cache.
-# WAM, COSMOS_OUT and CPU_RECEIPT must be fresh output paths.
-export CUDA_VISIBLE_DEVICES=""
-"$TRAIN_PY" scripts/export_cosmos_training_contract.py --dataset "$DATA" --out "$WAM"
-"$TRAIN_PY" scripts/train_cosmos.py --data-profile causal12 --dataset "$DATA" \
-  --hub-cache "$HUB" --out "$COSMOS_OUT" --mode plan
-"$TRAIN_PY" scripts/train_cosmos.py --data-profile causal12 --dataset "$DATA" \
+CUDA_VISIBLE_DEVICES="" "$TRAIN_PY" scripts/train_cosmos.py --data-profile causal12 --dataset "$DATA" \
   --hub-cache "$HUB" --out "$COSMOS_OUT" --mode cpu-preflight --cpu-receipt "$CPU_RECEIPT"
 ```
 
-Only after independently reviewing the actual CPU receipt and live prerequisites, use `--mode execute --cpu-receipt "$CPU_RECEIPT" --cpu-receipt-sha "$CPU_SHA" --wall-s 28800 --explicit-go` (CUDA device 0). `CPU_SHA` must be the exact actual file digest. Read the rank32 runbook first. The portable continuous wrapper does not implement the separately proven cross-stage/cross-host exact resume path. The model and tokenizer are separate licensed downloads; the adapter separately saved native processor and normalization are mandatory for inference.
+The verified Diffusion winner used continuation segments `initial_12p5k → cont_16k → tail_32k` with the 28K EMA checkpoint selected. Reference hyperparameters: [ACT adaptive JSON](../configs/act_adaptive_1792k_clean100.json), [Diffusion JSON](../configs/diffusion_clean100.json), [Cosmos JSON](../configs/cosmos_rank32_clean100.json).
+</details>
 
 ## 4. Evaluate before choosing a checkpoint
 
-Use actual disjoint development seeds and the same scene/physics/cameras/action horizon. Select on development results before a final untouched test, not training loss alone. In the simulation environment (not training Python), preview the ACT or Diffusion evaluator:
+Start on `dev4` or `dev8`, then run `locked40` (`20` nominal + `20` randomized) on `handover`:
 
 ```bash
-# KIND is act or diffusion; CKPT is the actual selected native checkpoint directory.
-CUDA_VISIBLE_DEVICES="" "$SIM_PY" scripts/eval_closed_loop.py --policy-type "$KIND" \
-  --split dev8 --checkpoint-dir "$CKPT" --lerobot-python "$TRAIN_PY" \
-  --execution-horizon 8 --num-envs 16 --output-dir "$NEW_EVAL" --plan-only
+python scripts/factory.py evaluate --task handover --model cosmos --split locked40 \
+  --python "$SIM_PY" --lerobot-python "$TRAIN_PY" \
+  --checkpoint /path/to/ema_bundle --dataset /path/to/clean100 \
+  --hub-cache /path/to/hf/hub --out outputs/eval_cosmos_40 --check
 ```
 
-Supply the four independently licensed dual-asset path/manifest arguments in the [GPU runbooks](GPU_RUNBOOKS_N1.md) for actual simulation and use `--execute --explicit-go` only after review. For official ACT locked40, bind the real selection receipt, evidence root and digest as described in [Training and inference](TRAINING_AND_INFERENCE.md). Do not silently select from locked40. For Cosmos use the [portable qualification route](COSMOS3_PORTABLE_EVALUATION.md). Its native 12-anchor no-motion gate passed; standalone closed-loop finalization is not yet a verified new benchmark. The frozen reference remains in [reproducibility](REPRODUCIBILITY.md). Each new checkpoint must independently pass its own no-motion gate before motion. Preserve physical guards and actual metric definitions when comparing.
+See [Evaluation & Results](EVALUATION_AND_RESULTS.md) for wiring closed-loop evaluation on `stack`, `sorting`, `box`, or custom tasks.
+
+[← Back to README](../README.md) · [Quickstart](QUICKSTART.md)

@@ -1,8 +1,8 @@
 """Replaceable trajectory-generator registry and strict matched benchmark protocol.
 
 ScheduleGen (``schedulegen_milp_v1``) is the initial GPU-qualified implementation for
-``cube_handover_v1``. Additional generators (``scripted_ik_spline_v1``,
-``soft_mimic_bilinear_v0``) and external reference adapter placeholders
+``cube_handover_v1``. Additional generators (``scripted_ik_spline_v1``) and
+external reference adapter placeholders
 (Isaac Lab Mimic, SkillGen/cuRobo, RoboTwin MLLM synthesis) share the same
 ``TrajectoryGenerator`` protocol and matched comparison receipt schema (v2).
 
@@ -49,26 +49,12 @@ from .mimic_retarget import (
     MIMIC_RETARGET_GENERATOR_ID,
     MimicSE3RetargetCPUGenerator,
 )
-from .tasks.bimanual_cloth_fold import (
-    ALLOWED_BIMANUAL_CLOTH_OVERRIDES,
-    BIMANUAL_CLOTH_GENERATOR_ID,
-    BIMANUAL_CLOTH_TASK_ID,
-    BimanualTensionedClothFoldGenerator,
-    validate_bimanual_cloth_overrides,
-)
 from .tasks.bimanual_cube_sort import (
     ALLOWED_SORT_OVERRIDES,
     BIMANUAL_SORT_GENERATOR_ID,
     BIMANUAL_SORT_TASK_ID,
     BimanualIKSortGenerator,
     validate_bimanual_sort_overrides,
-)
-from .tasks.legacy_cloth_unavailable import (
-    ALLOWED_CLOTH_OVERRIDES,
-    CLOTH_FOLD_GENERATOR_ID,
-    CLOTH_FOLD_TASK_ID,
-    SoftMimicClothFoldGenerator,
-    validate_cloth_overrides,
 )
 from .tasks.cooperative_stack_bimanual import (
     ALLOWED_COOP_BIMANUAL_OVERRIDES,
@@ -119,8 +105,6 @@ _VALID_GENERATOR_FAMILIES: frozenset[str] = frozenset(
     {
         "schedulegen_milp",
         "scripted_ik_spline",
-        "soft_mimic_bilinear",
-        "bimanual_tensioned_cloth_ik",
         "isaaclab_mimic",
         "skillgen_curobo",
         "robotwin_mllm",
@@ -208,9 +192,7 @@ def get_task_allowed_override_keys(task_id: str) -> tuple[str, ...]:
         BIMANUAL_SORT_TASK_ID: ALLOWED_SORT_OVERRIDES,
         COOPERATIVE_TASK_ID: ALLOWED_COOPERATIVE_OVERRIDES,
         COOPERATIVE_STACK_NATIVE_TASK_ID: ALLOWED_COOPERATIVE_OVERRIDES,
-        CLOTH_FOLD_TASK_ID: ALLOWED_CLOTH_OVERRIDES,
         MULTICOLOR_SORT_TASK_ID: ALLOWED_MULTICOLOR_SORT_OVERRIDES,
-        BIMANUAL_CLOTH_TASK_ID: ALLOWED_BIMANUAL_CLOTH_OVERRIDES,
         COOP_BIMANUAL_TASK_ID: ALLOWED_COOP_BIMANUAL_OVERRIDES,
         SUPPORTED_THREE: frozenset({"green_spawn_side"}),
         "handled_loaded_box_source_v1": frozenset(),
@@ -230,12 +212,8 @@ def validate_task_scene_overrides(task_id: str, scene_overrides: Mapping[str, An
         return validate_bimanual_sort_overrides(scene_overrides)
     if task_id in (COOPERATIVE_TASK_ID, COOPERATIVE_STACK_NATIVE_TASK_ID):
         return validate_cooperative_overrides(scene_overrides)
-    if task_id == CLOTH_FOLD_TASK_ID:
-        return validate_cloth_overrides(scene_overrides)
     if task_id == MULTICOLOR_SORT_TASK_ID:
         return validate_multicolor_sort_overrides(scene_overrides)
-    if task_id == BIMANUAL_CLOTH_TASK_ID:
-        return validate_bimanual_cloth_overrides(scene_overrides)
     if task_id == SUPPORTED_THREE:
         return supported_three_overrides(scene_overrides)
     if task_id == COOP_BIMANUAL_TASK_ID:
@@ -296,9 +274,7 @@ def _build_registry() -> dict[str, TrajectoryGenerator]:
         CooperativeStackNativeGenerator(),
         BimanualIKSortGenerator(),
         MimicSE3RetargetCPUGenerator(),
-        SoftMimicClothFoldGenerator(),
         MulticolorCubeSortGenerator(),
-        BimanualTensionedClothFoldGenerator(),
         CooperativeBimanualStackGenerator(),
         SupportedThreeGenerator(),
         ExternalUnqualifiedGeneratorContract(generator_id="handled_box_pinned_source_diagnostic_v1",generator_family="pinned_source_diagnostic",citation="Centered forward source-specific loaded-box expert; docs/HANDLED_BOX_SOURCE.md",integration_requirements=("Use exact local loaded-box source bundle; generic randomization and Stage2 route blocked.",),supported_tasks=("handled_loaded_box_source_v1",)),
@@ -1280,13 +1256,10 @@ def compare_generator_receipts(
 
 
 __all__ = [
-    "ALLOWED_BIMANUAL_CLOTH_OVERRIDES",
     "ALLOWED_COOP_BIMANUAL_OVERRIDES",
     "ALLOWED_MULTICOLOR_SORT_OVERRIDES",
     "BENCHMARK_SCHEMA_VERSION",
-    "BIMANUAL_CLOTH_GENERATOR_ID",
     "BIMANUAL_SORT_GENERATOR_ID",
-    "CLOTH_FOLD_GENERATOR_ID",
     "COOPERATIVE_STACK_GENERATOR_ID",
     "COOPERATIVE_STACK_NATIVE_GENERATOR_ID",
     "COOP_BIMANUAL_GENERATOR_ID",
@@ -1295,7 +1268,6 @@ __all__ = [
     "MATCHING_COMPARISON_KEYS",
     "MIMIC_RETARGET_GENERATOR_ID",
     "MULTICOLOR_SORT_GENERATOR_ID",
-    "BimanualTensionedClothFoldGenerator",
     "CooperativeBimanualStackGenerator",
     "CooperativeStackCPUGenerator",
     "CooperativeStackNativeGenerator",

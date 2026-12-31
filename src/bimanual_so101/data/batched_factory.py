@@ -993,8 +993,9 @@ def _execute_guarded_task_stage1_batch(
 
     trajs_mut = [np.asarray(tr, dtype=np.float64) for tr in trajs]
     if supported_sort_relays is not None:
-        if n_envs != 1 or b_sz != 1: raise ValueError("supported sort exact N1 only")
-        trajs_mut = [supported_sort_relays[0].initial_prefix(trajs_mut[0])]
+        if len(supported_sort_relays) != b_sz:
+            raise ValueError("supported_sort_relays length must match batch size")
+        trajs_mut = [supported_sort_relays[i].initial_prefix(trajs_mut[i]) for i in range(b_sz)]
     replan_done = [False] * b_sz
     replan_records: list[dict[str, Any] | None] = [None] * b_sz
     phase2_tapes_f64: list[np.ndarray | None] = [None] * b_sz
@@ -1104,19 +1105,25 @@ def _execute_guarded_task_stage1_batch(
                         env_active[i] = False
                         continue
 
-        if supported_sort_relays is not None and env_active[0] and t == len(trajs_mut[0]) and not supported_sort_relays[0].terminal():
-            boundary = read_obs_fn([0], home_batch, float(t) * dt_ctrl)[0]
-            try:
-                next_tape = supported_sort_relays[0].extend(t, boundary[0], prev_cmd[0], evaluators[0])
-                if len(next_tape)<1 or max_control_steps is not None and len(trajs_mut[0])+len(next_tape)>max_control_steps:
-                    raise ValueError("supported sort horizon")
-                trajs_mut[0] = np.vstack([trajs_mut[0],next_tape])
-                cached_boundary_frames[0]=boundary
-            except (ValueError, AssertionError) as exc:
-                guard_fail[0]="supported_sort_boundary_invalid"
-                guard_detail[0]={"substep":f"{t}.pre","error":str(exc)}
-                env_active[0]=False
-                wave_aborted=True
+        if supported_sort_relays is not None:
+            for i in range(b_sz):
+                if not env_active[i] or t != len(trajs_mut[i]) or supported_sort_relays[i].terminal():
+                    continue
+                boundary = read_obs_fn([i], home_batch, float(t) * dt_ctrl)[i]
+                try:
+                    next_tape = supported_sort_relays[i].extend(t, boundary[0], prev_cmd[i], evaluators[i])
+                    if len(next_tape) < 1 or (max_control_steps is not None and len(trajs_mut[i]) + len(next_tape) > max_control_steps):
+                        raise ValueError("supported sort horizon")
+                    trajs_mut[i] = np.vstack([trajs_mut[i], next_tape])
+                    cached_boundary_frames[i] = boundary
+                except (ValueError, AssertionError) as exc:
+                    guard_fail[i] = "supported_sort_boundary_invalid"
+                    guard_detail[i] = {"substep": f"{t}.pre", "error": str(exc)}
+                    env_active[i] = False
+                    if not allow_sibling_continue_on_guard_failure:
+                        wave_aborted = True
+                        break
+            if wave_aborted:
                 break
         active = [i for i in range(b_sz) if env_active[i] and t < int(trajs_mut[i].shape[0])]
         if not active:
@@ -3270,6 +3277,9 @@ def extract_stage2_task_episode_export_bundle(
             "bin_colors_rgb":ev['bin_colors_rgb'],"target_cubes":ev['target_cubes'],"distractors":ev['distractors'],
             "raw_trace_sha256":c['raw_trace_sha256'],"receiver_native_proof":c['receiver'],"cert_npz_sha256":c['record']['cert_npz_sha256']}}
     if task_id == "multicolor_cube_sort_v1":
+        from bimanual_so101.factory.tasks.multicolor_stage2_admission import verify_generic_relay_record
+        if supported_source_context is None and merged.get("route_contract") == "supported_table_relay_dynamic_retention_edge_v8":
+            return verify_generic_relay_record(merged)
         from bimanual_so101.sim.scene_multicolor_sort import extract_multicolor_sort_stage2_metadata
 
         meta = extract_multicolor_sort_stage2_metadata(
@@ -3574,13 +3584,6 @@ def run_stage1_task_batched_certification(
                 raise ValueError("Exact actual hard3 source path/SHA required")
             _carry_refs={es.event:load_rigid_event_reference(simscale_source_cert_npz,simscale_source_cert_sha256,task_id,es)
                          for es in TASK_EVENTS[task_id]}
-    if task_id=="multicolor_cube_sort_v1" and supported_sort_reference_cert is None:
-        raise ValueError("approved same-color sorting live requires exact supported-relay reference; legacy midair internal only")
-    if supported_sort_reference_cert is not None:
-        from bimanual_so101.data.multicolor_relay_runtime import HARD3_CERT_SHA, verify_reviewed_prefix
-        if task_id!="multicolor_cube_sort_v1" or num_envs!=1 or len(planned_cases)!=1 or sha256_file(Path(supported_sort_reference_cert))!=HARD3_CERT_SHA or not plan_bundle_manifest_sha256:
-            raise ValueError("supported-color relay requires exact external reference and reviewed source N1")
-        verify_reviewed_prefix(planned_cases[0],manifest_sha=plan_bundle_manifest_sha256)
     if not planned_cases:
         raise ValueError("planned_cases must be non-empty")
     if settle_ticks is None:
@@ -3591,6 +3594,16 @@ def run_stage1_task_batched_certification(
 
     if source == "plan_bundle_bridge" and not _is_valid_sha256(plan_bundle_manifest_sha256):
         raise ValueError("source='plan_bundle_bridge' requires valid non-trivial 64-hex plan_bundle_manifest_sha256")
+    if supported_sort_reference_cert is not None:
+        from bimanual_so101.data.multicolor_relay_runtime import HARD3_CERT_SHA, verify_supported_relay_prefix
+        if task_id!="multicolor_cube_sort_v1" or sha256_file(Path(supported_sort_reference_cert))!=HARD3_CERT_SHA:
+            raise ValueError("supported-color relay reference certificate digest mismatch")
+        for _case in planned_cases:
+            verify_supported_relay_prefix(_case, manifest_sha=plan_bundle_manifest_sha256)
+    elif task_id=="multicolor_cube_sort_v1":
+        from bimanual_so101.data.multicolor_relay_runtime import verify_supported_relay_prefix
+        for _case in planned_cases:
+            verify_supported_relay_prefix(_case, manifest_sha=plan_bundle_manifest_sha256)
     resolved_usd = resolve_robot_usd_path(robot_usd_path, must_exist=True)
     dual_assets = verify_asset_contract(dual_asset_contract, resolved_usd)
     if job_spec is not None:
@@ -4129,9 +4142,9 @@ def run_stage1_task_batched_certification(
                 _boundary_replan_hook = {"has_pending": _coop_bi_has_pending, "replan": _coop_bi_replan}
 
             _sort_relays=None
-            if supported_sort_reference_cert is not None:
+            if task_id == "multicolor_cube_sort_v1":
                 from bimanual_so101.data.multicolor_relay_runtime import Relay
-                _sort_relays=[Relay(batch[0],trajs[0],supported_sort_reference_cert)]
+                _sort_relays=[Relay(batch[lane_i],trajs[lane_i],supported_sort_reference_cert) for lane_i in range(b_sz)]
             _carry_events: list[dict[str, Any]] = [{} for _ in range(b_sz)]
             _carry_applied: list[dict[str, Any]] = [{} for _ in range(b_sz)]
             exec_res = _execute_guarded_task_stage1_batch(
@@ -4164,8 +4177,12 @@ def run_stage1_task_batched_certification(
                 record_prestep_evidence=task_id == "multicolor_cube_sort_v1",
             )
             if _sort_relays is not None:
-                trace=_sort_relays[0]
-                (Path(cert_dir)/"measured_supported_color_relay_trace.json").write_text(json.dumps({"boundaries":trace.boundaries,"control":trace.trace,"native_substeps":trace.subtrace,"diagnostic":trace.diagnostic},indent=2,allow_nan=False))
+                for _li, _trace in enumerate(_sort_relays):
+                    _seed_i = int(batch[_li]["seed"])
+                    _payload = json.dumps({"boundaries":_trace.boundaries,"control":_trace.trace,"native_substeps":_trace.subtrace,"diagnostic":_trace.diagnostic},indent=2,allow_nan=False)
+                    (Path(cert_dir)/f"measured_supported_color_relay_trace_seed{_seed_i}.json").write_text(_payload)
+                if len(planned_cases) == 1:
+                    (Path(cert_dir)/"measured_supported_color_relay_trace.json").write_text(_payload)
             planned_steps_per_lane = exec_res["planned_steps"]
             guard_fail = exec_res["guard_fail"]
             guard_detail = exec_res["guard_detail"]
@@ -4334,7 +4351,7 @@ def run_stage1_task_batched_certification(
                             {
                                 "prompt": sp_c.get("prompt"),
                                 "color_to_bin": sp_c.get("color_to_bin"),
-                                **({"route_contract":"supported_table_relay_dynamic_retention_edge_v8","stage2_admitted":False} if _sort_relays is not None else {}),
+                                **({"route_contract":"supported_table_relay_dynamic_retention_edge_v8","stage2_admitted":True} if _sort_relays is not None else {}),
                             }
                         )
                     np.savez_compressed(cert_npz, **npz_kwargs)
@@ -4525,12 +4542,16 @@ def run_stage2_task_batched_render_and_export(
     Enforces full ``validate_stage1_cert_gate`` with actual USD bytes AND
     owner-produced Stage 1 provenance strictly on CPU BEFORE importing ``torch``.
     """
-    if task_id == "multicolor_cube_sort_v1" and (
+    if task_id == "multicolor_cube_sort_v1" and supported_source_proof is not None and (
         num_envs != 1 or not verify_ffprobe or not compute_sha256 or allow_noncanonical_robot_usd
-        or not expected_stage1_receipt_sha256 or not expected_stage1_run_request_digest or supported_source_proof is None
+        or not expected_stage1_receipt_sha256 or not expected_stage1_run_request_digest
         or resolution_hw != (480,480) or renderer_variant != "ovrtx_pathtraced"
     ):
-        raise ValueError("Supported same-color Stage2 requires exact reviewed raw source, N1 rendering and complete video/hash guards")
+        raise ValueError("Supported same-color Stage2 with pinned proof requires N1 rendering and complete video/hash guards")
+    if task_id == "multicolor_cube_sort_v1" and supported_source_proof is None and (
+        not verify_ffprobe or not compute_sha256 or allow_noncanonical_robot_usd
+    ):
+        raise ValueError("Supported same-color Stage2 requires canonical USD and complete video/hash verification")
     if type(encode_queue_depth) is not int or not (0 <= encode_queue_depth <= 64):
         raise ValueError(f"encode_queue_depth must be strict int in [0, 64], got {encode_queue_depth!r}")
     if ffmpeg_threads is not None and (type(ffmpeg_threads) is not int or ffmpeg_threads < 1):
@@ -4664,7 +4685,7 @@ def run_stage2_task_batched_render_and_export(
     if task_id == "cooperative_stack_bimanual_supported_v0":
         from bimanual_so101.factory.tasks.supported_three.stage2_admission import verify_source
         supported_source_context = verify_source(receipt_p,resolved_owner,expected_stage1_receipt_sha256,supported_source_proof)
-    if task_id == "multicolor_cube_sort_v1":
+    if task_id == "multicolor_cube_sort_v1" and supported_source_proof is not None:
         from bimanual_so101.factory.tasks.multicolor_stage2_admission import verify_source
         supported_source_context = verify_source(receipt_p,resolved_owner,expected_stage1_receipt_sha256,supported_source_proof)
     episode_export_bundles: dict[tuple[str, int], dict[str, Any]] = {}

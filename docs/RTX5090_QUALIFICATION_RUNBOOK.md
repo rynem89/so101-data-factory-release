@@ -10,7 +10,7 @@
 > - The prior immutable `d07d27b` clean-archive P1 live attempt (`seed=990100`) ran ~39 s and wrote an 826-frame cert NPZ before Stage 1 owner exited `HOLD` with `NameError: planned_steps_per_lane` at `batched_factory.py:2175`. Read-only review also found 5 unbound `task_meta` names in legacy Stage 2 (`batched_factory.py:2787–2793`).
 > - This isolated repair branch (`67503f64` + Stage 1 mock receipt test & runbook update on `fix/stage1-stage2-reporting-p0-rc-v2`) fixes **only** those two reporting sites (`int(t_max)` planned max in Stage 1 via `_build_stage1_batch_timing_row`; canonical `contract`/`cfg`/`DEFAULT_ARM_LAYOUT_NAME` with `{}` fallback when no custom poses exist in legacy Stage 2 via `_build_legacy_stage2_task_meta`). **Zero guard, physics, camera, or asset changes.**
 > - Keep the prior `d07d27b` live checkout and its `990100` output directory **immutable**. Extract a **new** clean archive from `fix/stage1-stage2-reporting-p0-rc-v2` (or pinned commit SHA) into `<WORK_ROOT>/factory_rc_p0_fix`, reuse or prepare portable dual assets (`MSHA=046c19d7bc02dd9cd42b9e7db681fbdfbe3a9a225906f8e2e817195e39176d69`), and execute Priority 1 on fresh unused seed **`990101`** into fresh output dirs (`$OUT_ROOT/p1_handover_n1_990101_s1` and `$OUT_ROOT/p1_handover_n1_990101_s2`).
-> - All prior HOLDs (`unqualified` tasks, deformable cloth pinch/solver/license, Diffusion DAgger parked, public release) remain strictly active.
+> - All prior HOLDs (`unqualified` tasks, Diffusion DAgger parked, public release) remain strictly active.
 
 ## Dual-Asset Cooked-vs-Authored P0 Closure (Measured SHAs)
 
@@ -229,7 +229,6 @@ run_task_n1() {
 
 | Item | Status | Blocking Reason |
 |---|---|---|
-| `cloth_half_fold_v0` | `HOLD` | Upstream copyright/license confirmation pending; SO-101 pinch gap (`18.75/21.66 mm` vs `2*(particle_radius+shape_margin)`); Newton `CouplerSolver` parity gaps. |
 | `cooperative_stack_cpu_v0` | `HOLD` | CPU-only research prototype; no native scene or Stage 1/2 bridge. |
 | Diffusion DAgger | `PARKED / PENDING` | No positive verified checkpoint; BN-drift recovery gate remains unverified. |
 | Original-source Apache 2.0 / public release | `HOLD` for publication | Owner license selected; separate rights and public sign-off pending. |

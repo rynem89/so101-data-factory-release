@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Self-contained factory Cosmos dev4 closed-loop candidate (requires actual native no-motion)."""
+"""Self-contained factory Cosmos portable closed-loop evaluator (dev4, dev8, locked40)."""
 import argparse,json,os,sys
 from pathlib import Path
 from bimanual_so101.policies import cosmos_recipe as r
@@ -8,6 +8,15 @@ from bimanual_so101.policies.cosmos_anchor_gate import manifest_sha
 from bimanual_so101.core.dual_assets import build_asset_contract,dual_asset_contract_digest
 from bimanual_so101.policies.server_manager import build_policy_server_command
 from qualify_cosmos_portable import source_code
+
+DEV8_SEEDS=[961100,961101,961102,961103,961000,961001,961002,961003]
+SPLIT_WALL_S={"dev4":900,"dev8":1800,"locked40":3600}
+
+def resolve_split_seeds(split):
+    if split=="dev4":return list(r.recipe()["dev4_seeds"])
+    if split=="dev8":return list(DEV8_SEEDS)
+    if split=="locked40":return list(r.recipe()["historical"]["native_eval_seeds"])
+    raise ValueError(f"Unsupported Cosmos eval split: {split!r}")
 
 OWNER_GUARD={"wall_s":900,"cap_vram_mib":28672,"max_idle_vram_mib":4096,
              "min_admission_ram_gib":16,"hard_min_ram_gib":6}
@@ -33,7 +42,8 @@ def finalize_owner(out,plan,guard):
         p=child/"partial_receipt.json";j=child/"partial_per_seed_records.jsonl"
         partial=r.read(p);rows=[json.loads(line) for line in j.read_text().splitlines()]
         r.require(pending["external_owner_pending"] is True and pending["post_idle_verified"] is False and not pending["vram_guard"]["breached"] and not partial["vram_guard"]["breached"] and partial["status"]=="in_progress","actual pending nonbreached child")
-        r.require(len(rr)==len(rows)==4 and rr==rows and [x["seed"] for x in rr]==plan["seeds"]==partial["completed_seeds"] and partial["completed_count"]==partial["total_planned"]==4,"complete exact persisted cohort")
+        expected_n=len(plan["seeds"])
+        r.require(len(rr)==len(rows)==expected_n and rr==rows and [x["seed"] for x in rr]==plan["seeds"]==partial["completed_seeds"] and partial["completed_count"]==partial["total_planned"]==expected_n,"complete exact persisted cohort")
         binding=pending["cosmos_portable_binding"]
         r.require(binding["ema_manifest_sha256"]==plan["ema_manifest_sha256"] and binding["qualification_sha256"]==plan["qualification_sha256"] and binding["native_source_code"]==plan["native_source_code"] and pending["dual_asset_contract_digest"]==plan["asset_contract_digest"],"child same qualified model/source/asset")
         summary=dict(pending);summary.update(external_owner_pending=False,post_idle_verified=True,after_vram_mib=guard["after_vram_mib"],after_host_ram_gib=guard["after_host_ram_gib"],post_idle_error=None,external_owner_guard=guard,child_summary_sha256=r.sha(f),partial_rows_sha256=r.sha(j),partial_receipt_sha256=r.sha(p),peak_total_vram_mib=max(pending["peak_total_vram_mib"],guard["peak_vram_mib"]),external_owner_wall_s=guard["wall_s"])
@@ -46,6 +56,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--bundle",required=True,type=Path);p.add_argument("--dataset",required=True,type=Path);p.add_argument("--hub-cache",required=True,type=Path);p.add_argument("--lerobot-python",required=True,type=Path);p.add_argument("--out",required=True,type=Path)
     p.add_argument("--qualification",type=Path);p.add_argument("--qualification-sha");p.add_argument("--approval",type=Path);p.add_argument("--approval-sha")
+    p.add_argument("--split",choices=("dev4","dev8","locked40"),default="dev4")
     p.add_argument("--robot-usd-path",type=Path);p.add_argument("--analytical-usd-path",type=Path);p.add_argument("--analytical-manifest-path",type=Path);p.add_argument("--analytical-manifest-sha256")
     p.add_argument("--execute",action="store_true");p.add_argument("--explicit-go",action="store_true")
     p.add_argument("--_external_worker",action="store_true",help=argparse.SUPPRESS)
@@ -66,7 +77,8 @@ def main():
         r.require(q["status"]=="pass" and r.sha(prior_path)==q["plan_sha256"],"exact completed native qualification plan")
         prior=r.read(prior_path)
         r.require(prior["source_code"]==bound_source and prior["ema_manifest_sha256"]==digest,"exact same native source and EMA as no-motion")
-    plan={"schema":"cosmos_portable_dev4_plan_v2","external_owner_guard":OWNER_GUARD,"native_source_code":bound_source,"recipe_sha256":r.sha(r.RECIPE),"ema_manifest_sha256":digest,"qualification_sha256":qsha,"asset_contract_digest":dual_asset_contract_digest(assets) if assets else None,"dataset_manifest_sha256":r.recipe()["causal12_derivative_manifest_sha256"],"seeds":r.recipe()["dev4_seeds"],"scope":"new portable dev4 diagnostic, no historical score","server_command":cmd,"wall_s":900,"cap_vram_mib":28672,"out":str(out)}
+    seeds=resolve_split_seeds(x.split);wall_s=SPLIT_WALL_S[x.split];guard_cfg={**OWNER_GUARD,"wall_s":wall_s}
+    plan={"schema":"cosmos_portable_eval_plan_v2","split":x.split,"external_owner_guard":guard_cfg,"native_source_code":bound_source,"recipe_sha256":r.sha(r.RECIPE),"ema_manifest_sha256":digest,"qualification_sha256":qsha,"asset_contract_digest":dual_asset_contract_digest(assets) if assets else None,"dataset_manifest_sha256":r.recipe()["causal12_derivative_manifest_sha256"],"seeds":seeds,"scope":f"portable Cosmos {x.split} closed-loop evaluation","server_command":cmd,"wall_s":wall_s,"cap_vram_mib":28672,"out":str(out)}
     if not x.execute:
         r.require(os.getenv("CUDA_VISIBLE_DEVICES")=="","CPU-only plan")
         print(json.dumps(plan,indent=2));return 0
@@ -75,11 +87,11 @@ def main():
         from bimanual_so101.sim.gpu_guard import run_owned_gpu_subprocess
         out.mkdir(parents=True);write_new(out/"plan.json",plan)
         command=[sys.executable,"-B",str(Path(__file__).resolve()),*sys.argv[1:],"--_external_worker"]
-        guard=run_owned_gpu_subprocess(command,**OWNER_GUARD,require_offline=True,require_idle_release=True,owner_pid_env_key="COSMOS_DEV4_OWNER_PID",log_path=out/"worker.log")
+        guard=run_owned_gpu_subprocess(command,**guard_cfg,require_offline=True,require_idle_release=True,owner_pid_env_key="COSMOS_DEV4_OWNER_PID",log_path=out/"worker.log")
         return finalize_owner(out,plan,guard)
     r.require(r.read(out/"plan.json")==plan,"same owner plan")
     from bimanual_so101.evaluation.runner_v4_1 import run_closed_loop_eval_v4_1
-    result=run_closed_loop_eval_v4_1(policy_type="cosmos3_edge",policy_path=bundle,seeds=r.recipe()["dev4_seeds"],render_mode="factory_exact",num_envs=16,n_obs_steps=1,execution_horizon=8,flow_seed=0,flow_replicate=0,dtype="bfloat16",max_total_vram_mib=28672,max_wall_s=900,out_dir=out/"child",robot_usd_path=x.robot_usd_path,dual_asset_contract=assets,lerobot_python=x.lerobot_python,execute=True,explicit_go=True,cosmos_hub_cache=x.hub_cache,cosmos_dataset=x.dataset,cosmos_qualification=x.qualification,cosmos_qualification_sha=qsha,cosmos_external_owner=True)
-    r.require(result.get("external_owner_pending") is True and result.get("post_idle_verified") is False and len(result["per_seed"])==4 and [v["seed"] for v in result["per_seed"]]==r.recipe()["dev4_seeds"],"actual complete guarded dev4 only")
+    result=run_closed_loop_eval_v4_1(policy_type="cosmos3_edge",policy_path=bundle,seeds=seeds,render_mode="factory_exact",num_envs=16,n_obs_steps=1,execution_horizon=8,flow_seed=0,flow_replicate=0,dtype="bfloat16",max_total_vram_mib=28672,max_wall_s=wall_s,out_dir=out/"child",robot_usd_path=x.robot_usd_path,dual_asset_contract=assets,lerobot_python=x.lerobot_python,execute=True,explicit_go=True,cosmos_hub_cache=x.hub_cache,cosmos_dataset=x.dataset,cosmos_qualification=x.qualification,cosmos_qualification_sha=qsha,cosmos_external_owner=True)
+    r.require(result.get("external_owner_pending") is True and result.get("post_idle_verified") is False and len(result["per_seed"])==len(seeds) and [v["seed"] for v in result["per_seed"]]==seeds,"actual complete guarded eval cohort only")
     print(json.dumps({k:v for k,v in result.items() if k!="per_seed"},indent=2));return 0
 if __name__=="__main__":raise SystemExit(main())

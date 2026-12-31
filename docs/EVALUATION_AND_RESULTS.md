@@ -1,5 +1,7 @@
 # Evaluation Protocol, Guards & Verified Simulation Results
 
+> [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Training Recipes](TRAINING_RECIPES.md) · [Reproducibility](REPRODUCIBILITY.md)
+>
 > **SIMULATION ONLY.** Every result below comes from closed-loop Isaac Lab 3.1.0 (`ov_physx` + `ovrtx_pathtraced`) simulation. No physical robot results are claimed.
 
 ## Exact Metric Definitions (`dual_st900_st1050_rw1650_v2`)
@@ -38,7 +40,7 @@ Checked after 12 settle ticks at 60 Hz: cube position error `<= 0.1 mm`, orienta
 
 ## Verified Diffusion `locked40` Results (`clean100`, `H=8`, `n_obs=2`, `flow_seed=0`)
 
-Accuracy-only result summary (native performance fields withheld): [results/diffusion_clean100_verified.json](../results/diffusion_clean100_verified.json). Diffusion D28 was chosen on these reused40 seeds, not a blind final heldout. Metrics describe simulated RW-style criteria, not hardware results. Same 100 demos as ACT but D28 exposure B64 × 28,000 = 1,792,000 eligible anchors / 81,827 ≈21.90 anchor-equivalent passes (not all complete unpadded H32 windows), versus ACT32K B8 × 32,000 =256,000 complete H30 /79,627≈3.215. Not compute/exposure matched.
+Simulation task-success summary: [results/diffusion_clean100_verified.json](../results/diffusion_clean100_verified.json). Diffusion D28 was selected across these reused 40 seeds (not a blind final holdout). Same 100 demos as ACT; D28 exposure is `B64 × 28,000 = 1,792,000` eligible anchors (`~21.90` passes over `81,827` anchors).
 
 **Strict vs relaxed (SIM):** strict1050 requires the full pickup→handover→clean basket placement→both-arms-home task (3 s each of verified lift/handover support), including 3 s resting-at-home dwell, within 52.5 s; monitored in-jaw slip >5 mm or >10° fails strict. Strict900 uses the same criteria by 45 s. Relaxed **RW+retreat** allows the same task up to 82.5 s with logged slip (not an automatic failure) but still requires clean 0.5 s basket settle, 3 s simultaneous resting cube + both arms home, and all physical safeguards. RW Basket is a separate full basket pass without mandatory retreat. Same closed-loop rollout, strict frozen while RW can continue safely; no hardware claim.
 
@@ -74,7 +76,7 @@ Accuracy-only result summary (native performance fields withheld): [results/diff
 
 ## Verified ACT Adaptive v2 1.792M EMA `locked40` Result (Disjoint `dev8`-Selected)
 
-Accuracy-only reference summary (native performance fields withheld; original receipt hashes retained): [docs/reference_evidence/act_adaptive_1792k_locked40_verified.json](reference_evidence/act_adaptive_1792k_locked40_verified.json). This simulation-only run fixes the legacy all-BF16 negative-KL bug (`bf16_fp32loss`, `min_kld_loss=4.214e-05`, zero negative losses), scales effective batch to `24×4=96` with draw-indexed WSD (`warmup=32K, stable=1504K, decay=512K, total=2048K, min_lr_ratio=0.1`, `lr_main_peak=6.123724356957945e-05`, `lr_backbone_peak=1.224744871391589e-05`), enables EMA (`decay=0.9985003750625234`, `update_after_step=334`), and trains `51,573,644` params (`n_obs_steps=1`, `chunk_size=30`, `exec_horizon=8`, `fast_equiv`, `torchcodec`, `workers=8`) to **`1,792,000` counted draws / `18,667` optimizer updates** (`18,666×96 + 64`, `22.504929` complete H30 window-equivalent passes over `79,627` starts; owner wall `6,030.75 s`, `300.26 draws/s` steady / `297.45 draws/s` end-to-end, `peak_reserved_mib=9,100.0 MiB`).
+Simulation task-success summary: [docs/reference_evidence/act_adaptive_1792k_locked40_verified.json](reference_evidence/act_adaptive_1792k_locked40_verified.json). This run fixes the legacy all-BF16 negative-KL bug (`bf16_fp32loss`, `min_kld_loss=4.214e-05`, zero negative losses), scales effective batch to `24×4=96` with draw-indexed WSD (`warmup=32K, stable=1504K, decay=512K, total=2048K, min_lr_ratio=0.1`, `lr_main_peak=6.123724356957945e-05`, `lr_backbone_peak=1.224744871391589e-05`), enables EMA (`decay=0.9985003750625234`, `update_after_step=334`), and trains `51,573,644` params (`n_obs_steps=1`, `chunk_size=30`, `exec_horizon=8`, `fast_equiv`, `torchcodec`, `workers=8`) to **`1,792,000` counted draws / `18,667` optimizer updates** (`18,666×96 + 64`, `22.504929` complete H30 window-equivalent passes over `79,627` starts; `~100.5 min`, `peak_reserved_mib=9,100.0 MiB`).
 
 - **Disjoint `dev8` selection (`locked40_untouched_at_selection=true`):** `d1792000_u018667` `pretrained_model_ema` (`1/8` full, `2/8` pickup/lift/handover) beat `d1536000_ema` (`0/8`) on `dev8` (`961100..961103` nom + `961000..961003` rand).
 - **`locked40` (`dual_st900_st1050_rw1650_v2`, `H=8`, `FP32`, `micro_batch=1`, `seeds_exact=true`):**
@@ -96,10 +98,54 @@ Accuracy-only reference summary (native performance fields withheld; original re
 - **ACT clean100 32K completed and dev4-selected:** all staged updates and exact full-state/CPU wire/prefix receipts verified; selected checkpoint SHA and original selector receipt SHA are recorded in [results/act_clean100_verified.json](../results/act_clean100_verified.json), with relative evidence paths in [portable selector manifest](../manifests/act_locked40_selection.json). Actual independently revalidated locked40 and bounded external EXIT0 are recorded in the verified result.
 - **Matched dev4 (962100/962101 nominal, 962000/962001 randomized):** 8/16/24/28K each 0/4 pickup/lift, 0/4 RW basket, 0/4 RW+retreat and strict1050. 32K pickup/lift 1/4, relaxed handover and basket placement 1/4 but RW+retreat 0/4 and strict1050 0/4. Hence 32K selected by predeclared development ranking; this is not a full-task success.
 - Official ACT locked40 requires full-hash selected manifest and local evidence root; evaluator reconstructs all five candidate receipts/checkpoint hashes and exact selected native model before the GPU gate. Skip-hash selections are synthetic/metadata diagnostics only. Use custom/dev split for unselected evaluation.
-- **Actual selected ACT32K locked40**: exactly all 40 seeds under the original factory-exact N16 H8 FP32 contract; ST900 **0/40**, ST1050 **0/40**, RW basket **0/40**, RW+retreat **0/40**. Pickup/lift 3/40 (seed 5006 nominal, 5104 and 5108 randomized); no handover or placement. Strict failure counts: 24 timeout, 12 pre-step torque guard, 4 forbidden left-gripper/table contact. Longer RW: 23 timeout, 13 pre-step torque guard, 4 forbidden left-gripper/table contact. No distractor contact. Actual receipt SHA `d8a13a3a2901f6132ee754e49ff5274a674fa5494928c4273cf330eb13d43205`, external exit receipt `d8f5df286bcb97db31fd746ed10976efba306ff515564e1351dd7777d19f1c2a`, cleanup and idle verified. Native performance telemetry withheld. This is a verified poor policy outcome, not an infrastructure failure. Matched fixed40 comparison with D28 for strict1050 and RW+retreat: 28 D28-only passes, 12 neither, zero ACT-only or both (ACT had zero passes). The corpus is the same, but exposure/compute and checkpoint selection differ, so this is not a controlled claim that one architecture is universally better.
+- **Actual selected ACT32K locked40**: exactly all 40 seeds under the original factory-exact N16 H8 FP32 contract; ST900 **0/40**, ST1050 **0/40**, RW basket **0/40**, RW+retreat **0/40**. Pickup/lift 3/40 (seed 5006 nominal, 5104 and 5108 randomized); no handover or placement. Strict failure counts: 24 timeout, 12 pre-step torque guard, 4 forbidden left-gripper/table contact. Longer RW: 23 timeout, 13 pre-step torque guard, 4 forbidden left-gripper/table contact. No distractor contact. Receipt SHA `d8a13a3a2901f6132ee754e49ff5274a674fa5494928c4273cf330eb13d43205`. This historical baseline was superseded by ACT Adaptive v2 EMA (`20/40` RW+retreat, `18/40` strict1050).
 - **Historical legacy-environment ACT (NOT comparable — do not mix!):** Earlier 150-demo runs on the old camera/scene contract (e.g., ResNet18 30K `TE=0.01`: `RW 2/5` nominal, `0/5` random, `strict 0/5`; ResNet34 80K cluttered room: `0/5`) are strictly segregated and excluded from the `clean100` benchmark table.
 
 ## Diffusion DAgger Status
 - **No positive verified Diffusion DAgger checkpoint exists yet** ([results/diffusion_dagger_pending.json](../results/diffusion_dagger_pending.json)).
 - An earlier 512-step off-center fine-tune from 16K regressed on `dev8` (control `4/8` strict, mix `3/8` strict vs frozen 16K `6/8`) due to ResNet18 BatchNorm running-stat coupling across 60 BN layers / 180 buffers and broad suffix sampling; it was rolled back and never promoted to `locked40`.
 - A frozen 28K passive trace on 8 fresh seeds (`996500..996503`, `996600..996603`) scored `6/8` strict/RW+retreat and is diagnostic-only (`training_permitted=false`).
+
+---
+
+## Evaluating `stack`, `sorting`, `box`, or Custom Tasks (Closed-Loop)
+
+The built-in `locked40` flagship runner (`scripts/eval_closed_loop.py` and `scripts/eval_cosmos_portable.py --split locked40`) targets **`cube_handover_v1`**. To evaluate a trained policy closed-loop on **`stack`**, **`sorting`**, **`box`**, or your own custom task, wire four existing factory building blocks together:
+
+1. **Build the native scene & contact graph:**
+   - For `stack` / `sorting`: call `build_task_native_scene_cfg(task_id, physics_backend="ov_physx", renderer_variant="ovrtx_pathtraced", num_envs=..., enable_cameras=True, enable_contacts=True, ...)` from `bimanual_so101.sim.task_scene_builders`.
+   - For `box`: call `build(bundle, robot_asset_root, enable_cameras=True)` from `bimanual_so101.factory.handled_box.scene`.
+2. **Instantiate the matching task evaluator** (same 60 Hz predicates used during Stage 1 certification):
+   - `stack`: `CooperativeBimanualStackTaskEvaluator` (`bimanual_so101.factory.evaluators_cooperative_bimanual`)
+   - `sorting`: `MulticolorCubeSortTaskEvaluator(..., supported_relay=True)` (`bimanual_so101.factory.evaluators_multicolor_sort`)
+   - `box`: `ReleaseBoxEval` (`bimanual_so101.factory.handled_box.evaluator`)
+   - Custom task: subclass the evaluator protocol in `bimanual_so101.factory.task_evaluators` and register it in `TASK_EVALUATOR_REGISTRY`.
+3. **Keep the hard safety guards active** (`bimanual_so101.evaluation.eval_safety_guards` and `bimanual_so101.sim.solver_guards`): `3.35 Nm` torque cap, joint position/speed limits, forbidden contacts `>= 0.05 N`, distractor displacement/closure, and wrist camera clearance `>= 15 mm`.
+4. **Serve the policy over `PolicyWire`:** launch `scripts/serve_policy.py` (ACT/Diffusion) or `scripts/serve_cosmos_portable.py` (Cosmos3-Edge), feed measured `12D` joint state plus the three `480×480` RGB views at `20 Hz`, execute action chunks with your chosen `execution_horizon`, and call `ev.update(frame)` at every `60 Hz` substep.
+
+### Cosmos3-Edge Portable Split Selection
+
+`scripts/eval_cosmos_portable.py` now supports `--split dev4`, `--split dev8`, and `--split locked40` (`20` nominal `5000..5019` + `20` randomized `5100..5119`, `wall_s=3600`):
+
+```bash
+python scripts/factory.py evaluate --task handover --model cosmos --split locked40 \
+  --python "$SIM_PY" --lerobot-python "$TRAIN_PY" \
+  --checkpoint /path/to/ema_bundle --dataset /path/to/clean100 \
+  --hub-cache /path/to/hf/hub --out outputs/eval_cosmos_locked40 --check
+```
+
+---
+
+## Hugging Face Datasets & Model Repositories
+
+| Artifact | Hugging Face Repo | Local Card | Role |
+|---|---|---|---|
+| **Clean100 Dataset** (100 normal handover demos, causal12) | [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) | [Dataset Card](hf_cards/DATASET_CARD_clean100.md) | **Recommended baseline training corpus** |
+| **Corrective80 Dataset** (80 scripted recovery demos, separate) | [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) | [Corrective Docs](CORRECTIVE_DEMONSTRATIONS.md) | Handover-only recovery research |
+| **Cosmos3-Edge R32 EMA** (`29/40` RW, `28/40` Strict1050) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](COSMOS3_EDGE_RANK32.md) | Adapter only (no base weights) |
+| **Diffusion H32 EMA** (`28/40` RW, `28/40` Strict1050) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](hf_cards/MODEL_CARD_diffusion_28k_ema.md) | Frozen 28K EMA weights |
+| **ACT Adaptive v2 EMA** (`20/40` RW, `18/40` Strict1050) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) | Frozen 1.792M EMA weights |
+
+*Verify publication visibility and immutable revisions on Hugging Face before automated download.*
+
+[← Back to README](../README.md) · [Quickstart](QUICKSTART.md)

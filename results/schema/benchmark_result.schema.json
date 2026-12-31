@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.invalid/bimanual-so101-act-diffusion-benchmark/benchmark_result.schema.json",
+  "$id": "https://example.invalid/so101-data-factory/benchmark_result.schema.json",
   "title": "Bimanual SO-101 ACT & Diffusion Simulation Benchmark Result",
   "type": "object",
   "required": [

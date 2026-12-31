@@ -5,10 +5,7 @@ Covers:
    2 retained rigid tasks (``multicolor_cube_sort_v1``, ``cooperative_stack_bimanual_v1``), verifying
    ``--allow-unqualified``, ``STAGE1_BRIDGEABLE_TASKS``, ``plan_job_manifest.json``,
    exact SHA pinning, and zero extra USD files under ``assets/``.
-2. Fail-closed refusal of ``bimanual_cloth_fold_v1`` on ``stage1-bridge``, rigid
-   ``task_scene_builders``, and ``run_two_stage_factory.py``, while allowing its
-   CPU-only ``validate-config`` and hover-surrogate ``plan --allow-unqualified``.
-3. Stage 1 receipt validator (``validate_stage1_cert_gate``) + fail-closed tamper checks +
+2. Stage 1 receipt validator (``validate_stage1_cert_gate``) + fail-closed tamper checks +
    Stage 2 prompt/metadata export bridge (``extract_stage2_task_episode_export_bundle``)
    including synthetic internal causal 36D LeRobot v3 export with one shared same-color job prompt for
    ``multicolor_cube_sort_v1``, dual online replans, and
@@ -75,7 +72,6 @@ from bimanual_so101.factory.tasks.multicolor_cube_sort import (
     format_multicolor_sort_prompt,
     same_color_bin_rgb, TARGET_CUBE_COLORS_RGB, DEFAULT_TARGET_CUBES, SAME_COLOR_CONTRACT,
 )
-from bimanual_so101.sim.scene_bimanual_cloth import validate_bimanual_cloth_stage1_hold
 from bimanual_so101.sim.task_scene_builders import build_task_native_scene_cfg
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -196,7 +192,7 @@ def _base_stage1_receipt(
         (
             "multicolor_cube_sort_v1",
             970100,
-            "configs/factory/internal_diagnostics/multicolor_cube_sort_n1_hold.yaml",
+            "configs/factory/examples/multicolor_cube_sort_n1_hold.yaml",
             "multicolor_cross_arm_ik_v1",
         ),
         (
@@ -334,86 +330,8 @@ def test_both_retained_rigid_tasks_validate_plan_bridge_pipeline_cpu(
 
 
 # ---------------------------------------------------------------------------
-# 2. Fail-closed bimanual_cloth_fold_v1 tests (deformable HOLD, rigid refused)
+# 2. Additional task refusal / baseline integrity checks
 # ---------------------------------------------------------------------------
-
-
-def test_bimanual_cloth_fold_v1_fail_closed_and_cpu_preview_only(tmp_path: Path) -> None:
-    tid = "bimanual_cloth_fold_v1"
-    assert tid not in STAGE1_BRIDGEABLE_TASKS
-    assert tid not in STAGE1_SUPPORTED_TASKS
-    assert TASK_REGISTRY[tid].qualification.status == "unqualified"
-
-    # Rigid scene builder must fail closed.
-    with pytest.raises(ValueError, match="deformable|hard-blocked|bimanual_cloth_fold_v1"):
-        build_task_native_scene_cfg(tid, physics_backend="ov_physx")
-
-    # Stage 1 HOLD validator must refuse both live and rigid dispatch.
-    with pytest.raises(ValueError, match="HOLD"):
-        validate_bimanual_cloth_stage1_hold(physics_backend="ov_physx", raise_on_hold=True)
-    hold_rep = validate_bimanual_cloth_stage1_hold(physics_backend="mjwarp_vbd", raise_on_hold=False)
-    assert hold_rep["status"] == "HOLD"
-    assert hold_rep["stage1_dispatch_allowed"] is False
-    assert hold_rep["stage2_dispatch_allowed"] is False
-    assert hold_rep["live_authorized"] is False
-    assert hold_rep["pinch_feasibility_hold"]["pinch_physically_possible"] is False
-    assert hold_rep["ownership_and_license"]["public_release_excluded"] is False
-
-    cfg_path = REPO_ROOT / "configs/factory/examples/bimanual_cloth_fold_n1_hold.yaml"
-    assert cfg_path.is_file()
-
-    # CPU-only validate-config --check-native-scene succeeds (deformable blueprint).
-    val_proc = _run_cli(
-        FACTORY_CLI,
-        ["validate-config", "--config", str(cfg_path), "--check-native-scene", "--allow-unqualified", "--json"],
-    )
-    assert val_proc.returncode == 0, val_proc.stdout + val_proc.stderr
-    val_doc = json.loads(val_proc.stdout)
-    assert val_doc["ok"] is True
-    assert val_doc["native_scene_check"]["checked"] is True
-    assert val_doc["native_scene_check"]["ok"] is True
-    assert val_doc["native_scene_check"]["builder"] == "build_bimanual_cloth_deformable_scene_blueprint"
-    assert val_doc["native_scene_check"]["pinch_physically_possible"] is False
-    assert val_doc["native_scene_check"]["public_release_excluded"] is False
-
-    # CPU hover-surrogate plan --allow-unqualified succeeds (preview only, stage1_handoff_supported=False).
-    cloth_plan_dir = tmp_path / "cloth_v1_plans"
-    plan_proc = _run_cli(
-        FACTORY_CLI,
-        [
-            "plan",
-            "--config",
-            str(cfg_path),
-            "--out-dir",
-            str(cloth_plan_dir),
-            "--allow-unqualified",
-            "--json",
-        ],
-    )
-    assert plan_proc.returncode == 0, plan_proc.stdout + plan_proc.stderr
-    plan_doc = json.loads(plan_proc.stdout)
-    assert plan_doc["ok"] is True
-    assert plan_doc["planned_count"] == 1
-    assert plan_doc["episodes"][0]["eligible"] is True
-    assert plan_doc["stage1_handoff_supported"] is False
-    assert plan_doc["gpu_touched"] is False
-
-    # stage1-bridge MUST refuse the deformable bundle dir!
-    br_proc = _run_cli(
-        FACTORY_CLI,
-        ["stage1-bridge", "--bundle-dir", str(cloth_plan_dir), "--json"],
-    )
-    assert br_proc.returncode == 4, br_proc.stdout + br_proc.stderr
-    br_doc = json.loads(br_proc.stdout)
-    assert br_doc["ok"] is False
-    assert br_doc["status"] == "BRIDGE_REFUSED"
-
-    # run_two_stage_factory.py MUST refuse bimanual_cloth_fold_v1 outright.
-    run_proc = _run_cli(
-        RUNNER_CLI,
-        ["--mode", "stage1_only", "--task", tid, "--out-dir", str(tmp_path / "cloth_s1")],
-    )
-    assert run_proc.returncode != 0
 
 
 # ---------------------------------------------------------------------------
@@ -928,34 +846,15 @@ def test_run_two_stage_factory_refuses_unqualified_tasks_and_preserves_baselines
             ],
         )
         assert proc.returncode != 0, f"{tid} unexpectedly succeeded without --allow-unqualified-task!"
-        expected_refusal = ("approved same-color sorting requires exact supported relay Stage1 or independently reviewed Stage2 source"
-                            if tid == "multicolor_cube_sort_v1" else "--allow-unqualified-task")
-        assert expected_refusal in (proc.stdout + proc.stderr)
+        assert "--allow-unqualified-task" in (proc.stdout + proc.stderr)
 
-    # bimanual_cloth_fold_v1 must be refused even with --allow-unqualified-task.
-    cloth_proc = _run_cli(
-        RUNNER_CLI,
-        [
-            "--mode",
-            "stage1_only",
-            "--task",
-            "bimanual_cloth_fold_v1",
-            "--allow-unqualified-task",
-            "--execute",
-            "--out-dir",
-            str(tmp_path / "refuse_cloth"),
-        ],
-    )
-    assert cloth_proc.returncode != 0
-
-    # All 6 baseline tasks remain intact with exact expected qualification statuses!
+    # All rigid baseline tasks remain intact with exact expected qualification statuses!
     expected_baselines = {
         "cube_handover_v1": "gpu_qualified",
         "cube_stack_v1": "cpu_verified_only",
         "bimanual_cube_sort_v1": "cpu_verified_only",
         "cooperative_stack_native_v0": "unqualified",
         "cooperative_stack_cpu_v0": "unqualified",
-        "cloth_half_fold_v0": "unqualified",
     }
     for btid, exp_status in expected_baselines.items():
         assert btid in TASK_REGISTRY, f"Baseline task {btid!r} missing from TASK_REGISTRY"

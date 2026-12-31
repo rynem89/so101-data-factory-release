@@ -6,12 +6,6 @@ for ``cube_stack_v1``, ``bimanual_cube_sort_v1``, and customized
 (``build_m16_closed_loop_scene_cfg``) and ``core.contact_bindings.BINDINGS``
 completely untouched.
 
-Also provides an isolated, explicitly unqualified conditional cloth blueprint
-(``build_cloth_conditional_scene_blueprint``) using ``DeformableObjectCfg`` +
-``CouplerProxyCfg`` (MJWarp rigid arms + Newton VBD deformable cloth). It fails
-closed on rigid-only backends (``ov_physx``, ``newton_steel``) and never alters
-any rigid solver preset or guard.
-
 Never launches Kit, allocates CUDA memory, or steps physics.
 """
 
@@ -732,16 +726,6 @@ def build_task_native_scene_cfg(
     asset_cache_dir: str | Path | None = None,
 ) -> SimpleNamespace:
     """Build real Isaac Lab 3.1 ``SimulationCfg`` + ``InteractiveSceneCfg`` for rigid tasks (CPU-safe)."""
-    if task_id == "cloth_half_fold_v0":
-        raise ValueError(
-            "Task 'cloth_half_fold_v0' requires deformable cloth physics and CANNOT use rigid "
-            "build_task_native_scene_cfg(). Call build_cloth_conditional_scene_blueprint() explicitly."
-        )
-    if task_id == "bimanual_cloth_fold_v1":
-        raise ValueError(
-            "Task 'bimanual_cloth_fold_v1' requires deformable cloth physics and CANNOT use rigid "
-            "build_task_native_scene_cfg(). Call build_bimanual_cloth_deformable_scene_blueprint() explicitly."
-        )
     if task_id == "multicolor_cube_sort_v1":
         from bimanual_so101.sim.scene_multicolor_sort import build_multicolor_sort_native_scene_cfg
 
@@ -1113,16 +1097,6 @@ def build_task_native_scene_cfg(
     )
 
 
-# ---------------------------------------------------------------------------
-# Isolated conditional cloth CPU-native blueprint (UNQUALIFIED / HOLD)
-# ---------------------------------------------------------------------------
-
-
-def build_cloth_conditional_scene_blueprint(**kwargs) -> SimpleNamespace:
-    """Unavailable legacy cloth API: retain rejection, never construct physics or a scene."""
-    raise NotImplementedError("EXCLUDED FROM PUBLIC RELEASE: legacy cloth blueprint unavailable")
-
-
 __all__ = [
     "BIMANUAL_SORT_DYNAMIC_PRIMS",
     "BIMANUAL_SORT_LEFT_CUBE_NOMINAL_XY",
@@ -1136,7 +1110,6 @@ __all__ = [
     "CUBE_STACK_OBJECT_ATTR_MAP",
     "CUBE_STACK_STATIC_PRIMS",
     "TaskContactBinding",
-    "build_cloth_conditional_scene_blueprint",
     "build_task_contact_bindings",
     "build_task_native_scene_cfg",
     "decode_task_forces",

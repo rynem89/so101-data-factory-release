@@ -9,7 +9,13 @@ from bimanual_so101.factory.tasks import get_task_spec
 from bimanual_so101.factory.generators import get_generator
 from bimanual_so101.factory.contracts import canonical_so101_embodiment
 ROOT=Path(__file__).resolve().parents[1]
-CFG=ROOT/'configs/factory/internal_diagnostics/cooperative_stack_cpu_hold.yaml'
+CFG=ROOT/'configs/factory/examples/cooperative_stack_bimanual_n1_hold.yaml'
+# Provide a CPU-only cooperative_stack_cpu_v0 YAML fixture when internal_diagnostics is absent.
+if not CFG.is_file() or 'cooperative_stack_cpu_v0' not in CFG.read_text():
+ import tempfile as _tf
+ _tmp_cfg=Path(_tf.gettempdir())/'so101_cooperative_stack_cpu_hold.yaml'
+ _tmp_cfg.write_text('schema_version: so101_factory_config_v1\ntask_id: cooperative_stack_cpu_v0\nprofile_id: cpu_dev_only\nphysics_backend: none\nrenderer_variant: none\ncategory: nominal\ncount: 1\nseed_base: 990500\nallow_unqualified: true\n',encoding='utf-8')
+ CFG=_tmp_cfg
 def cli(*args):
  env=dict(os.environ,CUDA_VISIBLE_DEVICES='',HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',PYTHONDONTWRITEBYTECODE='1',PYTHONPATH=str(ROOT/'src'))
  return subprocess.run([sys.executable,str(ROOT/'scripts/so101_factory.py'),*args,'--json'],cwd=ROOT,env=env,capture_output=True,text=True,check=False)

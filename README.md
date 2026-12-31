@@ -1,109 +1,157 @@
 # SO-101 Data Factory
 
-Generate robot-learning demonstrations in simulation for two SO-101 robot arms, without having to teleoperate every example.
+Generate physics-verified demonstrations for **two SO-101 robot arms** across **four rigid bimanual manipulation tasks** — **no teleoperation required**.
 
-Start with a task, environment and expert trajectory. The factory plans movements, checks them in physics, renders synchronized camera videos, and exports data you can use to train robot policies. Change the task layout, camera positions, seed ranges and generation settings without rebuilding the whole pipeline.
+**Stack:** [NVIDIA Isaac Sim](https://github.com/isaac-sim/IsaacSim) · [Isaac Lab 3.1](https://github.com/isaac-sim/IsaacLab) · [Newton 1.9](https://github.com/newton-physics/newton) · [LeRobot v0.7.1](https://github.com/huggingface/lerobot) · **Local Deep-Dives:** [Environment & 480×480 Cameras](docs/ENVIRONMENT.md) · [SO-101 Calibration & Motors](docs/SO101_HARDWARE_AND_SIM_CALIBRATION.md)
 
-> **Private review, not a public release.** Simulation only. The owner selected [Apache 2.0](LICENSE) for original code, documentation and configuration files; separate asset/data/model redistribution rights and public release approval remain unresolved; proprietary vendor assets, runtime wheels and historical training weights are not included. See [release status](REVIEW_STATUS.md) and [licenses and assets](docs/ASSETS_AND_LICENSES.md).
+> **Simulation only.** CPU planning, inspection, and verification run on Linux (Python 3.12, no GPU required). Full physics, rendering, and policy training require an NVIDIA GPU with licensed local SO-101 USD assets (reference runs use an RTX 5090, 32 GB VRAM). Original source, configs, and docs are [Apache 2.0](LICENSE) ([assets & licenses](docs/ASSETS_AND_LICENSES.md), [review status](REVIEW_STATUS.md)).
 
-## Review package links
+---
 
-These are the intended owner-private review destinations, not public download links or confirmation of a completed upload. Access requires the authorized account, and the owner will review the complete package before publication.
+## Four Rigid Bimanual Tasks
 
-- [Source repository](https://github.com/rynem89/so101-data-factory-release)
-- [Clean100 causal12 dataset](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
-- [Cosmos3-Edge rank32 EMA adapter](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (adapter only; no upstream base weights)
+Click any task name to open its deep-dive (scene script, initial layout, configurable parameters, Python modules, exact prompt, and known limits).
 
-ACT and Diffusion model weights are not included in this release scope pending separate rights clearance. Their training recipes, evaluation procedures and verified task-success metrics remain in this source.
+| [`handover` — Cube Handover (Flagship)](docs/TASKS_AND_DEMO_WORKFLOW.md#handover) | [`stack` — Concurrent 3-Cube Stack](docs/TASKS_AND_DEMO_WORKFLOW.md#stack) |
+|---|---|
+| ![Handover perspective](assets/media/handover/perspective.png) | ![Stack perspective](assets/media/stack/perspective.png) |
+| ![Handover 3 camera views](assets/media/handover/cameras_3view.png) | ![Stack 3 camera views](assets/media/stack/cameras_3view.png) |
+| ![Handover 3-camera demo](assets/media/handover/demo.gif) | ![Stack 3-camera demo](assets/media/stack/demo.gif) |
+| Left picks red cube → mid-air handover → right places in basket → both home. Supports clean & optional handover-only corrective cohorts. | Concurrent 3-cube tower (Blue, Red, Green) with measured-boundary replanning and safe dual-arm retreat. |
 
-## How it works
+| [`sorting` — Same-Color Cube Sorting](docs/TASKS_AND_DEMO_WORKFLOW.md#sorting) | [`box` — Loaded Handled-Box Transfer](docs/TASKS_AND_DEMO_WORKFLOW.md#box) |
+|---|---|
+| ![Sorting perspective](assets/media/sorting/perspective.png) | ![Box perspective](assets/media/box/perspective.png) |
+| ![Sorting 3 camera views](assets/media/sorting/cameras_3view.png) | ![Box 3 camera views](assets/media/box/cameras_3view.png) |
+| ![Sorting 3-camera demo](assets/media/sorting/demo.gif) | ![Box 3-camera demo](assets/media/box/demo.gif) |
+| Direct Red/Blue placement plus table-supported Green relay with dynamic retention and clearance checks. | Dual-arm lift of an open box holding 20 loose hex nuts onto a shelf without spilling, staged release, retreat. |
 
-```text
-INPUTS                         DATA FACTORY                          OUTPUTS
-Task + scene config            Stage 0: expert planning
-Robot calibration  ----------> ScheduleGen / scripted IK
-Camera config + seeds                    |
-                                         v
-                               Stage 1: physics certification ----> accepted trajectories
-                               (reject unsafe/failed attempts)       + rejection receipts
-                                         |
-                                         v
-                               Stage 2: synchronized rendering ----> 3 RGB videos + joint state
-                               and causal data export                + LeRobot dataset
-                                                                              |
-                                                                              v
-                                                                   Train -> closed-loop eval
-```
+---
 
-[ScheduleGen](docs/EXPERT_AND_SCHEDULEGEN.md) plans coordinated motions; Isaac Lab 3.1.0 + Newton 1.9.0 with OVPhysX checks actual contact dynamics; OVRTX renders two wrist cameras and an overview. The canonical dataset is 480×480 RGB at 20 Hz, with 12 absolute joint targets in radians. Each stage has its own verifiable receipts; a CPU plan is not a successful demonstration.
+## 3-Step Install (CPU First)
 
-## Start in five minutes
-
-For the CPU planner, use Linux, Python 3.12.x, uv and FFmpeg/FFprobe. No GPU, robot USD or pretrained weights are necessary. Once the owner-private source has actually been staged and access verified, set `FACTORY_GIT_URL=https://github.com/rynem89/so101-data-factory-release` before cloning. Public release is not yet approved. Choose [local or cloud hardware](docs/HARDWARE_AND_PERFORMANCE.md) for later stages.
+Requires Linux, Python 3.12, [`uv`](https://docs.astral.sh/uv/), and `ffmpeg` / `ffprobe`. Keep the simulator venv (`.venv-sim`) and LeRobot training venv (`.venv-train`) separate — see [Quickstart](docs/QUICKSTART.md) and [Environment](docs/ENVIRONMENT.md).
 
 ```bash
-git clone "$FACTORY_GIT_URL" so101-data-factory
-cd so101-data-factory
-uv venv --python 3.12.16 .venv-cpu
-source .venv-cpu/bin/activate
-uv pip install -e .
-export PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES=""
-python scripts/so101_factory.py doctor
-python scripts/factory.py list
-python scripts/factory.py describe --task handover
-python scripts/factory.py expert --task handover --seed 985100 --out outputs/my-first-demo
+git clone https://github.com/rynem89/so101-data-factory-release so101-data-factory && cd so101-data-factory
+uv venv --python 3.12 .venv-cpu && source .venv-cpu/bin/activate && uv pip install -e .
+export PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES="" && python scripts/so101_factory.py doctor && python scripts/factory.py list
 ```
 
-The last command prints the exact native CPU check and eventual guarded launch, not a video or certified rollout. The [Factory CLI](docs/FACTORY_CLI.md) is the common workflow for view, expert, generate, export, train and evaluate. For CPU contract tests, install the optional developer dependencies and run `python -m pytest -q tests/` (licensed-asset tests may skip).
+---
 
-**[Follow the full quickstart →](docs/QUICKSTART.md)** to clone, install, plan one demo, configure simulation, certify a trajectory, render its video and export a dataset. GPU simulation additionally requires licensed local robot assets and compatible native NVIDIA runtime. Use the [three-camera recorded GUI preview](docs/GUI_PREVIEW.md) after export. The [native Newton RTX GUI](docs/GUI_PREVIEW.md) provides verified static perspectives and original sensor previews before expert execution, and a real moving handover viewer using a certified local source. Headless certification/export remains the normal data-generation route.
+## Linear 6-Step Workflow
 
-### What can I build?
+`scripts/factory.py` prints a dry-run JSON plan by default. Add `--check` for CPU preflight, or `--execute --explicit-go` to run the guarded native command. Set `SO101_ASSET_ROOT` (or pass `--asset-root`) for local licensed dual robot assets.
 
-| Task family | Scope |
-|---|---|
-| Cube handover | Validated native end-to-end workflow: left picks up, mid-air transfers to right, right places in basket, both retreat. Start here. |
-| Cooperative three-cube stack | Experimental native nominal and one measured-grasp corrected randomized proof; not generally qualified. [Task notes](docs/HARD3_MEASURED_GRASP_OPTIN.md) |
-| Color sorting | Same-color platforms, two-arm direct sorting and supported Green relay. Two exact reviewed sources (3,629 exported frames) are qualified; no arbitrary assignment/generalization claim. [Task notes](docs/SUPPORTED_COLOR_RELAY.md) |
-| Cloth folding | Experimental CPU-only source in this checkout; native folding/export not qualified. |
-| Loaded-box transfer | Exact centered forward source: actual native 1/1, three cameras and one standard LeRobot v3 episode; native static inspection verified. [Task guide](docs/HANDLED_BOX_SOURCE.md) |
+### Step 1 — Inspect Environment (`factory.py view`)
+Open the static scene inspector (no physics stepping) and switch between `perspective`, `overview`, `left_wrist`, and `right_wrist`.
+→ Deep-dive: **[GUI Preview & Camera Inspector](docs/GUI_PREVIEW.md)** · **[480×480 Camera Rig](docs/ENVIRONMENT.md#calibrated-3-camera-rig-480--480--20-hz-synchronized)**
 
-Follow [tasks, experts and demo workflow](docs/TASKS_AND_DEMO_WORKFLOW.md). Use [build your own environment and expert](docs/BUILD_YOUR_OWN.md) to add a task or change geometry, with a [standalone example](examples/newcomer_custom_task/README.md). New solver, task, camera or robot geometry requires its own qualification.
+```bash
+python scripts/factory.py view --task handover --view overview --seed 991100 --out outputs/view_handover --check
+```
 
-## From one demo to a trained policy
+### Step 2 — Run 1 Expert Demo (`factory.py expert`)
+Plan, physically certify under 60 Hz guards, and render **1 demo** at any chosen or `random` seed. Writes `stage1_cert/` (certified 20 Hz trajectory + rejection ledger) and synchronized 3-camera MP4 videos under `dataset/` (or `export/` for `box`).
+→ Deep-dive: **[How the Expert Works (Modules & Libraries)](docs/EXPERT_AND_SCHEDULEGEN.md)** · **[Build Your Own Expert & Task](docs/BUILD_YOUR_OWN.md)**
 
-| Step | Guide |
-|---|---|
-| Choose tasks, scene geometry, calibration, cameras and seeds | [Environment](docs/ENVIRONMENT.md) · [Robot calibration](docs/SO101_HARDWARE_AND_SIM_CALIBRATION.md) |
-| Build experts, ScheduleGen and randomized clean or correction cohorts | [Expert guide](docs/EXPERT_AND_SCHEDULEGEN.md) · [Corrective demonstrations](docs/CORRECTIVE_DEMONSTRATIONS.md) |
-| Generate, record, validate and export LeRobot-style data | [Data factory](docs/DATA_FACTORY.md) · [Data format](docs/DATA_AND_CLEAN100.md) · [Quality report](docs/FACTORY_QUALITY_REPORT.md) |
-| Train ACT, Diffusion or Cosmos3-Edge | [Training recipes](docs/TRAINING_RECIPES.md) · [Cosmos recipe](docs/COSMOS3_EDGE_RANK32.md) |
-| Run locally or on rented training GPUs | [Hardware and performance](docs/HARDWARE_AND_PERFORMANCE.md) · [Cloud training](docs/CLOUD_TRAINING.md) · [Colab walkthrough](docs/CLOUD_TRAINING_WALKTHROUGH.md) |
-| Evaluate learned policies | [Evaluation protocol](docs/EVALUATION_AND_RESULTS.md) · [Portable Cosmos (no-motion gate passed)](docs/COSMOS3_PORTABLE_EVALUATION.md) |
+```bash
+python scripts/factory.py expert --task stack --seed 991050 --out outputs/stack_ep1 --check
+```
 
-For simulation, a previously qualified RTX 5090 (32 GiB VRAM) configuration is the reference; use one world first and grow only after measuring available memory, throughput and native safety. 8–16 GiB, 48/80+ GiB, cloud factory and multi-GPU profiles are unqualified candidates, not promises. Cloud **training** is a separate environment from native simulation/evaluation; do not substitute an unsupported renderer or solver.
+### Step 3 — Multiply Clean Demos with ScheduleGen (`factory.py generate`)
+Copy and adapt expert skills across randomized seeds headless (optional `--gui` for single-demo handover replay). **Use clean demos (`--category normal`) by default for training all 4 tasks.**
+→ Deep-dive: **[ScheduleGen Internals](docs/EXPERT_AND_SCHEDULEGEN.md#schedulegen-multiplying-clean-demos-across-seeds)** · **[Corrective Demonstrations (handover-only recovery previews)](docs/CORRECTIVE_DEMONSTRATIONS.md)**
 
-## What has been achieved?
+```bash
+python scripts/factory.py generate --task sorting --count 10 --workers 4 --seed 997300 --render --out outputs/sorting_10 --check
+```
 
-Verified reference: matched 40-seed, camera-based simulation results (same task and evaluation metric, not physical-robot performance). **Strict:** complete pickup, lift, handover, placement and both arms home for 3 s by 52.5 s; monitored in-jaw slip >5 mm or >10° fails strict. **Relaxed / RW+retreat:** same full task by 82.5 s, stable basket settle and 3 s both arms home; slip is logged rather than automatically failed, all hard physical guards remain active.
+| GPU Class | VRAM | `--workers` | `--cert-envs` | `--render-envs` | `--vram-cap` | Notes |
+|---|---:|---:|---:|---:|---:|---|
+| **RTX 3090** | 24 GB | 4–6 | 4–8 | 1–4 | `20480` | Candidate (qualify locally) |
+| **RTX 4090** | 24 GB | 6–8 | 4–8 | 2–4 | `20480` | Candidate (qualify locally) |
+| **RTX 5090** | 32 GB | 8 | 1–16 | 1–16 | `28672` | **Reference qualified** (`handover` `N=16`) |
+| **A100 40–80 GB** | 40–80 GB | 8–12 | 8–32 | *(verify RTX)* | `36864`–`73728` | Candidate (check OVRTX driver) |
 
-| Policy (frozen checkpoint) | Strict1050 | Relaxed RW+retreat |
-|---|---:|---:|
-| Cosmos3-Edge rank32 32K EMA | 28/40 (70%) | 29/40 (72.5%) |
-| Diffusion 28K EMA | 28/40 (70%) | 28/40 (70%) |
-| ACT Adaptive v2 1.792M draws EMA | 18/40 (45%) | 20/40 (50%) |
+### Step 4 — Export to LeRobot v3 (`factory.py export`)
+Convert accepted trajectories into standard **[LeRobot v3](https://huggingface.co/docs/lerobot/)** format (or verify an existing dataset on CPU). Passing `--render` in Step 3 runs this automatically.
+→ Deep-dive: **[Data & Clean100 Schema](docs/DATA_AND_CLEAN100.md)** · **[Quality Report](docs/FACTORY_QUALITY_REPORT.md)**
 
-Training exposure and checkpoint selection differ; this is a frozen reference, not a blind final test or real-robot benchmark. See [reproducibility record](docs/REPRODUCIBILITY.md) for exact weights, data, scores and receipts, and [metric definitions](docs/EVALUATION_AND_RESULTS.md#exact-metric-definitions-dual_st900_st1050_rw1650_v2).
+```bash
+python scripts/factory.py export --task box --format lerobot --source-run outputs/box_10 --out outputs/box_lerobot_v3 --check
+python scripts/factory.py export --task handover --format verify --source-run outputs/handover_10 --check
+```
 
-## Repository map
+**Data & Prompt Contract (What Every Policy Reads):**
 
-- [`configs/`](configs/) — [task examples](configs/factory/examples/), hardware, camera and recipe configuration.
-- [`scripts/`](scripts/) — CPU planner, two-stage factory, asset preparation, training and evaluation commands.
-- [`src/bimanual_so101/`](src/bimanual_so101/) — [tasks](src/bimanual_so101/factory/tasks/), [ScheduleGen](src/bimanual_so101/schedulegen/), [simulation](src/bimanual_so101/sim/), [data](src/bimanual_so101/data/), [policy I/O](src/bimanual_so101/policies/) and [evaluation](src/bimanual_so101/evaluation/).
-- [`examples/`](examples/) — small custom task and expert example.
-- [`assets/`](assets/) — bundled allowed geometry; licensed external robot assets must stay local.
-- [`tests/`](tests/) — CPU validation and native contract tests.
-- [`manifests/`](manifests/) and [`results/`](results/) — machine-readable data and benchmark evidence.
-- [`docs/`](docs/README.md) — all guides, reference material and limitations.
+| Field / File | Format | ACT / Diffusion | Cosmos3-Edge / VLAs |
+|---|---|---|---|
+| **3 MP4 streams** | `videos/observation.images.{overview,left_wrist,right_wrist}/chunk-000/*.mp4` (`480×480 @ 20 Hz`) | Yes | Yes |
+| **`observation.state`** | `data/chunk-000/file-000.parquet` (`12D` measured rad: left 6, right 6) | Yes | Yes |
+| **`action`** | `data/chunk-000/file-000.parquet` (`12D` absolute joint-target rad) | Yes | Yes |
+| **Task prompt** | `meta/tasks.parquet` (`task` string column) | Ignored (single-task) | **Required** (must match training prompt) |
 
-[Documentation index](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Publication checklist](PUBLICATION_CHECKLIST.md)
+Exact prompts written to `meta/tasks.parquet`:
+- **`handover`:** `"Pick up the cube with the left arm, hand it over in mid-air to the right arm, place it in the basket, and return both arms to home."`
+- **`stack`:** `"Concurrently place the blue base cube with the right arm while the left arm grasps and pre-stages the red cube, stack the red cube onto the measured blue base while the right arm concurrently acquires the green cube (via direct pick or cross-side handover), then stack the green cube onto the measured 2-cube tower and retreat both arms home."`
+- **`sorting`:** `"Match colors: Red->Center, Blue->Right, Green->Left"` *(dynamic via `format_multicolor_sort_prompt(color_to_bin)`)*
+- **`box`:** `"Both arms lift the open handled box together, move it straight forward onto the centered green shelf without spilling any contents, release and return home."`
+
+### Step 5 — Train Policies (`factory.py train`)
+Train **ACT**, **Diffusion**, or **Cosmos3-Edge** fresh on any of the 4 tasks. Baseline models train on **Clean100** (handover recovery data is separate: **[Corrective Demonstrations](docs/CORRECTIVE_DEMONSTRATIONS.md)**).
+→ Deep-dives: **[Training Recipes (What Worked & What Breaks)](docs/TRAINING_RECIPES.md)** · **[Cosmos3-Edge Rank32](docs/COSMOS3_EDGE_RANK32.md)** · **[Cloud Training](docs/CLOUD_TRAINING.md)**
+
+```bash
+python scripts/factory.py train --task handover --model cosmos --data-profile fresh \
+  --dataset outputs/handover_10/dataset/lerobot_v3_dataset \
+  --manifest outputs/handover_10/dataset/sha256_manifest.json \
+  --manifest-sha <MANIFEST_SHA> --hub-cache /path/to/hf/hub \
+  --updates 1000 --save-every-applied 500 --out outputs/cosmos_handover --check
+```
+
+| GPU Class | VRAM | ACT (`phys × accum`) | Diffusion (`batch`) | Cosmos3-Edge (`phys × accum`) | Key Knobs |
+|---|---:|---|---|---|---|
+| **RTX 3090** | 24 GB | `16 × 6` (eff `96`) | `32`–`48` | `2 × 4` (eff `8`) | BF16 (+ FP32 loss for ACT), LoRA r32 / EMA |
+| **RTX 4090** | 24 GB | `24 × 4` (eff `96`) | `48`–`64` | `2 × 4`–`4 × 2` (eff `8`) | BF16 (+ FP32 loss for ACT), LoRA r32 / EMA |
+| **RTX 5090** | 32 GB | **`24 × 4`** (`~9.1 GiB`) | **`64 × 1`** (`~18.5 GiB`) | **`4 × 2`** (**reference**) | BF16 (+ FP32 loss for ACT), LoRA r32 / PowerEMA |
+| **A100 40–80 GB** | 40–80 GB | `32 × 3` / `48 × 2` | `64 × 1`+ | `4 × 2` / `8 × 1` | BF16 (+ FP32 loss for ACT), LoRA r32 / PowerEMA |
+
+> **VLAs (GR00T N1.7, π0.5, X-VLA):** Consume the **exact same LeRobot v3 export** above. Adapter recipes and benchmark results are **actively in progress** — see **[VLA/WAM Adapters](docs/VLA_WAM_ADAPTERS.md)**.
+
+### Step 6 — Evaluate (`factory.py evaluate`) & Published Benchmarks
+Evaluate closed-loop on `dev4`, `dev8`, or the 40-seed **`locked40`** cohort (`20` nominal `5000..5019` + `20` randomized `5100..5119`).
+→ Deep-dives: **[Evaluation & Results (Wiring `stack`/`sorting`/`box` Eval)](docs/EVALUATION_AND_RESULTS.md)** · **[Reproducibility](docs/REPRODUCIBILITY.md)**
+
+```bash
+python scripts/factory.py evaluate --task handover --model cosmos --split locked40 \
+  --checkpoint /path/to/ema_bundle --dataset /path/to/clean100 \
+  --hub-cache /path/to/hf/hub --lerobot-python /path/to/train/python --out outputs/eval_cosmos_40 --check
+```
+
+**Flagship Benchmark — `handover` (`Clean100`, `locked40`, Simulation Only):**
+- **`RW1650 + retreat` (Primary, SIM):** Complete pickup, lift, mid-air handover, basket settle, and 3 s resting + both arms home within **82.5 s** (`1,650` steps); slip logged, all hard guards active (`3.35 Nm` torque, forbidden/distractor contacts, camera clearance, drop).
+- **`Strict1050` (Secondary, SIM):** Same full task + 3 s home dwell within **52.5 s** (`1,050` steps); slip `>5 mm` or `>10°` fails strict.
+
+| Policy (Frozen EMA) | `RW1650 + retreat` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | Training Exposure (Sample Efficiency) | Updates |
+|---|---:|---:|---:|---:|
+| **Cosmos3-Edge R32 EMA** | **29/40 (72.5%)** | **28/40 (70.0%)** | **`~256K` draws (`3.37` passes)** | 32,000 |
+| **Diffusion 28K EMA** | **28/40 (70.0%)** (17/11) | **28/40 (70.0%)** (17/11) | **`1.792M` draws (`~22` passes)** | 28,000 |
+| **ACT Adaptive v2 EMA** | **20/40 (50.0%)** (8/12) | **18/40 (45.0%)** (7/11) | **`1.792M` draws (`~22.5` passes)** | 18,667 |
+
+*Simulation only — not a physical-robot benchmark. Training exposure and checkpoint selection differ across policies.*
+
+---
+
+## Hugging Face Datasets & Model Repositories
+
+| Artifact | Hugging Face Repo | Local Card |
+|---|---|---|
+| **Clean100 Dataset** (100 normal handover demos, causal12) | [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) | [Dataset Card](docs/hf_cards/DATASET_CARD_clean100.md) |
+| **Corrective80 Dataset** (80 scripted recovery demos, separate) | [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) | [Corrective Docs & GIFs](docs/CORRECTIVE_DEMONSTRATIONS.md) |
+| **Cosmos3-Edge R32 EMA** (adapter only; no base weights) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](docs/COSMOS3_EDGE_RANK32.md) |
+| **Diffusion H32 EMA** (28K frozen EMA weights) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_diffusion_28k_ema.md) |
+| **ACT Adaptive v2 EMA** (1.792M frozen EMA weights) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) |
+
+[Full documentation index](docs/README.md) · [Factory CLI](docs/FACTORY_CLI.md) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)

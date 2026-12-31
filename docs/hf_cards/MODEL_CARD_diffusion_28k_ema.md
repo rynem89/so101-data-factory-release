@@ -14,15 +14,15 @@ pipeline_tag: robotics
 
 # Diffusion Policy 28K EMA — SO-101 Bimanual Handover (`clean100`, Staged Model Card)
 
-> **HISTORICAL LOCAL PUBLICATION TEMPLATE — NOT A REMOTE STATUS RECORD.** A separate owner-private staging of the causal12 derivative and three model bundles was byte-verified; public redistribution remains on HOLD. This template is retained for historical reference. Replace `<OWNER_HF_NAMESPACE>` and select the final root license only upon manual owner publication. No Hugging Face URL is claimed yet.
+> **Private Hugging Face model:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema). Trained on [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12). Related models: [Cosmos3-Edge R32 EMA](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) · [ACT Adaptive v2 EMA](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) · [Corrective80](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12).
 
-- **Proposed repo ID (placeholder):** `<OWNER_HF_NAMESPACE>/so101-diffusion-28k-ema-clean100`
+- **Repo ID:** `rynem8/so101-newton-diffusion-clean100-ema`
 - **Domain:** **SIMULATION ONLY** (`m16_hybrid_legacy_overhead_v1`, Isaac Lab 3.1.0 + OVPhysX + OVRTX RTPT). Zero physical-robot transfer claimed.
 - **Framework:** `lerobot==0.7.1`, `DiffusionPolicy` (`293,052,524` trainable params, 3× separate ResNet-18 `IMAGENET1K_V1` + `SpatialSoftmax(32)` + 1D UNet `[512, 1024, 2048]`, DDIM `100 → 10`, `n_obs_steps=2`, `horizon=32`, `exec_horizon=8`).
 - **Training exposure:** `B=64`, `bf16`, `seed=1000`, `28,000` updates = **`1,792,000` eligible anchors** (`~21.90` passes over `81,827` anchors, `drop_n_last_frames=7`), `~5,640 s` (~1 h 34 min) cumulative wall, `18,050 MiB` peak total VRAM on single 32 GiB RTX 5090.
 - **Offline inference bundle QA (CPU strict reload, zero rollout):** `6` payload files / `1,172,412,934` bytes, `lerobot==0.7.1`, `torch==2.15.0`, all saved normalizer/unnormalizer tensors byte-equal, empty cache / offline / sockets blocked, peak RSS `3,313,592 KiB`. Private EMA staging release manifest: `02bb861b8fb0754c3ece4994e0342180b7faecce66a5f17bc6a3192a616b4e66`.
 - **12D conditioning & `clean100-causal12` reader check:** Saved config metadata retained read-only; removing `observation.state_deployable_36d` in memory produced bit-identical normalized state/action/camera tensors (`2×12D` obs, `32`-action window) and identical native conditioning output even with an injected auxiliary tensor (stub image encoders; no checkpoint forward) at indices `0`, `1`, `41755`, and `82526` (peak RSS `1,256,060 KiB`, reader receipt `5e7488c86bda6a04ecab1c0a153b9570992ed7d1d87b165704f50f047e4e8b9a`).
-- **Rights gate (license unset):** Fine-tuned from [TorchVision ResNet-18](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html) (`IMAGENET1K_V1`). Review [TorchVision pre-trained model terms](https://github.com/pytorch/vision#pre-trained-model-license) and [ImageNet access terms](https://www.image-net.org/download) for owner clearance before publishing derived EMA weights.
+- **Backbone attribution:** Fine-tuned from [TorchVision ResNet-18](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html) (`IMAGENET1K_V1`). See [TorchVision pre-trained model terms](https://github.com/pytorch/vision#pre-trained-model-license) and [ImageNet access terms](https://www.image-net.org/download).
 
 ## Exact Immutable SHA-256 Pins
 

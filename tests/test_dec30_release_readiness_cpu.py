@@ -309,17 +309,27 @@ def test_corrective_config_and_dry_run_and_fresh_seed_pools() -> None:
 
 
 def test_hf_cards_manifest_and_release_audit_cli() -> None:
+    import re
     pm = json.loads((REPO_ROOT / "docs/hf_cards/PUBLISH_MANIFEST_TEMPLATE.json").read_text(encoding="utf-8"))
     assert pm["published"] is False
     assert pm["owner_upload_required"] is True
     assert pm["license_status"] == "OWNER_LICENSE_DECISION_REQUIRED"
+    allowed_hf_urls = {
+        "https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12",
+        "https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12",
+        "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",
+        "https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema",
+        "https://huggingface.co/rynem8/so101-newton-act-clean100-ema",
+    }
     for rel_card in (
         "docs/hf_cards/DATASET_CARD_clean100.md",
         "docs/hf_cards/MODEL_CARD_diffusion_28k_ema.md",
         "docs/hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md",
     ):
         txt = (REPO_ROOT / rel_card).read_text(encoding="utf-8")
-        assert "huggingface.co/" not in txt
+        assert "-private-stage" not in txt
+        for url in re.findall(r"https://huggingface\.co/[^\s)\]`>\"']+", txt):
+            assert url.rstrip(".,;") in allowed_hf_urls, f"Unapproved HF URL in {rel_card}: {url}"
 
     p_ok = subprocess.run(
         [sys.executable, "scripts/audit_release_readiness.py", "--json"],
@@ -339,8 +349,7 @@ def test_hf_cards_manifest_and_release_audit_cli() -> None:
     assert rep["owner_publication_approved"] is False
     assert any("HOLD_OWNER_PUBLICATION_NOT_APPROVED" in x for x in rep["owner_hold_gates"])
     assert any("HOLD_EXTERNAL_REDISTRIBUTION_RIGHTS" in x for x in rep["owner_hold_gates"])
-    assert rep["legacy_cloth_license_hold"] is False
-    assert not (REPO_ROOT / "src/bimanual_so101/factory/tasks/cloth_folding.py").exists()
+    assert not any("HOLD_LEGACY" in x for x in rep["owner_hold_gates"])
     assert rep["ready_for_public_push"] is False
     assert rep["gpu_touched"] is False
 
@@ -794,7 +803,7 @@ def test_eval_closed_loop_unselected_diagnostic_and_canonical_docs() -> None:
     assert _resolve_benchmark_split_status(policy_type="act", seeds=[962100], allow_unselected_diagnostic=False) == "diagnostic_custom_or_dev"
 
     # Regression: no markdown bash backslash-continuation followed directly by a '#' comment line.
-    checklist_lines = (REPO_ROOT / "docs/LAUNCH_DAY_CHECKLIST_2026-12-30.md").read_text(encoding="utf-8").splitlines()
+    checklist_lines = (REPO_ROOT / "docs/QUICKSTART.md").read_text(encoding="utf-8").splitlines()
     for idx in range(len(checklist_lines) - 1):
         if checklist_lines[idx].rstrip().endswith("\\"):
             assert not checklist_lines[idx + 1].lstrip().startswith("#"), (

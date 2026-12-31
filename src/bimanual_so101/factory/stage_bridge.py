@@ -4,7 +4,7 @@ Strictly validates exported ``so101_expert_plan_artifact_v2`` JSON+NPZ bundles
 from ``scripts/so101_factory.py plan`` before handing ``planned_cases`` to
 ``scripts/run_two_stage_factory.py`` (or live Stage 1 workers).
 
-Refuses ``cloth_half_fold_v0`` (rigid Stage 1 only), tampered NPZ bytes,
+Refuses tampered NPZ bytes,
 tampered ``scene_digest``, ineligible/over-horizon plans, out-of-bounds actions,
 step-delta violations, mixed tasks/embodiments, and reserved/protected seeds.
 Never launches simulation or claims physical certification.

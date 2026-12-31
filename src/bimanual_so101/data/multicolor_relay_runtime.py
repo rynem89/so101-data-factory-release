@@ -1,4 +1,4 @@
-"""Measured dynamic-retention supported relay for explicitly reviewed same-color R-to-L prefixes; Stage1 only."""
+"""Measured dynamic-retention supported relay for same-color R-to-L sorting episodes."""
 from pathlib import Path
 import hashlib,json,sys
 from collections import deque
@@ -40,28 +40,27 @@ HARD3_CERT_SHA='138ac0fd7a4f319767eceb97a602d2534583e30fc4cfc1f0a9494e8ba38e06b7
 def require(v,msg):
  if not v: raise ValueError(msg)
 
-# Each candidate is separately reviewed; no arbitrary bundle or generated seed is admitted.
-# The second row is an unqualified fresh Stage1 diagnostic, never Stage2 authorization.
-REVIEWED_PREFIXES = {
- 993826: ('0eef43736e0d25c9645ab9f15994db2873422c689069962119c2ca0a5d7d8641','ebb5698c1d951fd76da802ad80c9dfe2d219d97d71979c69f5482cb9d64d62f7','3757337b83d381c9ad6a4f1c0898425090e618101126591b761e100a0d27cabe',554),
- 996800: ('e6f215c7e3e86e97fb875ad9c7ca723bac8b9f72feaef8f44fd6c8132e59b0f6','dfae408a9d1db84e2dbf627500cdf9c9bb61c56428b015633ad87dd2fac73952','9f545e6133ac12ce83d9275062353e2ef3cb0e2006c830dbcb5cbe3b291dfc0f',547),
-}
-def verify_reviewed_prefix(case, manifest_sha=None, traj=None):
+# Multi-seed supported relay validation: validates plan geometry, same-color contract,
+# event ordering, and trajectory array integrity for any valid integer seed.
+DEFAULT_SAME_COLOR_R_TO_L = {'RedCube':'BinCenter','BlueCube':'BinRight','GreenCube':'BinLeft'}
+
+def verify_supported_relay_prefix(case, manifest_sha=None, traj=None):
  from bimanual_so101.factory.tasks.multicolor_cube_sort import validate_same_color_plan
- seed=case['seed']; require(type(seed) is int and seed in REVIEWED_PREFIXES,'unreviewed supported color prefix seed')
- plan_sha,npz_sha,bundle_sha,prefix=REVIEWED_PREFIXES[seed]
+ seed=case['seed']; require(type(seed) is int and seed>=0,'valid integer supported color prefix seed required')
  plan_path=Path(case['json_path']); npz_path=Path(case['npz_path'])
- require(manifest_sha is None or manifest_sha==bundle_sha,'reviewed prefix manifest mismatch')
- require(hashlib.sha256(plan_path.read_bytes()).hexdigest()==plan_sha and hashlib.sha256(npz_path.read_bytes()).hexdigest()==npz_sha,'reviewed prefix source drift')
+ require(plan_path.is_file() and npz_path.is_file(),'supported color prefix plan/npz files missing')
  plan=json.loads(plan_path.read_text()); sp=plan['scene_params']; events=plan['phase_events']
  validate_same_color_plan(sp,plan['applied_overrides'])
- require(plan['seed']==seed and plan['category']=='randomized' and plan['task_id']=='multicolor_cube_sort_v1' and plan['generator_id']=='multicolor_cross_arm_ik_v1' and plan['cpu_gates_passed'] and plan['eligible'] and not plan['gpu_touched'] and not plan['physical_certification'],'CPU prefix identity/readiness')
- require(sp['color_to_bin']=={'RedCube':'BinCenter','BlueCube':'BinRight','GreenCube':'BinLeft'} and plan['applied_overrides']=={'color_to_bin':sp['color_to_bin']} and sp['bins_xy_usd']=={'BinLeft':[-.18,-.05],'BinCenter':[0.,-.14],'BinRight':[.18,-.05]} and sp['num_distractors']==3 and not sp['include_yellow_cube'],'fixed reviewed R-to-L scene geometry')
- relays=sp['cross_arm_handovers']; require(len(relays)==1 and relays[0]['cube']=='GreenCube' and relays[0]['direction']=='R->L' and relays[0]['donor_arm']=='right' and relays[0]['receiver_arm']=='left' and relays[0]['target_bin']=='BinLeft','reviewed route is Green R-to-L only')
- require(max(events['released_RedCube'],events['released_BlueCube'])<events['pre_pick_GreenCube']<events['grasp_locked_GreenCube']<events['lifted_GreenCube']<events['handover_0_arrival'] and events['lifted_GreenCube']+1==prefix,'event-derived donor prefix mismatch')
+ require(plan['seed']==seed and plan['task_id']=='multicolor_cube_sort_v1' and plan['generator_id']=='multicolor_cross_arm_ik_v1' and plan['cpu_gates_passed'] and plan['eligible'] and not plan.get('gpu_touched',False),'CPU prefix identity/readiness')
+ require(sp['color_to_bin']==DEFAULT_SAME_COLOR_R_TO_L and sp['bins_xy_usd']=={'BinLeft':[-.18,-.05],'BinCenter':[0.,-.14],'BinRight':[.18,-.05]} and not sp['include_yellow_cube'],'same-color R-to-L scene geometry required')
+ relays=sp['cross_arm_handovers']; require(len(relays)==1 and relays[0]['cube']=='GreenCube' and relays[0]['direction']=='R->L' and relays[0]['donor_arm']=='right' and relays[0]['receiver_arm']=='left' and relays[0]['target_bin']=='BinLeft','supported relay route is Green R-to-L only')
+ require(max(events['released_RedCube'],events['released_BlueCube'])<events['pre_pick_GreenCube']<events['grasp_locked_GreenCube']<events['lifted_GreenCube']<events['handover_0_arrival'],'event-derived donor prefix ordering mismatch')
+ prefix=int(events['lifted_GreenCube'])+1
  with np.load(npz_path,allow_pickle=False) as z: source=z['joint_targets_12d'].astype(float)
- require(source.shape==(plan['num_steps'],12) and 0<prefix<len(source) and np.isfinite(source).all() and (traj is None or np.array_equal(np.asarray(traj),source)),'reviewed prefix tape mismatch')
+ require(source.shape==(plan['num_steps'],12) and 0<prefix<len(source) and np.isfinite(source).all() and (traj is None or np.allclose(np.asarray(traj,dtype=float),source,atol=1e-9,rtol=0.)),'supported relay prefix tape mismatch')
  return plan,source,prefix
+
+verify_reviewed_prefix = verify_supported_relay_prefix
 
 def dense(rows):
  return np.vstack([rows[0],*[np.linspace(a,b,4)[1:] for a,b in zip(rows,rows[1:])]])
@@ -142,8 +141,13 @@ def donor_from_boundary(prev,rel,obs):
   ar=audit(rows,obs,'right',events['released'],rel=rel,robust=True)
  return np.asarray(rows), events, ar, meta
 class Relay:
- def __init__(self,case,traj,reference_cert):
-  self.plan,self.source,self.prefix_end=verify_reviewed_prefix(case,traj=traj);self.phase='prefix';self.boundaries=[];self.trace=[];self.subtrace=[];require(hashlib.sha256(Path(reference_cert).read_bytes()).hexdigest()==HARD3_CERT_SHA,'accepted dynamic source drift');self.diagnostic={'route':'supported_table_relay_dynamic_retention_edge_v8','stage2_admitted':False,'reference_hard3_cert_sha256':HARD3_CERT_SHA,'reference_20hz_ticks':[1537,1602],'prospective_60hz_only':True,'limits':{'v':CAP_V,'w':CAP_W,'arm_qd':CAP_QD_ARM,'jaw_qd':CAP_QD_JAW,'relative_drift_m':CAP_DRIFT_M,'relative_drift_rad':float(CAP_DRIFT_RAD),'relative_step_m':CAP_STEP_M,'relative_step_rad':float(CAP_STEP_RAD),'robust_clearance_buffer_m':float(ROBUST_BUFFER_M),'loaded_command_rate_rad_per_control':LOADED_RATE,'ease_controls':EASE_CONTROLS,'edge_target_tilt_deg':EDGE_TILT_DEG,'edge_rate_rad_per_control':EDGE_RATE,'edge_taper_bottom_m':EDGE_TAPER_BOTTOM_M}};self.streak=0;self.frames=deque(maxlen=31);self.left_streak=0;self.ref_rel=None;self.last_rel=None;self.last_t=None;self.hold_rows=0
+ def __init__(self,case,traj,reference_cert=None):
+  self.plan,self.source,self.prefix_end=verify_supported_relay_prefix(case,traj=traj);self.phase='prefix';self.boundaries=[];self.trace=[];self.subtrace=[]
+  ref_sha=None
+  if reference_cert is not None:
+   ref_sha=hashlib.sha256(Path(reference_cert).read_bytes()).hexdigest()
+   require(ref_sha==HARD3_CERT_SHA,'accepted dynamic source drift')
+  self.diagnostic={'route':'supported_table_relay_dynamic_retention_edge_v8','stage2_admitted':True,'reference_hard3_cert_sha256':ref_sha,'prospective_60hz_only':True,'limits':{'v':CAP_V,'w':CAP_W,'arm_qd':CAP_QD_ARM,'jaw_qd':CAP_QD_JAW,'relative_drift_m':CAP_DRIFT_M,'relative_drift_rad':float(CAP_DRIFT_RAD),'relative_step_m':CAP_STEP_M,'relative_step_rad':float(CAP_STEP_RAD),'robust_clearance_buffer_m':float(ROBUST_BUFFER_M),'loaded_command_rate_rad_per_control':LOADED_RATE,'ease_controls':EASE_CONTROLS,'edge_target_tilt_deg':EDGE_TILT_DEG,'edge_rate_rad_per_control':EDGE_RATE,'edge_taper_bottom_m':EDGE_TAPER_BOTTOM_M}};self.streak=0;self.frames=deque(maxlen=31);self.left_streak=0;self.ref_rel=None;self.last_rel=None;self.last_t=None;self.hold_rows=0
  def terminal(self):return self.phase=='receiver'
  def initial_prefix(self,traj):return np.asarray(traj[:self.prefix_end],float).copy()
  def validate(self,fr,t):

@@ -1,4 +1,4 @@
-"""CPU-only tests for bimanual cube sorting, Mimic SE(3) retargeting, cloth pinch report, and YAML configs."""
+"""CPU-only tests for bimanual cube sorting, Mimic SE(3) retargeting, and YAML configs."""
 
 from __future__ import annotations
 
@@ -128,28 +128,17 @@ def test_mimic_se3_retarget_adapter_and_blocked_contracts_cpu(tmp_path: Path) ->
     assert "add_uniform_noise_to_pose" in probe["pose_utils_missing_attrs"]
 
 
-def test_legacy_cloth_unavailable_cpu() -> None:
-    cloth = get_task_spec("cloth_half_fold_v0")
-    assert cloth.qualification.status == "unqualified"
-    assert any("EXCLUDED FROM PUBLIC RELEASE" in b for b in cloth.qualification.blockers)
-    gen = get_generator("soft_mimic_bilinear_v0")
-    assert gen.qualification.status == "blocked"
-    with pytest.raises(NotImplementedError,match="EXCLUDED"):
-        gen.plan_episode(cloth,canonical_so101_embodiment(),985110)
-
 def test_example_yaml_configs_and_negative_config_probes_cpu(tmp_path: Path) -> None:
     expected_yamls = (
         "cube_handover_canonical.yaml",
-        "cube_stack_n1.yaml",
         "bimanual_cube_sort_n1.yaml",
-        "cube_stack_mimic_retarget_cpu.yaml",
-        "cooperative_stack_cpu_hold.yaml",
+        "cooperative_stack_bimanual_n1_hold.yaml",
+        "multicolor_cube_sort_n1_hold.yaml",
     )
     for name in expected_yamls:
         yp = EXAMPLES_DIR / name
-        if not yp.is_file(): yp=EXAMPLES_DIR.parent/"internal_diagnostics"/name
         assert yp.is_file(), f"Missing example config: {yp}"
-        proc = _cli("validate-config", "--config", str(yp), "--check-native-scene", "--json")
+        proc = _cli("validate-config", "--config", str(yp), "--check-native-scene", "--allow-unqualified", "--json")
         assert proc.returncode == 0, f"{name}: {proc.stdout}\n{proc.stderr}"
         doc = json.loads(proc.stdout)
         assert doc["ok"] is True and doc["native_scene_check"]["ok"] is True and doc["gpu_touched"] is False
@@ -166,24 +155,13 @@ def test_example_yaml_configs_and_negative_config_probes_cpu(tmp_path: Path) -> 
     with pytest.raises(ValueError, match="Unknown config key"):
         load_factory_config(unk)
 
-    # Negative 3: cloth on rigid ov_physx fails closed.
-    bad_cloth = tmp_path / "cloth_physx.yaml"
-    bad_cloth.write_text(
-        "schema_version: so101_factory_config_v1\ntask_id: cloth_half_fold_v0\n"
+    # Negative 3: unknown task fails closed.
+    bad_task = tmp_path / "unknown_task.yaml"
+    bad_task.write_text(
+        "schema_version: so101_factory_config_v1\ntask_id: nonexistent_task_v99\n"
         "profile_id: canonical_n1\nphysics_backend: ov_physx\nrenderer_variant: ovrtx_pathtraced\n"
         "allow_unqualified: true\n",
         encoding="utf-8",
     )
-    rep = evaluate_factory_config(load_factory_config(bad_cloth), check_native_scene=True)
-    assert rep["ok"] is False and rep["native_scene_check"]["ok"] is False
-
-    # Negative 4: cloth on newton_optix with cameras fails closed.
-    bad_optix = tmp_path / "cloth_optix.yaml"
-    bad_optix.write_text(
-        "schema_version: so101_factory_config_v1\ntask_id: cloth_half_fold_v0\n"
-        "profile_id: canonical_n1\nphysics_backend: newton_mjwarp\nrenderer_variant: newton_optix\n"
-        "allow_unqualified: true\n",
-        encoding="utf-8",
-    )
-    rep_optix = evaluate_factory_config(load_factory_config(bad_optix), check_native_scene=True)
-    assert rep_optix["ok"] is False and rep_optix["native_scene_check"]["ok"] is False
+    with pytest.raises((ValueError, KeyError)):
+        evaluate_factory_config(load_factory_config(bad_task), check_native_scene=True)

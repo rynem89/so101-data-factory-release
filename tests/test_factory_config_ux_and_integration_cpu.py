@@ -45,12 +45,11 @@ def test_list_and_inspect_expose_configurable_presets_and_overrides() -> None:
 
     task_ids = {t["task_id"] for t in doc["tasks"]}
     gen_ids = {g["generator_id"] for g in doc["generators"]}
-    assert task_ids == {"cube_handover_v1", "cooperative_stack_bimanual_v1", "multicolor_cube_sort_v1", "bimanual_cloth_fold_v1", "handled_loaded_box_source_v1"}
-    assert len(doc["task_families"]) == 5
+    assert task_ids == {"cube_handover_v1", "cooperative_stack_bimanual_v1", "multicolor_cube_sort_v1", "handled_loaded_box_source_v1"}
+    assert len(doc["task_families"]) == 4
     families = {f["family"]: f for f in doc["task_families"]}
     assert families["color_sorting"]["task_id"] == "multicolor_cube_sort_v1"
     assert families["color_sorting"]["guide"] == "docs/SUPPORTED_COLOR_RELAY.md"
-    assert "source-specific admission" in families["color_sorting"]["qualification_scope"]
     assert families["cooperative_three_cube_stack"]["status"] == "historical_native_verified_two_exact_sources"
     assert "bimanual_cube_sort_v1" in doc["legacy_compatibility"]
     assert "bimanual_cube_sort_n1.yaml" not in doc["example_configs"]
@@ -191,11 +190,23 @@ def test_init_config_positive_and_negative_roundtrip_cpu(tmp_path: Path) -> None
         assert not bad_out.exists(), f"case {idx} must not write file"
 
 
-def test_cooperative_stack_hard_refused_in_two_stage_factory_and_native_scene_check() -> None:
+def test_cooperative_stack_hard_refused_in_two_stage_factory_and_native_scene_check(tmp_path: Path) -> None:
     p_two = _cli(CLI_TWO_STAGE, "--mode", "plan_only", "--task", "cooperative_stack_cpu_v0")
     assert p_two.returncode != 0
 
-    cfg_path = REPO_ROOT / "configs" / "factory" / "internal_diagnostics" / "cooperative_stack_cpu_hold.yaml"
+    cfg_path = tmp_path / "cooperative_stack_cpu_hold.yaml"
+    cfg_path.write_text(
+        "schema_version: so101_factory_config_v1\n"
+        "task_id: cooperative_stack_cpu_v0\n"
+        "profile_id: cpu_dev_only\n"
+        "physics_backend: none\n"
+        "renderer_variant: none\n"
+        "category: nominal\n"
+        "count: 1\n"
+        "seed_base: 990500\n"
+        "allow_unqualified: true\n",
+        encoding="utf-8",
+    )
     p_val = _cli(CLI_FACTORY, "validate-config", "--config", str(cfg_path), "--check-native-scene", "--json")
     assert p_val.returncode == 0, p_val.stdout + p_val.stderr
     vdoc = json.loads(p_val.stdout)

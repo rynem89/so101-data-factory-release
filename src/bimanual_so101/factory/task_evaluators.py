@@ -1545,12 +1545,6 @@ class CooperativeStackTaskEvaluator:
 
 
 # Re-export hard bimanual task evaluators after base helpers are defined (avoids circular imports).
-from .evaluators_bimanual_cloth import (  # noqa: E402
-    BimanualClothEvalSpec,
-    BimanualClothFoldTaskEvaluator,
-    DeformableClothFrame,
-    evaluate_folded_cloth_geometry,
-)
 from .evaluators_cooperative_bimanual import (  # noqa: E402
     CooperativeBimanualStackEvalSpec,
     CooperativeBimanualStackTaskEvaluator,
@@ -1565,7 +1559,6 @@ TASK_EVALUATOR_REGISTRY: dict[str, type[Any]] = {
     "bimanual_cube_sort_v1": BimanualCubeSortTaskEvaluator,
     "cooperative_stack_native_v0": CooperativeStackTaskEvaluator,
     "multicolor_cube_sort_v1": MulticolorCubeSortTaskEvaluator,
-    "bimanual_cloth_fold_v1": BimanualClothFoldTaskEvaluator,
     "cooperative_stack_bimanual_v1": CooperativeBimanualStackTaskEvaluator,
     # supported-three is instantiated explicitly in native Stage1 dispatch (avoid import cycle).
 }
@@ -1582,8 +1575,6 @@ def get_task_evaluator_class(task_id: str) -> type[Any]:
 
 
 __all__ = [
-    "BimanualClothEvalSpec",
-    "BimanualClothFoldTaskEvaluator",
     "BimanualCubeSortEvalSpec",
     "BimanualCubeSortTaskEvaluator",
     "CooperativeBimanualStackEvalSpec",
@@ -1592,13 +1583,11 @@ __all__ = [
     "CooperativeStackTaskEvaluator",
     "CubeStackEvalSpec",
     "CubeStackTaskEvaluator",
-    "DeformableClothFrame",
     "MultiObjectFrame",
     "MulticolorCubeSortEvalSpec",
     "MulticolorCubeSortTaskEvaluator",
     "TASK_EVALUATOR_REGISTRY",
     "compute_peg_in_fixture_metrics",
-    "evaluate_folded_cloth_geometry",
     "get_task_evaluator_class",
     "make_multi_object_frame",
 ]

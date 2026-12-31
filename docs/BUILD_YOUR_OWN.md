@@ -129,7 +129,7 @@ Follow the [native Stage 1 and Stage 2 task workflow](TASKS_AND_DEMO_WORKFLOW.md
 
 ### Authoring a Second Task & Expert Template
 
-Follow the approved concurrent pattern in `src/bimanual_so101/factory/tasks/cooperative_stack_bimanual.py` (source-specific native proof, unqualified for arbitrary scenes) and `src/bimanual_so101/factory/tasks/cloth_folding.py` (`unqualified`, **excluded from public release** pending owner license confirmation for internal prototype rev `550056d`):
+Follow the approved concurrent pattern in `src/bimanual_so101/factory/tasks/cooperative_stack_bimanual.py` (source-specific native proof, unqualified for arbitrary scenes) (`unqualified`, **excluded from public release** pending owner license confirmation for internal prototype rev `550056d`):
 
 1. Define a `SceneSpec` with `SceneObjectSpec` entries (`rigid`, `deformable_surface`, or `static_fixture`), `randomization_axes`, and explicit `required_physics_capabilities` so incompatible solvers fail closed.
 2. Define a `TaskSpec` with `arm_mode` (`single_arm`, `bimanual_async_milp`, or `bimanual_coupled`), `skill_steps`, `sync_rules`, `predicates`, and an honest `QualificationRecord` (`cpu_verified_only` or `unqualified` until real GPU Stage 1 + Stage 2 receipts exist).

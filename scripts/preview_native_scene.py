@@ -20,9 +20,14 @@ VIEW_SIZE=(1440,1080)
 VIEW_FOCAL_MM=14.0*15.2908/20.955
 VIEW_VFOV_DEG=math.degrees(2*math.atan(20.955/(2*14.0)))
 
-TASKS = ("cube_handover_v1", "cooperative_stack_bimanual_v1", "multicolor_cube_sort_v1", "bimanual_cloth_fold_v1", "loaded_box_transfer")
+TASKS = ("cube_handover_v1", "cooperative_stack_bimanual_v1", "multicolor_cube_sort_v1", "loaded_box_transfer")
 SENSOR_KEYS=("overview","left_wrist","right_wrist")
 SENSOR_HW=(480,480)
+DEFAULT_PREVIEW_SEEDS={
+    "cube_handover_v1": 991100,
+    "cooperative_stack_bimanual_v1": 991050,
+    "multicolor_cube_sort_v1": 996800,
+}
 REVIEWED_RIGID_PREVIEW={
     "cooperative_stack_bimanual_v1": (991050,"731f3bdf00a9057cb26b929870f1cb1fe6459865bde80061f7fc72db28bef55e"),
     "multicolor_cube_sort_v1": (996800,"9f545e6133ac12ce83d9275062353e2ef3cb0e2006c830dbcb5cbe3b291dfc0f"),
@@ -40,11 +45,12 @@ def require_supported_inspector(args):
     if args.task=="cube_handover_v1":
         need(bundle is None and digest_arg is None,"Handover preview uses its actual ScheduleGen case, not a rigid bundle")
         return
-    need(args.task in REVIEWED_RIGID_PREVIEW,"HOLD: this approved task needs its own exact native reset/source-camera inspection")
-    seed,pin=REVIEWED_RIGID_PREVIEW[args.task]
-    need(getattr(args,"seed",None)==seed and bundle is not None and digest_arg==pin,
-         "HOLD: rigid inspection requires its exact reviewed source seed and plan manifest")
-    need(not getattr(args,"show_storage",False),"No inactive storage pad exists in this rigid source")
+    need(args.task in ("cooperative_stack_bimanual_v1","multicolor_cube_sort_v1"),"Unsupported native static viewer task: "+str(args.task))
+    if bundle is not None:
+        need(not getattr(args,"show_storage",False),"No inactive storage pad exists in this rigid source")
+        return
+    need(digest_arg is None,"--expected-bundle-manifest-sha256 requires --plan-bundle-dir")
+    need(not getattr(args,"show_storage",False),"No inactive storage pad exists in this rigid task")
 
 
 def sensor_config_evidence(scene_cfg):
@@ -91,36 +97,55 @@ def build(args,layout=None):
     return scene, kwargs, dual_asset_contract_digest(contract)
 
 def preview_layout(args):
-    """Actual accepted CPU ScheduleGen case, no trajectory execution or file output."""
+    """Actual accepted CPU ScheduleGen/task case, no trajectory execution or file output."""
     require_supported_inspector(args)
     if args.task!="cube_handover_v1":
-        from bimanual_so101.factory.stage_bridge import load_and_verify_plan_bundles
         from bimanual_so101.factory.contracts import canonical_so101_embodiment
         from bimanual_so101.data.batched_factory import (_parse_task_required_objects,_load_task_plan_case_trajectory,
             _build_stage1_task_reset_object_poses,resolve_stage1_task_reset_drop_clearance_m)
         from bimanual_so101.core.home_poses import home_pose_q_2x6
-        pin=REVIEWED_RIGID_PREVIEW[args.task][1]
-        d=load_and_verify_plan_bundles(args.plan_bundle_dir,expected_task_id=args.task,
-            expected_embodiment=canonical_so101_embodiment(arm_layout_preset="tabletop_parallel_v1",home_pose_preset="folded_home_v1"),
-            expected_bundle_manifest_sha256=pin,expected_num_cert_envs=1,expected_num_render_envs=1,
-            expected_environment_profile="m16_hybrid_legacy_overhead_v1",expected_resolution_hw=SENSOR_HW,
-            expected_renderer_variant="ovrtx_pathtraced")
-        cases=d["planned_cases"];js=d["job_spec"]
-        need(len(cases)==1 and cases[0]["seed"]==args.seed and js["arm_layout_preset"]=="tabletop_parallel_v1"
-             and js["home_pose_preset"]=="folded_home_v1","Reviewed source identity or original pose mismatch")
-        c=cases[0];ov=c["applied_overrides"];req=_parse_task_required_objects(args.task,ov)
-        tr,objs=_load_task_plan_case_trajectory(c,req)
-        if args.task=="multicolor_cube_sort_v1":
-            from bimanual_so101.data.multicolor_relay_runtime import verify_reviewed_prefix
-            verify_reviewed_prefix(c,manifest_sha=pin,traj=tr)
-        # Authored static before mechanical settling. The physical Stage1
-        # route adds 15mm temporary drop clearance and subsequently settles.
+        if getattr(args,"plan_bundle_dir",None) is not None:
+            from bimanual_so101.factory.stage_bridge import load_and_verify_plan_bundles
+            pin=getattr(args,"expected_bundle_manifest_sha256",None)
+            d=load_and_verify_plan_bundles(args.plan_bundle_dir,expected_task_id=args.task,
+                expected_embodiment=canonical_so101_embodiment(arm_layout_preset="tabletop_parallel_v1",home_pose_preset="folded_home_v1"),
+                expected_bundle_manifest_sha256=pin,expected_num_cert_envs=1,expected_num_render_envs=1,
+                expected_environment_profile="m16_hybrid_legacy_overhead_v1",expected_resolution_hw=SENSOR_HW,
+                expected_renderer_variant="ovrtx_pathtraced")
+            cases=d["planned_cases"];js=d["job_spec"];pin=d["bundle_manifest_sha256"]
+            c=cases[0];ov=c["applied_overrides"];req=_parse_task_required_objects(args.task,ov)
+            tr,objs=_load_task_plan_case_trajectory(c,req)
+            if args.task=="multicolor_cube_sort_v1":
+                from bimanual_so101.data.multicolor_relay_runtime import verify_supported_relay_prefix
+                verify_supported_relay_prefix(c,manifest_sha=pin,traj=tr)
+            poses={n:_build_stage1_task_reset_object_poses([objs],n,n_envs=1,b_sz=1,settle_ticks=0)[0].astype(float).tolist() for n in req}
+            return {"task_id":args.task,"seed":int(c["seed"]),"category":str(c["category"]),"source_plan_manifest_sha256":pin,
+                    "source_plan_json_sha256":digest(Path(c["json_path"])),"source_plan_npz_sha256":digest(Path(c["npz_path"])),
+                    "scene_profile":js["environment_profile"],"arm_layout":js["arm_layout_preset"],"home_pose":js["home_pose_preset"],
+                    "overview_camera_preset":js["overview_camera_preset"],"custom_camera_poses":js["custom_camera_poses"],
+                    "applied_overrides":ov,"home_q12":home_pose_q_2x6(js["home_pose_preset"]).reshape(12).tolist(),
+                    "source_object_poses":poses,"not_physically_settled_or_certified":True,
+                    "static_preview_drop_clearance_m":resolve_stage1_task_reset_drop_clearance_m(0),
+                    "physical_stage1_temporary_drop_clearance_m":resolve_stage1_task_reset_drop_clearance_m(12)}
+        # On-the-fly CPU plan for any valid seed (no manual --plan-bundle-dir / --bundle-sha required).
+        import numpy as np
+        from bimanual_so101.factory.stage_bridge import _derive_objects_init_xyzw
+        from bimanual_so101.factory.tasks import get_task_spec
+        from bimanual_so101.factory.generators import get_generator
+        seed=DEFAULT_PREVIEW_SEEDS[args.task] if args.seed is None else int(args.seed)
+        need(0<=seed<2**32,"Valid nonnegative preview seed required")
+        ov={"color_to_bin":{"RedCube":"BinCenter","BlueCube":"BinRight","GreenCube":"BinLeft"}} if args.task=="multicolor_cube_sort_v1" else {}
+        spec=get_task_spec(args.task);emb=canonical_so101_embodiment(arm_layout_preset="tabletop_parallel_v1",home_pose_preset="folded_home_v1")
+        art=get_generator(spec.default_generator_id).plan_episode(spec,emb,seed,category="randomized",scene_overrides=ov)
+        req=_parse_task_required_objects(args.task,art.applied_overrides)
+        raw_objs=_derive_objects_init_xyzw(args.task,art.scene_params)
+        objs={k:np.asarray(raw_objs[k],dtype=np.float64) for k in req if k in raw_objs}
+        need(set(objs)==set(req),"On-the-fly CPU plan missing required object poses")
         poses={n:_build_stage1_task_reset_object_poses([objs],n,n_envs=1,b_sz=1,settle_ticks=0)[0].astype(float).tolist() for n in req}
-        return {"task_id":args.task,"seed":args.seed,"category":str(c["category"]),"source_plan_manifest_sha256":pin,
-                "source_plan_json_sha256":digest(Path(c["json_path"])),"source_plan_npz_sha256":digest(Path(c["npz_path"])),
-                "scene_profile":js["environment_profile"],"arm_layout":js["arm_layout_preset"],"home_pose":js["home_pose_preset"],
-                "overview_camera_preset":js["overview_camera_preset"],"custom_camera_poses":js["custom_camera_poses"],
-                "applied_overrides":ov,"home_q12":home_pose_q_2x6(js["home_pose_preset"]).reshape(12).tolist(),
+        return {"task_id":args.task,"seed":seed,"category":"randomized","source_plan_manifest_sha256":"on_the_fly_cpu_preview",
+                "scene_profile":"m16_hybrid_legacy_overhead_v1","arm_layout":"tabletop_parallel_v1","home_pose":"folded_home_v1",
+                "overview_camera_preset":None,"custom_camera_poses":{},
+                "applied_overrides":dict(art.applied_overrides),"home_q12":home_pose_q_2x6("folded_home_v1").reshape(12).tolist(),
                 "source_object_poses":poses,"not_physically_settled_or_certified":True,
                 "static_preview_drop_clearance_m":resolve_stage1_task_reset_drop_clearance_m(0),
                 "physical_stage1_temporary_drop_clearance_m":resolve_stage1_task_reset_drop_clearance_m(12)}
@@ -554,7 +579,7 @@ def main():
                 and reset["storage_visibility"]["verified_usd_visibility_and_collision"]
                 and reset["storage_visibility"]["expected_visible"]==storage_visibility_names(reset["layout"],a.show_storage)[0]
                 and {n:r["visible"] for n,r in reset["storage_visibility"]["actual"].items()}==storage_visibility_names(reset["layout"],a.show_storage)[0]
-                and (a.task=="cube_handover_v1" or (reset["layout"]["seed"]==a.seed and reset["layout"]["source_plan_manifest_sha256"]==a.expected_bundle_manifest_sha256
+                and (a.task=="cube_handover_v1" or (reset["layout"]["seed"]==a.seed and reset["layout"]["source_plan_manifest_sha256"]==(a.expected_bundle_manifest_sha256 if a.plan_bundle_dir is not None else "on_the_fly_cpu_preview")
                     and reset["layout"]["static_preview_drop_clearance_m"]==0 and reset["layout"]["physical_stage1_temporary_drop_clearance_m"]==.015 and reset["no_native_storage_pad"]
                     and (a.task!="multicolor_cube_sort_v1" or bool(reset["native_color_assignment"]))))
                 and (a.task!="cube_handover_v1" or (reset["layout"]["seed"]==(991100 if a.seed is None else a.seed)

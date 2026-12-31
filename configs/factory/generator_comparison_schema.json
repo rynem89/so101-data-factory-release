@@ -38,7 +38,6 @@
       "enum": [
         "schedulegen_milp",
         "scripted_ik_spline",
-        "soft_mimic_bilinear",
         "isaaclab_mimic",
         "skillgen_curobo",
         "robotwin_mllm",

@@ -60,7 +60,6 @@ from bimanual_so101.sim.task_scene_builders import (
     BIMANUAL_SORT_STATIC_PRIMS,
     CUBE_STACK_DYNAMIC_PRIMS,
     CUBE_STACK_STATIC_PRIMS,
-    build_cloth_conditional_scene_blueprint,
     build_task_contact_bindings,
     build_task_native_scene_cfg,
     decode_task_forces,
@@ -405,7 +404,7 @@ def _build_synthetic_multi_object_fixture(
     }
 
 
-def test_native_scene_builders_and_cloth_blueprint_cpu() -> None:
+def test_native_scene_builders_cpu() -> None:
     # 1. Canonical cube_handover_v1 stays qualified; custom resolution revokes canonical flag.
     ho_canon = build_task_native_scene_cfg("cube_handover_v1", num_envs=1, enable_cameras=True, enable_contacts=True)
     assert ho_canon.canonical_qualified is True
@@ -433,15 +432,6 @@ def test_native_scene_builders_and_cloth_blueprint_cpu() -> None:
     assert so_ns.static_prims == BIMANUAL_SORT_STATIC_PRIMS
     assert len(so_ns.contact_bindings) == 16
     assert hasattr(so_ns.scene, "left_target_pad") and hasattr(so_ns.scene, "right_target_pad")
-
-    # 3. Rigid builder refuses cloth_half_fold_v0.
-    with pytest.raises(ValueError, match="deformable"):
-        build_task_native_scene_cfg("cloth_half_fold_v0")
-
-    # 4. Legacy blueprint is unavailable for every backend. No rigid assertion above changed.
-    for backend,renderer in (("newton_mjwarp","newton_warp"),("ov_physx","ovrtx_pathtraced"),("newton_steel","newton_warp"),("newton_mjwarp","newton_optix")):
-        with pytest.raises(NotImplementedError,match="EXCLUDED"):
-            build_cloth_conditional_scene_blueprint(physics_backend=backend,renderer_variant=renderer,enable_cameras=True)
 
 
 def test_task_contact_graph_and_decoder_negatives_cpu() -> None:
@@ -660,9 +650,9 @@ def test_task_aware_gate_and_workers_fail_closed_cpu(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="plan_bundle_manifest_sha256"):
         validate_stage1_cert_gate(bad_p, expected_task_id="cube_stack_v1")
 
-    # Task runner refuses cloth & missing receipt/owner BEFORE importing torch.
+    # Task runner refuses unknown task & missing receipt/owner BEFORE importing torch.
     with pytest.raises(ValueError, match="supports only"):
-        run_stage1_task_batched_certification([], task_id="cloth_half_fold_v0", cert_dir=tmp_path / "c1")
+        run_stage1_task_batched_certification([], task_id="nonexistent_task_v99", cert_dir=tmp_path / "c1")
     with pytest.raises(ValueError, match="stage1_receipt_path"):
         run_stage2_task_batched_render_and_export([fx["rec"]], task_id="cube_stack_v1", out_dir=tmp_path / "s2")
 

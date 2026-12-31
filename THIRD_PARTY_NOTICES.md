@@ -43,7 +43,6 @@ This repository builds upon and interfaces with open-source and third-party robo
 - **SkillGen / SkillMimicGen:** Garrett et al. (CoRL 2024, arXiv:2410.18907); conceptual reference only (no upstream code bundled).
 - **Isaac Lab-Arena / Isaac Lab:** arXiv:2511.04831; conceptual reference only (runtime installed separately by user).
 - **RoboTwin 1.0 / 2.0:** Chen et al. (arXiv:2409.02920, arXiv:2506.18088); conceptual reference only (no upstream code bundled).
-- Legacy cloth prototype (revision 550056d; source rights uncleared) is absent from this release-only draft. Compatibility metadata rejects planning and scene construction. The distinct current clean-room cloth research remains CPU-only/HOLD, with no native complete folding demonstration or asset rights claim. SoftMimicGen is credited as conceptual inspiration, no upstream code, model or garment assets bundled.
 
 ## Native runtime performance disclosure
 

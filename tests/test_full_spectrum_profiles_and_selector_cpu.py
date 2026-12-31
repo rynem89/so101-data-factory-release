@@ -163,8 +163,8 @@ def test_adaptive_high_end_custom_candidate_and_example_yamls(tmp_path: Path) ->
 
     # Both new high-end example YAMLs pass validate-config --check-native-scene
     for rel in (
-        "configs/factory/internal_diagnostics/cube_stack_rtx5090_high_throughput_candidate.yaml",
-        "configs/factory/internal_diagnostics/cube_stack_datacenter_80g_high_fidelity_1024_candidate.yaml",
+        "configs/factory/examples/cooperative_stack_bimanual_n1_hold.yaml",
+        "configs/factory/examples/multicolor_cube_sort_n1_hold.yaml",
     ):
         cfg = load_factory_config(REPO_ROOT / rel)
         rep = evaluate_factory_config(cfg, allow_unqualified_override=True, check_native_scene=False)
@@ -469,6 +469,29 @@ def test_audit_regression_probes_caps_gates_and_inputs(tmp_path: Path) -> None:
         assert not (tmp_path / "should_not_exist").exists()
 
     # 8. Fixed unqualified profile stage1-bridge emits --allow-unqualified-task
+    ht_cfg = tmp_path / "cube_stack_rtx5090_high_throughput_candidate.yaml"
+    p_init = subprocess.run(
+        [
+            sys.executable,
+            str(REPO_ROOT / "scripts" / "so101_factory.py"),
+            "init-config",
+            "--task",
+            "cube_stack_v1",
+            "--profile",
+            "rtx5090_32g_high_throughput_candidate",
+            "--count",
+            "1",
+            "--allow-unqualified",
+            "--out",
+            str(ht_cfg),
+            "--json",
+        ],
+        capture_output=True,
+        text=True,
+        env=_ENV,
+        check=False,
+    )
+    assert p_init.returncode == 0, p_init.stderr + p_init.stdout
     plan_dir = tmp_path / "ht_plan"
     p_pl = subprocess.run(
         [
@@ -476,7 +499,7 @@ def test_audit_regression_probes_caps_gates_and_inputs(tmp_path: Path) -> None:
             str(REPO_ROOT / "scripts" / "so101_factory.py"),
             "plan",
             "--config",
-            str(REPO_ROOT / "configs" / "factory" / "examples" / "cube_stack_rtx5090_high_throughput_candidate.yaml"),
+            str(ht_cfg),
             "--count",
             "1",
             "--out-dir",

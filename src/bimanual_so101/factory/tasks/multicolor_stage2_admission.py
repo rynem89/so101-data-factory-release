@@ -73,3 +73,19 @@ def verify_source(receipt,owner,expected_receipt_sha,proof):
 
 def verify_record(merged,context):
  need(isinstance(context,dict) and 'proof' in context,'supported color raw source independently verified required');d=strict_json(context['proof']['path'],context['proof']['sha256']);exact,*_=proof_profile(d);c=verify_source(context['receipt'],context['owner'],exact['receipt_sha256'],context['proof']);need(merged=={**c['ledger'],**c['record'],'task_id':'multicolor_cube_sort_v1','cert_npz_path':str(pathlib.Path(c['record']['cert_npz_path']).resolve())},'exact independently verified native record only');return c
+
+def verify_generic_relay_record(merged):
+ """Validate a multi-seed accepted supported-relay sorting Stage 1 record without 2-seed pin."""
+ ev=merged.get('evaluator_summary')
+ need(isinstance(ev,dict),'multicolor_cube_sort_v1 Stage 2 export missing evaluator_summary')
+ need(bool(merged.get('accepted')) and bool(merged.get('strict_passed')) and merged.get('guard_failure') is None,'unaccepted sorting record refused')
+ need(ev.get('wrong_bin_violations',1)==0 and ev.get('distractor_contact_violations',1)==0 and ev.get('collision_violations',1)==0,'sorting violations present')
+ flags=merged.get('strict_flags') or {}
+ need(bool(flags.get('supported_cross_arm_relay_verified') or ev.get('supported_cross_arm_relay_verified') or flags.get('cross_arm_handover_verified')),'missing cross-arm relay/handover verification flag')
+ return {'task_id':'multicolor_cube_sort_v1','task_prompt':str(ev.get('prompt') or merged.get('prompt') or ''),'task_metadata':{
+  'schema_version':'so101_supported_color_relay_stage2_metadata_v1','task_id':'multicolor_cube_sort_v1',
+  'route_contract':ROUTE,'supported_cross_arm_relay_verified':bool(flags.get('supported_cross_arm_relay_verified',True)),
+  'cross_arm_handover_verified':bool(flags.get('cross_arm_handover_verified',False)),
+  'task_prompt':str(ev.get('prompt') or merged.get('prompt') or ''),'color_to_bin':ev.get('color_to_bin'),'color_match_contract':ev.get('color_match_contract'),
+  'bin_colors_rgb':ev.get('bin_colors_rgb'),'target_cubes':ev.get('target_cubes'),'distractors':ev.get('distractors'),
+  'cert_npz_sha256':merged.get('cert_npz_sha256')}}

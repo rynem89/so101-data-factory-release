@@ -1,6 +1,45 @@
 # Expert Trajectory Construction & ScheduleGen MILP Pipeline
 
+> [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Build Your Own](BUILD_YOUR_OWN.md) · [Corrective Demonstrations](CORRECTIVE_DEMONSTRATIONS.md)
+
 This benchmark uses a standalone pure-CPU **ScheduleGen** multi-arm skill-scheduling generator (`src/bimanual_so101/schedulegen/`) to synthesize dual SO-101 handover trajectories before physical certification in OVPhysX.
+
+## How the Expert Works — Code Map
+
+Every task uses a **pure-CPU planner** to propose smooth, collision-checked 12D joint trajectories, followed by **guarded 60 Hz OVPhysX physical certification** in Stage 1. No learned policy or teleoperation is involved.
+
+| Layer | Exact Repository Module / Library | Responsibility |
+|---|---|---|
+| **Skill extraction** | `bimanual_so101.schedulegen.skill_extractor` | Loads compatible source parquet or built-in `build_canonical_synthetic_seeds()` into 6 object-relative `TypedSkillTemplate`s. |
+| **5-DoF IK & frames** | `bimanual_so101.schedulegen.kinematics` (`numpy`) | Damped-least-squares IK (`solve_ik_5dof`), joint-limit clamping, and USD/ScheduleGen frame transforms. |
+| **Motion planning** | `bimanual_so101.schedulegen.motion_planner` (`scipy.interpolate.{CubicSpline,PchipInterpolator}`) | Elevated clearance arcs, fallback seeded Bidirectional RRT-Connect, shortcutting, B-spline smoothing, and per-tick velocity caps. |
+| **Multi-arm scheduling** | `bimanual_so101.schedulegen.milp_scheduler` (`scipy.optimize.milp`, HiGHS) | Conflict intervals + big-M MILP scheduling so left retreat overlaps right carry safely with zero inter-arm collisions. |
+| **Task planners** | `bimanual_so101.factory.tasks.*`, `bimanual_so101.factory.handled_box.planner`, `bimanual_so101.data.multicolor_relay_runtime` | Task-specific geometry adaptation for `handover`, `stack`, `sorting` (supported table relay), and `box` (20-nut cavity jitter + IK retargeting). |
+| **Physical certification** | `bimanual_so101.data.batched_factory`, `bimanual_so101.factory.handled_box.runtime` | Runs planned 20 Hz targets through 60 Hz OVPhysX with `3.35 Nm` torque, contact, clearance, retention, and drop guards. |
+| **Export & integrity** | `bimanual_so101.schedulegen.{exporter,bridge}`, `bimanual_so101.data.lerobot_v3_exporter` | Validates CPU gates, writes LeRobot v3 Parquet + 3 synchronized MP4 streams + `sha256_manifest.json`. |
+
+To build your own expert and custom task on top of these modules, see [Build Your Own](BUILD_YOUR_OWN.md) and [`examples/newcomer_custom_task/`](../examples/newcomer_custom_task/README.md).
+
+## ScheduleGen: Multiplying Clean Demos Across Seeds
+
+Given one seed skill library (or built-in canonical templates), ScheduleGen **copies and adapts** the phase-structured expert motion across any number of randomized seeds:
+1. Samples fresh collision-free object poses, yaw angles, and distractors for each seed.
+2. Retargets grasp, lift, handover, and place waypoints using `solve_ik_5dof` while keeping wrist cameras clear and respecting joint bounds.
+3. Re-connects phases with smooth splines (or RRT-Connect fallback) and re-solves the HiGHS MILP schedule so dual-arm timing stays conflict-free.
+4. Drops any CPU-rejected plan before GPU launch, then runs Stage 1 physics certification so only genuinely physically successful episodes are rendered and exported.
+
+### Hardware Scaling Table (`factory.py generate` — Clean Demos)
+
+*Configuration starting points only — not simulator FPS/throughput benchmarks. Always start with `--cert-envs 1 --render-envs 1`, verify VRAM and host RAM headroom, and scale up only after passing Stage 1/2 parity checks. Use **clean demos** (`--category normal`) by default for all 4 tasks.*
+
+| GPU Class | VRAM | Recommended `--workers` | `--cert-envs` | `--render-envs` | Suggested `--vram-cap` | Status |
+|---|---:|---:|---:|---:|---:|---|
+| **RTX 3090** | 24 GB | 4–6 | 4–8 | 1–4 | `20480` | Candidate (qualify locally) |
+| **RTX 4090** | 24 GB | 6–8 | 4–8 | 2–4 | `20480` | Candidate (qualify locally) |
+| **RTX 5090** | 32 GB | 8 | 1–16 | 1–16 | `28672` | **Reference qualified** (`handover` `N=16`) |
+| **A100 40–80 GB** | 40–80 GB | 8–12 | 8–32 | *(verify RTX)* | `36864`–`73728` | Candidate (check OVRTX driver support) |
+
+See [Hardware & Performance](HARDWARE_AND_PERFORMANCE.md) and [Adaptive Hardware Ceilings](ADAPTIVE_HARDWARE_CEILINGS.md) for tuning notes. For handover-only recovery trajectories, see [Corrective Demonstrations](CORRECTIVE_DEMONSTRATIONS.md).
 
 ## Verified scripted reference and explicit denominator
 
@@ -66,3 +105,5 @@ python3 scripts/generate_schedulegen_demos.py --count-per-category 1 --cpu-worke
 python3 scripts/generate_schedulegen_demos.py --categories cat1_normal --count-per-category 2 --seed-base 980501 --cpu-workers 2 --workspace-mode coverage_20mm_15deg --save-dir outputs/sg_targets --output-json outputs/sg_plan.json
 # Physical certification is separate; see BUILD_YOUR_OWN.md
 ```
+
+[← Back to README](../README.md) · [Quickstart](QUICKSTART.md)

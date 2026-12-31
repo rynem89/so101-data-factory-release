@@ -17,9 +17,9 @@ pretty_name: SO-101 Bimanual Cube Handover (clean100, LeRobot v3.0)
 
 # SO-101 Bimanual Cube Handover — `clean100` (Staged Dataset Card)
 
-> **HISTORICAL LOCAL PUBLICATION TEMPLATE — NOT A REMOTE STATUS RECORD.** A separate owner-private staging of the causal12 derivative and three model bundles was byte-verified; public redistribution remains on HOLD. This template is retained for historical reference. Replace `<OWNER_HF_NAMESPACE>` and select the final root license **only** when the repository owner publishes manually. No Hugging Face URL is claimed yet.
+> **Private Hugging Face dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12). Related repositories: [Corrective80](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) · [Cosmos3-Edge R32 EMA](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) · [Diffusion H32 EMA](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) · [ACT Adaptive v2 EMA](https://huggingface.co/rynem8/so101-newton-act-clean100-ema).
 
-- **Proposed repo ID (placeholder):** `<OWNER_HF_NAMESPACE>/so101-bimanual-handover-clean100`
+- **Repo ID:** `rynem8/so101-newton-clean100-causal12`
 - **Domain:** **SIMULATION ONLY** (`Isaac Lab 3.1.0 + Newton 1.9.0`, `ov_physx` @ 60 Hz physics / 20 Hz control, `ovrtx_pathtraced` `3 × 480×480` RGB). Zero physical-robot claims.
 - **Task (`cube_handover_v1`):** Left SO-101 pickup → lift → mid-air handover → concurrent left retreat & right basket carry → release in blue basket → right retreat + 3.0 s folded-home dwell (5 non-red clutter distractors, `folded_home_v1`).
 - **Format:** Native **LeRobot v3.0** (`100` episodes, `82,527` synchronized control frames @ `20 Hz`, `tasks.parquet`; offline-verified `306` payload files / `562,484,690` bytes, `300` `480×480 @ 20 Hz` H.264 MP4 headers verified — pixel-level sweep not run in offline header QA).
@@ -39,7 +39,7 @@ pretty_name: SO-101 Bimanual Cube Handover (clean100, LeRobot v3.0)
 - **Canonical policy output:** `action` (`12D` absolute joint target rad).
 - **Known legacy auxiliary field disclosure (`HOLD_CURRENT_TARGET_IN_LAST_12`):** Offline audit confirmed historical `clean100` contains the **current-row action** in the last 12 values of `observation.state_deployable_36d` across **`82,527/82,527`** rows (matching the preceding target in only **`15,428/82,427`** non-initial rows). The historical column name overstates causality. **Neither released EMA checkpoint (`ACT Adaptive v2 1.792M` nor `Diffusion 28K`) consumes 36D state or `action.delta_norm_12`** (ACT reads 12D state only; Diffusion's installed conditioning does not read 36D without ENV type). Keep the historical archive immutable; causal consumers MUST use the separate 12D-only derivative below or exclude `observation.state_deployable_36d`.
 
-## Separate Private 12D-Only Derivative (`clean100-causal12`, NOT Uploaded)
+## 12D-Only Derivative (`clean100-causal12`)
 
 - **Identity & schema mode:** `causal12_only` — auxiliary `observation.state_deployable_36d` removed from Parquet, `meta/info.json`, `meta/stats.json`, and `camera_and_action_contract.json` (`state_36d_status="inapplicable_absent_in_causal12_schema"`, **not** a passed 36D validation). Original `clean100` archive remains unchanged and privately pinned.
 - **Verified payload:** `306` files (`302` byte-identical including all `300` MP4s; `4` metadata/Parquet files updated), `551,321,232` bytes, `82,527` retained rows equal on serialized Arrow IPC record batches (`24f2fa44eeb7311198d396a24fba2d4fb42237046506e16afa5681b890f604ce`).

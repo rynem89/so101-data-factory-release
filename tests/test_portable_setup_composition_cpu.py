@@ -23,7 +23,7 @@ def test_actual_portable_setup_and_guided_composition_gate(tmp_path):
     with pytest.raises(ValueError,match='destination must be a new'):prepare(old,phys,out,True)
     env=dict(os.environ,CUDA_VISIBLE_DEVICES='',PYTHONPATH=str(ROOT/'src'),HF_HUB_OFFLINE='1',TRANSFORMERS_OFFLINE='1',PYTHONDONTWRITEBYTECODE='1')
     def call(*args):return subprocess.run([sys.executable,str(ROOT/'scripts/so101_factory.py'),*args,'--json'],cwd=ROOT,env=env,capture_output=True,text=True,check=False)
-    bundle=tmp_path/'plans'; p=call('plan','--config',str(ROOT/'configs/factory/internal_diagnostics/cube_stack_n1.yaml'),'--count','1','--seed-base','1007520','--out-dir',str(bundle));assert p.returncode==0,p.stderr
+    bundle=tmp_path/'plans'; p=call('plan','--config',str(ROOT/'configs/factory/examples/bimanual_cube_sort_n1.yaml'),'--count','1','--seed-base','1007520','--out-dir',str(bundle));assert p.returncode==0,p.stderr
     common=['stage1-bridge','--bundle-dir',str(bundle),'--task','cube_stack_v1','--profile','canonical_n1','--require-dual-assets','--robot-usd-path',str(out/'source_physx_native_hulls_GEOMETRY_ONLY.usd')]
     p=call(*common,'--analytical-usd-path',actual['analytical_usd_path'],'--analytical-manifest-path',actual['analytical_manifest_path'],'--analytical-manifest-sha256',actual['analytical_manifest_sha256']);assert p.returncode==0,p.stderr
     d=json.loads(p.stdout);assert d['live_dispatch_ready'] is True and d['dual_asset_calibration_verified'] is True and d['dual_asset_calibration_proof']['exact_joint_parity'] is True
