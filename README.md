@@ -134,13 +134,23 @@ python scripts/factory.py evaluate --task handover --model cosmos --split locked
 - **`RW1650 + retreat` (Primary, SIM):** Complete pickup, lift, mid-air handover, basket settle, and 3 s resting + both arms home within **82.5 s** (`1,650` steps); slip logged, all hard guards active (`3.35 Nm` torque, forbidden/distractor contacts, camera clearance, drop).
 - **`Strict1050` (Secondary, SIM):** Same full task + 3 s home dwell within **52.5 s** (`1,050` steps); slip `>5 mm` or `>10°` fails strict.
 
-| Policy (Frozen EMA) | `RW1650 + retreat` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | Training Exposure (Sample Efficiency) | Updates |
+| Policy (Frozen EMA) | `RW1650 + retreat` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | Training Exposure (Sample Efficiency) | Policy Latency (`mean / p95`, vs `400 ms`) |
 |---|---:|---:|---:|---:|
-| **Cosmos3-Edge R32 EMA** | **29/40 (72.5%)** | **28/40 (70.0%)** | **`~256K` draws (`3.37` passes)** | 32,000 |
-| **Diffusion 28K EMA** | **28/40 (70.0%)** (17/11) | **28/40 (70.0%)** (17/11) | **`1.792M` draws (`~22` passes)** | 28,000 |
-| **ACT Adaptive v2 EMA** | **20/40 (50.0%)** (8/12) | **18/40 (45.0%)** (7/11) | **`1.792M` draws (`~22.5` passes)** | 18,667 |
+| **Cosmos3-Edge R32 EMA** | **29/40 (72.5%)** (17/12) | **28/40 (70.0%)** (17/11) | **`~256K` draws (`3.37` passes)** | `648.97 / 776.32 ms` (`1.62×`) |
+| **Diffusion 28K EMA** | **28/40 (70.0%)** (17/11) | **28/40 (70.0%)** (17/11) | **`1.792M` draws (`~22` passes)** | **`56.51 / 63.60 ms`** (**`0.14×` RT**) |
+| **ACT Adaptive v2 EMA** | **20/40 (50.0%)** (8/12) | **18/40 (45.0%)** (7/11) | **`1.792M` draws (`~22.5` passes)** | **`21.50 / 22.03 ms`** (**`0.05×` RT**) |
 
-*Simulation only — not a physical-robot benchmark. Training exposure and checkpoint selection differ across policies.*
+*Simulation only — not a physical-robot benchmark. Training exposure and checkpoint selection differ across policies. Policy-only latency measured on RTX 5090 at `H=8` (`400 ms` chunk budget); see [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#policy-only-latency--smoothness-rtx-5090-4-shared-seeds) for smoothness/jerk.*
+
+### Verified Passing Closed-Loop Eval Previews (`locked40`, `Strict` + `RW+retreat`)
+
+| Cosmos3-Edge R32 (Nominal `5002`) | Cosmos3-Edge R32 (Random `5100`) | Diffusion H32 (Nominal `5001`) |
+|---|---|---|
+| ![Cosmos seed 5002 pass](assets/media/eval/cosmos_seed5002_nom.gif) | ![Cosmos seed 5100 pass](assets/media/eval/cosmos_seed5100_rand.gif) | ![Diffusion seed 5001 pass](assets/media/eval/diffusion_seed5001_nom.gif) |
+
+| Diffusion H32 (Random `5100`) | ACT Adaptive v2 (Random `5100`) | ACT Adaptive v2 (Random `5101`) |
+|---|---|---|
+| ![Diffusion seed 5100 pass](assets/media/eval/diffusion_seed5100_rand.gif) | ![ACT seed 5100 pass](assets/media/eval/act_seed5100_rand.gif) | ![ACT seed 5101 pass](assets/media/eval/act_seed5101_rand.gif) |
 
 ---
 

@@ -136,6 +136,28 @@ python scripts/factory.py evaluate --task handover --model cosmos --split locked
 
 ---
 
+## Policy-Only Latency & Smoothness (RTX 5090, 4 Shared Seeds)
+
+Measured across shared `locked40` seeds (`5001, 5002, 5100, 5101`) at `20 Hz` control / `H=8` execution (`400 ms` chunk budget). **Policy-only** inference timings — zero simulator generation throughput metrics.
+
+| Policy (Frozen EMA) | Precision | Latency `mean / p50 / p95 ms` | Ratio vs `400 ms` | Acc `L2 mean / p95` (`rad/s²`) | Jerk `L2 mean / p95` (`rad/s³`) | Chunk Jump `boundary / within` (`ratio`) |
+|---|---|---:|---:|---:|---:|---:|
+| **Cosmos3-Edge R32** | `bfloat16` | `648.97 / 618.13 / 776.32` | `1.62× / 1.55× / 1.94×` | `8.20 / 12.99` | `295.51 / 459.39` | `0.0325 / 0.0305` (`1.066×`) |
+| **Diffusion H32** | `bfloat16` | **`56.51 / 52.11 / 63.60`** | **`0.14× / 0.13× / 0.16×`** (RT) | `5.85 / 12.88` | `205.30 / 425.98` | `0.0375 / 0.0301` (`1.246×`) |
+| **ACT Adaptive v2** | `float32` | **`21.50 / 20.66 / 22.03`** | **`0.05× / 0.05× / 0.06×`** (RT) | `5.45 / 25.10` | `195.82 / 897.72` | `0.0490 / 0.0261` (`1.877×`) |
+
+### Verified Passing Eval Previews (`Strict` + `RW+retreat`)
+
+| Cosmos3-Edge R32 (Nom `5002`) | Cosmos3-Edge R32 (Rand `5100`) | Diffusion H32 (Nom `5001`) |
+|---|---|---|
+| ![Cosmos seed 5002 pass](../assets/media/eval/cosmos_seed5002_nom.gif) | ![Cosmos seed 5100 pass](../assets/media/eval/cosmos_seed5100_rand.gif) | ![Diffusion seed 5001 pass](../assets/media/eval/diffusion_seed5001_nom.gif) |
+
+| Diffusion H32 (Rand `5100`) | ACT Adaptive v2 (Rand `5100`) | ACT Adaptive v2 (Rand `5101`) |
+|---|---|---|
+| ![Diffusion seed 5100 pass](../assets/media/eval/diffusion_seed5100_rand.gif) | ![ACT seed 5100 pass](../assets/media/eval/act_seed5100_rand.gif) | ![ACT seed 5101 pass](../assets/media/eval/act_seed5101_rand.gif) |
+
+---
+
 ## Hugging Face Datasets & Model Repositories
 
 | Artifact | Hugging Face Repo | Local Card | Role |

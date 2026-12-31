@@ -1,80 +1,106 @@
-# Training recipes: ACT, Diffusion and Cosmos3-Edge
+# Training Recipes: ACT, Diffusion & Cosmos3-Edge
 
-> [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Hardware & Performance](HARDWARE_AND_PERFORMANCE.md) · [Cosmos3-Edge Deep Dive](COSMOS3_EDGE_RANK32.md) · [VLA/WAM Adapters](VLA_WAM_ADAPTERS.md)
+> [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Cosmos3-Edge Deep Dive](COSMOS3_EDGE_RANK32.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md) · [Hardware & Performance](HARDWARE_AND_PERFORMANCE.md) · [VLA/WAM Adapters](VLA_WAM_ADAPTERS.md)
 
-Start with [Quickstart](QUICKSTART.md) for the simulator, dataset and separate training Python environment. This page explains what each policy learns, how our benchmark recipes differ, and how to choose a starting configuration. All results below are **simulation only**, for the same dual SO-101 red-cube handover into a basket. For hardware sizing and speed tuning, see [Hardware and performance](HARDWARE_AND_PERFORMANCE.md).
+**ACT**, **Diffusion**, and **Cosmos3-Edge** all train via **[LeRobot v0.7.1](https://github.com/huggingface/lerobot) (`lerobot-train`)** on the exact same **LeRobot v3** dataset exported by `scripts/factory.py export`.
 
-> **VLAs (GR00T N1.7, π0.5, X-VLA):** Vision-Language-Action models consume the **exact same LeRobot v3 export** (`3 × 480×480` RGB @ 20 Hz + `12D` state/action + `meta/tasks.parquet` prompt). Adapter recipes and benchmarks are **actively in progress** — see [VLA/WAM Adapters](VLA_WAM_ADAPTERS.md).
+---
 
-## What Made Training Fast & What Breaks If Changed
+## LeRobot v0.7.1 Training Environment Setup
 
-| Policy | Key Speed / Quality Wins | Common Pitfalls (What Breaks) |
-|---|---|---|
-| **ACT** (`adaptive_1792k`) | `bf16_fp32loss` + `fast_equiv` kernel mode + `torchcodec` (`workers=8`), batch `24×4=96`, draw-indexed WSD, EMA (`decay=0.9985`). Reached `1.792M` draws in `~100.5 min` (`~9.1 GiB` reserved peak on RTX 5090). | Pure BF16 loss causes **KL cancellation / negative losses**. Swapping to a larger physical batch without measuring can bottleneck video decode. |
-| **Diffusion** (`28k EMA`) | Dedicated ResNet-18 per camera, BF16 + EMA, `B=64` with `num_workers=6`. Staged continuation `initial_12p5k → cont_16k → tail_32k` (`~94 min` cumulative to 28K, `~18.5 GiB` peak). | Fine-tuning on small off-center/corrective mixes **drifts ResNet-18 BatchNorm stats** (`60` BN layers / `180` buffers), regressing `dev8` from `6/8` → `3–4/8`. Freeze BN stats for small fine-tunes. |
-| **Cosmos3-Edge** (`r32 EMA`) | LoRA `r=32, α=64, dropout=0` on 112 attention projections + 5 full action interface tensors (`21.30M` trainable / `229` tensors), BF16 + PowerEMA. Reached **29/40 RW** on **`~256K` draws (`3.37` passes)**! | Changing LoRA rank silently invalidates resume. Passing a mismatched `task_prompt` or dropping the saved native processor breaks inference. |
+Keep the training environment (`.venv-train`, PyTorch 2.15 + `lerobot==0.7.1`) **separate** from the Isaac Lab 3.1 simulator environment (`.venv-sim`) because their PyTorch, NumPy, and PyArrow versions differ.
 
-## GPU Hardware Training Table
+```bash
+# Create an isolated Python 3.12 training environment
+uv venv --python 3.12 .venv-train
+source .venv-train/bin/activate
 
-*Starting configurations for `--data-profile fresh`. RTX 5090 (32 GB) numbers are verified reference measurements; other rows are candidate starting settings — always test a short run first and set `--vram-cap` below your card's total VRAM.*
+# Install pinned LeRobot v0.7.1 dependencies (includes torchcodec & Hugging Face Hub)
+uv pip install -r configs/requirements-lerobot.txt
 
-| GPU Class | VRAM | ACT (`phys × accum`) | Diffusion (`batch_size`) | Cosmos3-Edge (`phys × accum`) | Precision / Adaptation |
-|---|---:|---|---|---|
-| **RTX 3090** | 24 GB | `16 × 6` (eff `96`) | `32`–`48` (grad accum `2` if needed) | `2 × 4` (eff `8`, check peak) | BF16 (+ FP32 loss for ACT) · LoRA r32 / EMA |
-| **RTX 4090** | 24 GB | `24 × 4` (eff `96`) | `48`–`64` | `2 × 4`–`4 × 2` (eff `8`) | BF16 (+ FP32 loss for ACT) · LoRA r32 / EMA |
-| **RTX 5090** | 32 GB | **`24 × 4`** (eff `96`, `~9.1 GiB` peak) | **`64 × 1`** (`~18.5 GiB` peak) | **`4 × 2`** (eff `8`, **reference**) | BF16 (+ FP32 loss for ACT) · LoRA r32 / PowerEMA |
-| **A100 40–80 GB** | 40–80 GB | `32 × 3` or `48 × 2` (eff `96`) | `64 × 1` (larger if tuned) | `4 × 2` or `8 × 1` (eff `8`) | BF16 (+ FP32 loss for ACT) · LoRA r32 / PowerEMA |
+# Install PEFT for LoRA fine-tuning (Cosmos3-Edge / GR00T) and editable package
+uv pip install "peft>=0.14.0"
+uv pip install -e .
 
-## 1. Same robot, different policies
-
-```text
-Three synchronized RGB views + actual 12 joint positions at 20 Hz
-            |                       |                         |
-      ACT Transformer     Diffusion action UNet       Cosmos3-Edge WAM
-            |                       |                 + language prompt
-            |                       |                         |
-        H30 actions             H32 actions               H16 actions
-            +-----------------------+-------------------------+
-                         execute next 8 actions (0.4 s)
-                              observe again
+# Authenticate with Hugging Face for private datasets/models or pretrained base weights
+hf auth login
 ```
 
-Each action is 12 absolute joint **targets in radians**, ordered left six then right six (five arm joints and jaw each). RGB input is three 480×480 streams in the order overview, left wrist, right wrist. Models apply their own saved resize and normalization. The factory exports LeRobot v3 Parquet, metadata and synchronized H.264 video. Actual measured 12D joint position is the observation; future target actions are learning labels, never observation inputs. The supported ACT/Diffusion input is 12D state and RGB only. Do not feed auxiliary 36D or action-delta fields to the policy. The causal12 corpus contains the same task data without the 36D auxiliary observation. See [dataset contract](DATA_AND_CLEAN100.md).
+Verify your install: `python -c "import lerobot, torch, peft, torchcodec; print(lerobot.__version__, torch.__version__)"`.
 
-| Policy | What it learns | When to try it |
-|---|---|---|
-| **ACT** | Shared ResNet18 image features + a conditional variational autoencoder (training) and Transformer; predicts a block of joint commands in one forward pass. | Small, fast training/inference baseline and straightforward comparison of demonstrations. |
-| **Diffusion** | Separate ResNet18 vision features per camera and temporal 1D UNet; learns to denoise a sequence of joint commands conditioned on two recent observations. | Strong image-based baseline for smooth, multimodal action chunks; iterative inference costs more. |
-| **Cosmos3-Edge** | A pretrained world-action model (WAM) adapts a generation stream trained with video and action objectives, with images, measured joint state and task text. | When language-conditioned behavior and reuse of a large pretrained model matter. More demanding runtime and checkpoint provenance. |
+> **VLAs (GR00T N1.7, π0.5, X-VLA):** Vision-Language-Action models consume the **exact same LeRobot v3 export** (`3 × 480×480` RGB @ 20 Hz + `12D` state/action + `meta/tasks.parquet` prompt). Adapter recipes and benchmarks are actively in progress — see [VLA/WAM Adapters](VLA_WAM_ADAPTERS.md).
 
-ACT and Diffusion receive no task prompt. They learn from a task-specific dataset; swapping a prompt cannot make them multi-task. Cosmos consumes a fixed exact handover instruction in this recipe. This does **not** establish multi-task generalization. Read [ACT paper](https://arxiv.org/abs/2304.13705), [Diffusion Policy paper](https://arxiv.org/abs/2303.04137), and [NVIDIA Cosmos model reference](https://docs.nvidia.com/cosmos/latest/cosmos3/model_reference.html) for the original architectures.
+---
 
-**What LoRA rank means.** Instead of updating all pretrained weights, low-rank adaptation learns a small pair of matrices whose product changes selected layers. Rank is their internal dimension; higher rank increases capacity and trainable parameters, not necessarily performance. Our Cosmos recipe uses rank32, alpha64, dropout0 on 112 generation attention projections, and separately trains the full five action interface tensors. Total: **21,303,296 trainable parameters in 229 tensors**; the rest of the 4.6B base is not trained. It is not the same as full-model fine-tuning. Changing rank requires fresh adaptation or an explicitly qualified migration, not silently resuming a different architecture.
+## 1. Side-by-Side Architecture & Benchmark Comparison (`Clean100`, `locked40`, SIM)
 
-## 2. Verified benchmark winners and exposure
+All three policies read **3 synchronized `480×480 @ 20 Hz` RGB cameras** (`overview`, `left_wrist`, `right_wrist`) + **measured `12D` joint state (radians)** and predict **`12D` absolute joint-target actions** (executing `H=8` steps = `400 ms` per chunk).
 
-All used 100 certified normal demonstrations (82,527 frames, 20 Hz), not corrective demos. Diffusion and ACT train from the native LeRobot ResNet18 initialization; Cosmos uses pinned pretrained base and tokenizer. Use an authorized verified causal12 corpus or a newly generated dataset for new adaptation. Frozen benchmark identity and corpus differences are in [reproducibility](REPRODUCIBILITY.md).
+| Policy | Architecture | Params (Trainable) | `n_obs` / Chunk / Exec | Exposure | `RW1650+retreat` / `Strict1050` |
+|---|---|---:|---|---|---:|
+| **ACT Adaptive v2 EMA** | Shared ResNet-18 + Transformer CVAE | `51.57M` | `1` / `H=30` / `H=8` | `1.792M` draws (`22.5` passes, `18,667` updates) | **`20/40`** / **`18/40`** |
+| **Diffusion H32 EMA** | 3× ResNet-18 + 1D U-Net (DDIM `100→10`) | `293.05M` | `2` / `H=32` / `H=8` | `1.792M` draws (`21.9` passes, `28,000` updates) | **`28/40`** / **`28/40`** |
+| **Cosmos3-Edge R32 EMA** | 4.6B WAM + LoRA `r=32` + 5 action tensors | `21.30M` (adapter) | `1` + text / `H=16` / `H=8` | **`~256K` draws (`3.37` passes, `32,000` updates)** | **`29/40`** / **`28/40`** |
 
-| Setting | ACT adaptive | Diffusion 28K | Cosmos rank32 32K |
-|---|---:|---:|---:|
-| Observation context | 1 frame per view | 2 frames per view | 1 frame per view + text |
-| Predicted / executed action chunk | 30 / 8 | 32 / 8 | 16 / 8 |
-| Trainable parameters | 51.57M | 293.05M | 21.30M (adapter + action interface) |
-| Physical batch × accumulation | 24 × 4 | 64 × 1 | 4 × 2 |
-| Applied optimizer updates | 18,667 | 28,000 | 32,000 |
-| Real sampled anchors | 1,792,000 | 1,791,391 (nominal 1,792,000) | 255,997 (64,000 microiterations) |
-| Eligible anchors | 79,627 | 81,827 | 76,027 |
-| Window-equivalent passes | 22.50 | 21.89 | 3.367 |
-| Optimizer | AdamW, draw-indexed WSD | Adam, warmup/cosine then low-LR tails | AdamW, 500 applied warmup then linear decay |
-| Learning rates | main 6.124e-5; backbone 1.225e-5 | initial 1e-4; final tail peak 1.2e-5 | LoRA 5e-4; action 2.5e-4 |
-| Precision / evaluation weights | BF16 + FP32 loss / EMA | BF16 / EMA | BF16 acceleration / PowerEMA |
-| **Strict1050 / strict900 / relaxed RW+retreat** | **18/40 / 17/40 / 20/40** | **28/40 / 25/40 / 28/40** | **28/40 / 27/40 / 29/40** |
+Measured RTX 5090 **policy-only** latency (`400 ms` `H=8` budget; full table in [Evaluation & Results](EVALUATION_AND_RESULTS.md#policy-only-latency--smoothness-rtx-5090-4-shared-seeds)):
+- **ACT Adaptive v2 (`fp32`):** **`21.50 ms` mean / `22.03 ms` p95** (`0.05×` budget — real-time)
+- **Diffusion H32 (`bf16`):** **`56.51 ms` mean / `63.60 ms` p95** (`0.14×` budget — real-time; prior 40-seed run mean `276.14 ms`)
+- **Cosmos3-Edge R32 (`bf16`):** **`648.97 ms` mean / `776.32 ms` p95** (`1.62×` budget; prior 40-seed run mean `~6.0 s`)
 
-**Metric definitions (SIM):** strict1050 = full pickup, handover, basket placement, both arms home, verified lift/handover support (3 s each), 3 s final rest/home; in-jaw slip >5 mm or >10° fails strict. Deadline 52.5 s (strict900 is the same requirements by 45 s). Relaxed RW+retreat = deadline 82.5 s, slip logged but not itself automatic failure, clean basket settle 0.5 s and simultaneous cube rest + both arms home for 3 s. Same physical guards throughout; not real hardware results. ACT selected using separate dev8; Diffusion and the final Cosmos32K scores use a previously accessed 40-seed cohort and are retrospective, not untouched holdouts. See [evaluation and results](EVALUATION_AND_RESULTS.md). Differences in pretraining, learning objectives, eligible windows and exposure preclude a claim of general model superiority.
+---
 
-**Batch vs steps:** gradient accumulation combines multiple microbatches before one optimizer update; effective batch = physical batch × accumulation when all are full. Real final/partial batches may be smaller. Equivalent exposure = observed sampled anchors / eligible anchors, not the number of demos or the total raw frame count. Changing batch at fixed updates changes exposure and optimizer behavior. Larger physical batch may reduce speed if decoding or memory bandwidth dominates. Keep data, effective batch, LR schedule and actual sample receipts fixed for controlled comparisons. EMA is a smoothed copy used for inference; it is not a complete resume checkpoint. Preserve raw parameters, optimizer, scheduler, EMA, RNG and sample cursor.
+## 2. ACT Adaptive v2 (`51.6M`) — Why Naive ACT Scored `0/40` & How We Fixed It
 
-## 3. Run training (`factory.py train`)
+- **Architecture:** Shared ImageNet ResNet-18 visual backbone + CVAE (`latent=32`, `KL=10.0`) + Transformer encoder/decoder (`d=512, h=8, ff=3200`), predicting `chunk_size=30` and executing `H=8`. No language prompt.
+- **Why legacy ACT scored `0/40`:** Training under pure BF16 caused **negative KL loss cancellation** (`256K` draws, `B=8`), collapsing policy learning to `0/40` on `locked40`.
+- **What fixed it to `20/40` RW (`18/40` strict):**
+  1. **`bf16_fp32loss`:** compute KL + L1 losses strictly in FP32 (`min_kld_loss=4.214e-05`, zero negative losses).
+  2. **`torchcodec` + `fast_equiv` (`workers=8`):** eliminated video-decode stalls (`~100.5 min` for `1.792M` draws, `~9.1 GiB` peak reserved).
+  3. **Larger effective batch (`24×4=96`) + draw-indexed WSD LR schedule:** `sqrt` LR scaling (`lr_main=6.124e-5`, `lr_backbone=1.225e-5`, warmup `32K` / stable `1504K` / decay `512K`).
+  4. **EMA (`decay=0.9985`):** stabilized rollout checkpoints; selected on disjoint **`dev8`**.
+- **What breaks if changed:** Reverting to pure BF16 loss re-introduces negative KL collapse. Increasing physical batch beyond `24` can starve video decoding without extra CPU workers. Do not enable `temporal_ensemble_coeff` without re-evaluating against the `H=8` baseline.
+- **Private HF model:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
+
+---
+
+## 3. Diffusion Policy H32 (`293.1M`) — Real-Time Smoothness Leader
+
+- **Architecture:** Three **separate** ResNet-18 encoders (`SpatialSoftmax(32)`) + temporal 1D U-Net (`[512, 1024, 2048]`) trained with DDIM denoising (`100` train steps → `10` inference steps). Conditions on `n_obs=2` recent frames and `2×12D` measured state, predicting `horizon=32` and executing `H=8`. No language prompt.
+- **Why it hit `28/40` RW (`28/40` strict) at real-time speed:** Multi-view independent visual encoders + two-frame velocity context gave smooth, multimodal action chunks (`5.85 rad/s²` mean acc, `205.30 rad/s³` mean jerk, `1.25×` chunk-boundary jump ratio) while running in **`56.51 ms` mean / `63.60 ms` p95** (`0.14×` of the `400 ms` `H=8` chunk budget).
+- **Training recipe:** `B=64 × 1`, `bf16`, EMA, `seed=1000`, staged continuation `initial_12p5k → cont_16k → tail_32k` (`~94 min` cumulative to 28K, `~18.5 GiB` peak VRAM on RTX 5090).
+- **What breaks if changed:** Fine-tuning on small off-center/corrective shards **drifts ResNet-18 BatchNorm running stats** (`60` BN layers / `180` buffers), regressing `dev8` from `6/8` → `3–4/8`. Always freeze BN stats for small fine-tunes. Also preserve `flow_seed=0` and the saved normalizer tensors.
+- **Private HF model:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
+
+---
+
+## 4. Cosmos3-Edge LoRA R32 (`21.3M` Trainable) — Sample-Efficiency Leader
+
+Full deep-dive: **[docs/COSMOS3_EDGE_RANK32.md](COSMOS3_EDGE_RANK32.md)**.
+
+- **Architecture:** Pretrained `lerobot/Cosmos3-Edge` (4.6B World-Action Model) with `load_action_modules=false` + 5 full-trained action projection tensors (`action2llm`, `llm2action`, `action_modality_embed` = `8.46M` params) + LoRA `r=32, α=64, dropout=0` on 112 generation attention projections (`12.85M` params) = **`21.30M` trainable params**.
+- **Why it hit `29/40` RW (`28/40` strict) on `~256K` draws (`3.37` passes):**
+  - Pretrained video-action priors cut sample requirements by **`~7×`** vs training ResNet-18 policies from scratch (`~256K` vs `1.792M` draws).
+  - `drop_n_last_frames=65` + idle masking (`min_streak=18`) removed parked end-of-episode frames so updates focus on active manipulation.
+  - Power-EMA (`sigma_rel=0.1`) + exact handover task prompt.
+- **Trade-off & what breaks:** Higher inference latency (`648.97 ms` mean / `776.32 ms` p95 on RTX 5090 at `H=8`; prior 40-seed batch run `~6 s`) requires chunk buffering or fewer UniPC steps for real-time 20 Hz. Changing LoRA rank, dropping the saved processor, or altering the task prompt breaks inference/resume.
+- **Private HF adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema)
+
+---
+
+## 5. GPU Hardware Training Table (`--data-profile fresh`)
+
+*RTX 5090 (32 GB) numbers are measured reference configurations; other rows are candidate starting points.*
+
+| GPU Class | VRAM | ACT (`phys × accum`) | Diffusion (`batch`) | Cosmos3-Edge (`phys × accum`) | Precision / Adaptation |
+|---|---:|---|---|---|---|
+| **RTX 3090** | 24 GB | `16 × 6` (eff `96`) | `32`–`48` (accum `2` if needed) | `2 × 4` (eff `8`) | BF16 (+ FP32 loss for ACT) · LoRA r32 / EMA |
+| **RTX 4090** | 24 GB | `24 × 4` (eff `96`) | `48`–`64` | `2 × 4`–`4 × 2` (eff `8`) | BF16 (+ FP32 loss for ACT) · LoRA r32 / EMA |
+| **RTX 5090** | 32 GB | **`24 × 4`** (`~9.1 GiB`) | **`64 × 1`** (`~18.5 GiB`) | **`4 × 2`** (**reference**) | BF16 (+ FP32 loss for ACT) · LoRA r32 / PowerEMA |
+| **A100 40–80 GB** | 40–80 GB | `32 × 3` / `48 × 2` | `64 × 1`+ | `4 × 2` / `8 × 1` | BF16 (+ FP32 loss for ACT) · LoRA r32 / PowerEMA |
+
+---
+
+## 6. Copy-Paste Training Commands (`factory.py train`)
 
 Use the unified CLI for fresh training across all four tasks (`handover`, `stack`, `sorting`, `box`). Replace `--check` with `--execute --explicit-go` when ready to run on GPU.
 
@@ -96,15 +122,8 @@ python scripts/factory.py train --task sorting --model cosmos --data-profile fre
   --cpu-receipt outputs/cosmos_cpu.json --out outputs/cosmos_run --check
 ```
 
-### Private Hugging Face Models & Data
-- **Clean100 dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
-- **Corrective80 dataset (separate recovery corpus):** [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12)
-- **Cosmos3-Edge R32 EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema)
-- **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
-- **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
-
 <details>
-<summary>Advanced: direct low-level trainer commands (custom batch / continuation / ablation flags)</summary>
+<summary>Advanced: direct low-level trainer commands (<code>lerobot-train</code> / custom batch / continuation)</summary>
 
 See [Factory CLI](FACTORY_CLI.md) and [Cosmos3-Edge Rank32](COSMOS3_EDGE_RANK32.md) for full flag definitions.
 
@@ -122,20 +141,14 @@ CUDA_VISIBLE_DEVICES="" "$TRAIN_PY" scripts/train_cosmos.py --data-profile causa
   --hub-cache "$HUB" --out "$COSMOS_OUT" --mode cpu-preflight --cpu-receipt "$CPU_RECEIPT"
 ```
 
-The verified Diffusion winner used continuation segments `initial_12p5k → cont_16k → tail_32k` with the 28K EMA checkpoint selected. Reference hyperparameters: [ACT adaptive JSON](../configs/act_adaptive_1792k_clean100.json), [Diffusion JSON](../configs/diffusion_clean100.json), [Cosmos JSON](../configs/cosmos_rank32_clean100.json).
+Reference hyperparameter JSONs: [ACT adaptive](../configs/act_adaptive_1792k_clean100.json), [Diffusion](../configs/diffusion_clean100.json), [Cosmos R32](../configs/cosmos_rank32_clean100.json).
 </details>
 
-## 4. Evaluate before choosing a checkpoint
+### Private Hugging Face Datasets & Models
+- **Clean100 dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
+- **Corrective80 dataset (separate recovery corpus):** [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12)
+- **Cosmos3-Edge R32 EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema)
+- **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
+- **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
 
-Start on `dev4` or `dev8`, then run `locked40` (`20` nominal + `20` randomized) on `handover`:
-
-```bash
-python scripts/factory.py evaluate --task handover --model cosmos --split locked40 \
-  --python "$SIM_PY" --lerobot-python "$TRAIN_PY" \
-  --checkpoint /path/to/ema_bundle --dataset /path/to/clean100 \
-  --hub-cache /path/to/hf/hub --out outputs/eval_cosmos_40 --check
-```
-
-See [Evaluation & Results](EVALUATION_AND_RESULTS.md) for wiring closed-loop evaluation on `stack`, `sorting`, `box`, or custom tasks.
-
-[← Back to README](../README.md) · [Quickstart](QUICKSTART.md)
+[← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md)

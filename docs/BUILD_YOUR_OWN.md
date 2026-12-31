@@ -125,7 +125,7 @@ python3 scripts/so101_factory.py export-adapter --adapter groot_n17_v21_vla --da
 python3 scripts/so101_factory.py export-adapter --adapter cosmos3_wam_contract --dataset-dir <lerobot_v3_dir> --out-dir <fresh_cosmos3_contract> --view-size 256x256
 ```
 
-Follow the [native Stage 1 and Stage 2 task workflow](TASKS_AND_DEMO_WORKFLOW.md#3-physically-certify-one-demonstration-gpu-simulation) for the full dual-asset and receipt flags. For approved same-color sorting, use its [source-specific supported relay guide](SUPPORTED_COLOR_RELAY.md), not the historical position-based `bimanual_cube_sort_v1` compatibility API.
+Follow the [native Stage 1 and Stage 2 task workflow](TASKS_AND_DEMO_WORKFLOW.md#handover) for the full dual-asset and receipt flags. For approved same-color sorting, use its [source-specific supported relay guide](SUPPORTED_COLOR_RELAY.md), not the historical position-based `bimanual_cube_sort_v1` compatibility API.
 
 ### Authoring a Second Task & Expert Template
 

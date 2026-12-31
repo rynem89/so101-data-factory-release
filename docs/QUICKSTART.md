@@ -19,6 +19,19 @@ export PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES="" HF_HUB_OFFLINE=1 TRANSFORME
 python scripts/so101_factory.py doctor && python scripts/factory.py list
 ```
 
+## Install LeRobot v0.7.1 Training Environment
+
+**ACT**, **Diffusion**, and **Cosmos3-Edge** all train via **[LeRobot v0.7.1](https://github.com/huggingface/lerobot) (`lerobot-train`)** on the exact same LeRobot v3 export from Step 4. Create a separate `.venv-train` virtualenv (isolated from Isaac Lab 3.1's PyTorch/NumPy/PyArrow pins):
+
+```bash
+uv venv --python 3.12 .venv-train && source .venv-train/bin/activate
+uv pip install -r configs/requirements-lerobot.txt
+uv pip install "peft>=0.14.0" && uv pip install -e .
+hf auth login   # needed for private HF repos or pretrained base weights
+```
+
+Verify: `python -c "import lerobot, torch, peft, torchcodec; print(lerobot.__version__, torch.__version__)"`.
+
 ---
 
 ## Step 1 — Inspect Environment (`view`)
