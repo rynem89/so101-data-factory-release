@@ -7,6 +7,7 @@
 **SmolVLA** (`lerobot/smolvla_base`, SmolVLM2-500M backbone + `~100M` trainable Flow-Matching Action Expert) delivers the **best real-time VLA balance** on `handover` (`Clean100`, `locked40`, simulation only): **`26/40` `RW1650+retreat` (`25/40` `Strict1050`)** at **`89.89 ms` mean / `89.10 ms` p50** (`0.22×` of the `400 ms` `H=8` budget) and only **`14,490 MiB` peak VRAM**.
 
 - **Base model:** [`lerobot/smolvla_base`](https://huggingface.co/lerobot/smolvla_base)
+- **Private Hugging Face model:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)
 - **Dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - **Training environment:** [LeRobot v0.7.1 setup](../TRAINING_RECIPES.md#lerobot-v071-training-environment-setup) (`lerobot==0.7.1`, separate `.venv-train`)
 - **Verified result JSON:** [`results/smolvla_clean100_verified.json`](../../results/smolvla_clean100_verified.json)
@@ -67,5 +68,21 @@ lerobot-train \
 | **SmolVLA 32K EMA (best)** | `512K` (`6.20×`) | **26/40 (65.0%)** | **25/40 (62.5%)** | `24/40` | `16/20 · 10/20` | **`89.89 / 89.10 ms`** (`0.22×` RT) | **`14,490 MiB`** |
 | SmolVLA 48K EMA | `768K` (`9.31×`) | `23/40 (57.5%)` | `22/40 (55.0%)` | `22/40` | `14/20 · 9/20` | `90.95 / 89.78 ms` | `14,970 MiB` |
 | SmolVLA 16K EMA | `256K` (`3.10×`) | `13/40 (32.5%)` | `11/40 (27.5%)` | `11/40` | `11/20 · 2/20` | `90.21 / 89.36 ms` | `14,493 MiB` |
+
+## Verified Passing Eval Previews & 4-Seed Telemetry
+
+| Nominal — Seed `5002` (`Strict + RW+retreat`) | Randomized — Seed `5101` (`Strict + RW+retreat`) |
+|---|---|
+| ![SmolVLA seed 5002 pass](../../assets/media/eval/smolvla_seed5002_nom.gif) | ![SmolVLA seed 5101 pass](../../assets/media/eval/smolvla_seed5101_rand.gif) |
+
+Policy-only inference latency and executed-trajectory smoothness on single RTX 5090 (`20 Hz`, `H=8` = `400 ms` budget, `bfloat16`, zero simulator throughput metrics):
+
+| Metric | Value | Notes |
+|---|---|---|
+| Full `locked40` latency (`mean / p50`) | **`89.89 / 89.10 ms`** | **`0.22×` RT** of `400 ms` chunk budget |
+| 4-seed preview latency (`mean / p50 / p95`) | **`94.28 / 92.51 / 98.52 ms`** | `n=286` calls (`max=353.52 ms`; `0.24× / 0.23× / 0.25×` RT) |
+| Joint acceleration (`L2 mean / p95`) | **`13.11 / 23.08 rad/s²`** | Measured across 4 shared seeds (`5001, 5002, 5100, 5101`) |
+| Joint jerk (`L2 mean / p95`) | **`473.20 / 814.92 rad/s³`** | Measured across 4 shared seeds (`5001, 5002, 5100, 5101`) |
+| Chunk-boundary vs within-chunk jump (`L2 rad`) | **`0.0450 vs 0.0371 rad`** (`1.213×`) | `t % 8 == 0` vs `t % 8 != 0` |
 
 > ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →

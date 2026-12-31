@@ -64,9 +64,19 @@
         "policy_telemetry": {
           "mean_ms": 89.89,
           "p50_ms": 89.1,
+          "p95_ms": 98.52,
           "chunk_budget_ms": 400.0,
           "precision": "bfloat16",
-          "scope": "policy_only_locked40"
+          "scope": "policy_only_locked40",
+          "preview_4seed_mean_ms": 94.28,
+          "preview_4seed_p50_ms": 92.51,
+          "preview_4seed_p95_ms": 98.52,
+          "acc_l2_mean": 13.1085,
+          "acc_l2_p95": 23.0776,
+          "jerk_l2_mean": 473.2005,
+          "jerk_l2_p95": 814.9188,
+          "boundary_to_within_ratio": 1.213,
+          "smoothness_scope": "preview_4seed_5001_5002_5100_5101"
         },
         "rw_retreat": {
           "passed": 26,
@@ -1506,6 +1516,6 @@
     "train_cmd": "lerobot-train --policy.path=$SMOLVLA_BASE --policy.n_action_steps=8 --policy.chunk_size=50 --dataset.root=$DATA --rename_map='{\"observation.images.overview\":\"observation.images.camera1\",\"observation.images.left_wrist\":\"observation.images.camera2\",\"observation.images.right_wrist\":\"observation.images.camera3\"}' --batch_size=16 --steps=48000 --accelerator.mixed_precision=bf16 --ema.type=power --ema.sigma_rel=0.1 --output_dir=outputs/smolvla_48k",
     "eval_cmd": "python scripts/eval_closed_loop.py --policy-type diffusion --checkpoint-dir $CKPT --split locked40 --record-videos failed --output-dir outputs/eval_smolvla_40 --plan-only",
     "recipe_doc": "docs/recipes/smolvla.md",
-    "hf_repo": "https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12"
+    "hf_repo": "https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema"
   }
 }

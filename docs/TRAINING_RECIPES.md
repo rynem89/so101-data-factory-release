@@ -76,6 +76,7 @@ For **SmolVLA** and **X-VLA** direct `lerobot-train` commands (including `camera
 - **Corrective80 dataset (separate recovery corpus):** [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12)
 - **Cosmos3-Edge R32 EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema)
 - **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
+- **SmolVLA 32K EMA:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)
 - **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
 
 [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Eval Studio v3](EVAL_STUDIO.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md)

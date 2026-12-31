@@ -146,6 +146,7 @@ def run_audit(root: Path | None = None) -> dict[str, Any]:
             "https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12",
             "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",
             "https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema",
+            "https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema",
             "https://huggingface.co/rynem8/so101-newton-act-clean100-ema",
         }
         import re as _re
