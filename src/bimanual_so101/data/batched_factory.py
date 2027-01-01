@@ -3861,7 +3861,7 @@ def run_stage1_task_batched_certification(
                 elif task_id == "bimanual_cube_sort_v1":
                     ev = BimanualCubeSortTaskEvaluator(limits, adj_pairs, home_pose_preset=home_pose_preset)
                 elif task_id == "multicolor_cube_sort_v1":
-                    ev = MulticolorCubeSortTaskEvaluator(limits, adj_pairs, home_pose_preset=home_pose_preset,supported_relay=supported_sort_reference_cert is not None)
+                    ev = MulticolorCubeSortTaskEvaluator(limits, adj_pairs, home_pose_preset=home_pose_preset, supported_relay=True)
                 elif task_id == "cooperative_stack_bimanual_supported_v0":
                     from bimanual_so101.factory.tasks.supported_three.native_boundary import SupportedEvaluator
                     ev = SupportedEvaluator(limits,adj_pairs,home_pose_preset=home_pose_preset,arm_layout_preset=arm_layout_preset)

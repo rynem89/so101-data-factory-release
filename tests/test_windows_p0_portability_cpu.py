@@ -325,7 +325,7 @@ def test_p03_windows_gpu_conflict_telemetry_fails_closed() -> None:
     )
     eng = gpu_guard._parse_windows_gpu_engine_counters(sample_counters)
     assert eng[501] == {"3d": 1.5, "copy": 0.2}
-    assert "compute" in eng[602] and "cuda" in eng[703]
+    assert "compute_0" in eng[602] and "cuda" in eng[703]
 
     na_gfx = {"pid": 501, "process_name": "C:\\Program Files\\App\\WebView2.exe", "used_memory_mib": None}
     na_prot = {"pid": 501, "process_name": "[Insufficient Permissions]", "used_memory_mib": None}

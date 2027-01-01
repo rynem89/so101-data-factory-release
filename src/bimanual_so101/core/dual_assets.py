@@ -25,6 +25,7 @@ MANIFEST_SHA: str = "01a2d0f0bf552e93f1dbbcad39bd7084b7d9bcb884ea4894dd1a7357999
 PORTABLE_ANALYTICAL_SHA: str = "7b87484c1fb307fc19beffbd3b8e61cb997c6fba12e6bac99d36b01fdeff386b"
 PORTABLE_CAMERA_SOURCE_SHA: str = "a36fbfe73a34d9db423c625eb905a380dfccd8ea51aee9cc50431fa722cc76a8"
 PORTABLE_MANIFEST_SCHEMA: str = "canonical_portable_analytical_manifest_v1"
+PINNED_PORTABLE_MANIFEST_SHA256: str = "046c19d7bc02dd9cd42b9e7db681fbdfbe3a9a225906f8e2e817195e39176d69"
 CANONICAL_TCP_POSITION_GRIPPER_M: tuple[float, float, float] = (0.014100000381469786, 0.0, -0.09)
 SCHEMA: str = "canonical_dual_asset_contract_v1"
 
@@ -95,6 +96,23 @@ def build_portable_analytical_manifest_payload(*, lineage: str = "portable_relat
         "semantic_dependency_digest": _semantic_rel_digest(table),
         "sha256": dict(sorted(table.items())),
     }
+
+
+def write_canonical_portable_manifest(
+    path: str | Path,
+    *,
+    expected_sha256: str = PINNED_PORTABLE_MANIFEST_SHA256,
+) -> str:
+    """Write ``portable_manifest.json`` with canonical UTF-8 LF bytes and verify pinned SHA-256."""
+    dst = Path(path)
+    raw = (json.dumps(build_portable_analytical_manifest_payload(), indent=2) + "\n").encode("utf-8")
+    dst.write_bytes(raw)
+    actual = sha(dst)
+    _need(
+        actual == expected_sha256,
+        f"portable_manifest.json SHA mismatch against producer-pinned digest: {actual} != {expected_sha256}",
+    )
+    return actual
 
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 _JOINT_PARITY_ATTRS: tuple[str, ...] = (

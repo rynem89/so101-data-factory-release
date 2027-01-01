@@ -194,9 +194,9 @@ def test_wddm_mixed_cg_live_module_and_compositor_classification() -> None:
         driver_total_vram_mib=500.0,
         max_idle_vram_mib=2048.0,
     )
-    assert len(out_deny) == 1 and out_deny[0]["classification"] == "blocked_mixed_process_access_denied_unverified"
+    assert len(out_deny) == 1 and out_deny[0]["classification"] == "blocked_mixed_process_access_denied_non_protected_path"
 
-    # (e) verified %SystemRoot%\System32\dwm.exe with access_denied & zero compute/cuda counters -> ADMITTED
+    # (e) verified %SystemRoot%\System32\dwm.exe with access_denied + valid Authenticode + zero compute/cuda counters -> ADMITTED
     with mock.patch.dict(os.environ, {"SystemRoot": r"C:\Windows"}, clear=False):
         cg_dwm = [{"pid": 15, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "dwm.exe"}]
         out_dwm = gpu_guard._classify_windows_wddm_typed_processes(
@@ -204,23 +204,31 @@ def test_wddm_mixed_cg_live_module_and_compositor_classification() -> None:
             gpu_engines={15: {"3d": 0.2}},
             module_inspector_fn=lambda _pid: ("access_denied", []),
             process_path_fn=lambda _pid: r"C:\Windows\System32\dwm.exe",
+            authenticode_fn=lambda _p: (True, "CN=Microsoft Windows, O=Microsoft Corporation"),
             driver_total_vram_mib=600.0,
             max_idle_vram_mib=2048.0,
         )
         assert out_dwm == []
 
-    # (f) Default live path on os.name == "nt" invokes _query_windows_gpu_engine_usage & _query_windows_process_modules
-    #     automatically without injecting them!
+    # (f) Default live path on os.name == "nt" invokes _query_windows_target_adapter_luid,
+    #     _query_windows_gpu_engine_usage(target_luid=...) & _query_windows_process_modules automatically!
     xml_live = """<?xml version="1.0" ?>
 <nvidia_smi_log><gpu id="0">
+  <product_name>NVIDIA GeForce RTX 4070 Laptop GPU</product_name>
   <fb_memory_usage><used>700 MiB</used></fb_memory_usage>
   <processes><process_info><pid>16</pid><type>C+G</type><process_name>app.exe</process_name><used_memory>N/A</used_memory></process_info></processes>
 </gpu></nvidia_smi_log>"""
-    called = {"eng": 0, "mod": 0, "nvml": 0}
+    called = {"eng": 0, "mod": 0, "nvml": 0, "luid": 0}
 
-    def _fake_eng():
+    def _fake_luid(**kw):
+        called["luid"] += 1
+        assert kw.get("target_product_name") == "NVIDIA GeForce RTX 4070 Laptop GPU"
+        return "luid_0x00000000_0x0000AAAA"
+
+    def _fake_eng(*, target_luid=None):
         called["eng"] += 1
-        return {16: {"3d": 0.5}}
+        assert target_luid == "luid_0x00000000_0x0000AAAA"
+        return {16: {"3d": 0.5, "legacyoverlay": 0.0, "ofa_0": 0.0}}
 
     def _fake_mod(pid: int):
         called["mod"] += 1
@@ -235,6 +243,7 @@ def test_wddm_mixed_cg_live_module_and_compositor_classification() -> None:
         mock.patch.object(os, "name", "nt"),
         mock.patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": "0"}, clear=False),
         mock.patch.object(gpu_guard, "_query_nvml_adapter_processes", side_effect=_fake_nvml),
+        mock.patch.object(gpu_guard, "_query_windows_target_adapter_luid", side_effect=_fake_luid),
         mock.patch.object(gpu_guard, "_query_windows_gpu_engine_usage", side_effect=_fake_eng),
         mock.patch.object(gpu_guard, "_query_windows_process_modules", side_effect=_fake_mod),
         mock.patch.object(
@@ -247,17 +256,176 @@ def test_wddm_mixed_cg_live_module_and_compositor_classification() -> None:
         guard_live = gpu_guard.enforce_live_gpu_guards(execute=True, explicit_go=True, device="cuda:0")
     assert res_live == []
     assert guard_live["allowed"] is True and guard_live["conflicts_found"] == 0
-    assert called == {"eng": 2, "mod": 2, "nvml": 2}
+    assert called == {"eng": 2, "mod": 2, "nvml": 2, "luid": 2}
 
-    # Verify target_luid counter filtering isolates RTX adapter from iGPU
+    # Verify target_luid counter filtering isolates RTX adapter from iGPU & preserves underscore suffixes
     counters = "\n".join(
         [
             r"\\host\gpu engine(pid_20_luid_0x00000000_0x0000aaaa_phys_0_eng_0_engtype_3D)\utilization percentage=1.0",
-            r"\\host\gpu engine(pid_20_luid_0x00000000_0x0000bbbb_phys_0_eng_0_engtype_Cuda)\utilization percentage=99.0",
+            r"\\host\gpu engine(pid_20_luid_0x00000000_0x0000aaaa_phys_0_eng_1_engtype_OFA_0)\utilization percentage=0.0",
+            r"\\host\gpu engine(pid_20_luid_0x00000000_0x0000aaaa_phys_0_eng_2_engtype_LegacyOverlay)\utilization percentage=0.0",
+            r"\\host\gpu engine(pid_20_luid_0x00000000_0x0000bbbb_phys_0_eng_0_engtype_Compute_0)\utilization percentage=99.0",
         ]
     )
-    only_a = gpu_guard._parse_windows_gpu_engine_counters(counters, target_luid="luid_0x00000000_0x0000aaaa")
-    assert only_a == {20: {"3d": 1.0}}
+    only_a = gpu_guard._parse_windows_gpu_engine_counters(counters, target_luid="luid_0x00000000_0x0000AAAA")
+    assert only_a == {20: {"3d": 1.0, "ofa_0": 0.0, "legacyoverlay": 0.0}}
+
+
+def test_wddm_legacyoverlay_ofa_luid_isolation_authenticode_and_invariants() -> None:
+    # 1. legacyoverlay + ofa + ofa_0 accepted; compute_0/cuda/unknown rejected
+    assert gpu_guard._is_windows_known_non_compute_engine("legacyoverlay") is True
+    assert gpu_guard._is_windows_known_non_compute_engine("OFA") is True
+    assert gpu_guard._is_windows_known_non_compute_engine("OFA_0") is True
+    assert gpu_guard._is_windows_known_non_compute_engine("copy_1") is True
+    assert gpu_guard._is_windows_known_non_compute_engine("compute") is False
+    assert gpu_guard._is_windows_known_non_compute_engine("compute_0") is False
+    assert gpu_guard._is_windows_known_non_compute_engine("cuda") is False
+    assert gpu_guard._is_windows_known_non_compute_engine("ofa_weird") is False
+    assert gpu_guard._is_windows_known_non_compute_engine("mystery") is False
+
+    # 2. Multi-LUID isolation: iGPU 3d does NOT satisfy RTX LUID presence -> BLOCKED!
+    raw_multi = "\n".join(
+        [
+            r"pid_30_luid_0x00000000_0x00001111_phys_0_eng_0_engtype_3D=2.5",  # iGPU
+            r"pid_31_luid_0x00000000_0x00002222_phys_0_eng_0_engtype_Compute_0=0.0",  # RTX compute
+            r"pid_32_luid_0x00000000_0x00002222_phys_0_eng_0_engtype_LegacyOverlay=0.0",  # RTX non-compute
+            r"pid_32_luid_0x00000000_0x00002222_phys_0_eng_1_engtype_OFA_0=0.0",  # RTX OFA
+        ]
+    )
+    rtx_eng = gpu_guard._parse_windows_gpu_engine_counters(raw_multi, target_luid="luid_0x00000000_0x00002222")
+    assert rtx_eng == {31: {"compute_0": 0.0}, 32: {"legacyoverlay": 0.0, "ofa_0": 0.0}}
+    cg_multi = [
+        {"pid": 30, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "igpu_only.exe"},
+        {"pid": 31, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "rtx_comp.exe"},
+        {"pid": 32, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "overlay.exe"},
+    ]
+    res_multi = gpu_guard._classify_windows_wddm_typed_processes(
+        cg_multi,
+        gpu_engines=rtx_eng,
+        module_inspector_fn=lambda _pid: ("ok", ["kernel32.dll", "d3d11.dll"]),
+        driver_total_vram_mib=800.0,
+        max_idle_vram_mib=2048.0,
+    )
+    by_pid = {r["pid"]: r["classification"] for r in res_multi}
+    assert by_pid == {
+        30: "blocked_mixed_process_missing_target_luid_engines",
+        31: "blocked_compute_or_cuda_engine",
+    }
+
+    # 3. Missing driver_total_vram_mib (None) MUST block C+G fail-closed!
+    res_novram = gpu_guard._classify_windows_wddm_typed_processes(
+        [{"pid": 32, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "overlay.exe"}],
+        gpu_engines=rtx_eng,
+        module_inspector_fn=lambda _pid: ("ok", ["kernel32.dll"]),
+        driver_total_vram_mib=None,
+        max_idle_vram_mib=2048.0,
+    )
+    assert len(res_novram) == 1 and res_novram[0]["classification"] == "blocked_mixed_process_unknown_device_vram"
+
+    # 4. Authenticode + protected path checks for access_denied C+G processes
+    with mock.patch.dict(os.environ, {"SystemRoot": r"C:\Windows", "ProgramFiles": r"C:\Program Files"}, clear=False):
+        dwm_path = r"C:\Windows\System32\dwm.exe"
+        intel_path = r"C:\Windows\System32\DriverStore\FileRepository\igcc_dch\IntelGraphicsSoftware.exe"
+        user_path = r"C:\Users\bob\Downloads\dwm.exe"
+
+        # Signed OS dwm.exe with target-LUID non-compute engines -> ADMITTED
+        assert gpu_guard._classify_windows_wddm_typed_processes(
+            [{"pid": 40, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "dwm.exe"}],
+            gpu_engines={40: {"3d": 0.1, "legacyoverlay": 0.0}},
+            module_inspector_fn=lambda _pid: ("access_denied", []),
+            process_path_fn=lambda _pid: dwm_path,
+            authenticode_fn=lambda _p: (True, "CN=Microsoft Windows, O=Microsoft Corporation"),
+            driver_total_vram_mib=600.0,
+            max_idle_vram_mib=2048.0,
+        ) == []
+
+        # Signed Intel DriverStore overlay with target-LUID non-compute engines -> ADMITTED
+        assert gpu_guard._classify_windows_wddm_typed_processes(
+            [{"pid": 41, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "IntelGraphicsSoftware.exe"}],
+            gpu_engines={41: {"legacyoverlay": 0.0, "ofa_0": 0.0}},
+            module_inspector_fn=lambda _pid: ("access_denied", []),
+            process_path_fn=lambda _pid: intel_path,
+            authenticode_fn=lambda _p: (True, "CN=Intel Corporation, O=Intel Corporation"),
+            driver_total_vram_mib=600.0,
+            max_idle_vram_mib=2048.0,
+        ) == []
+
+        # Signed OS binary with MISSING target-LUID engines -> BLOCKED
+        miss_eng = gpu_guard._classify_windows_wddm_typed_processes(
+            [{"pid": 42, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "dwm.exe"}],
+            gpu_engines={99: {"3d": 0.1}},
+            module_inspector_fn=lambda _pid: ("access_denied", []),
+            process_path_fn=lambda _pid: dwm_path,
+            authenticode_fn=lambda _p: (True, "CN=Microsoft Windows"),
+            driver_total_vram_mib=600.0,
+            max_idle_vram_mib=2048.0,
+        )
+        assert miss_eng[0]["classification"] == "blocked_mixed_process_missing_target_luid_engines"
+
+        # Unsigned binary in System32 -> BLOCKED
+        unsig = gpu_guard._classify_windows_wddm_typed_processes(
+            [{"pid": 43, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "dwm.exe"}],
+            gpu_engines={43: {"3d": 0.1}},
+            module_inspector_fn=lambda _pid: ("access_denied", []),
+            process_path_fn=lambda _pid: dwm_path,
+            authenticode_fn=lambda _p: (False, "winverifytrust_status=0x800B0100"),
+            driver_total_vram_mib=600.0,
+            max_idle_vram_mib=2048.0,
+        )
+        assert unsig[0]["classification"] == "blocked_mixed_process_access_denied_unsigned_or_untrusted"
+
+        # Signed binary from unknown vendor -> BLOCKED
+        bad_vendor = gpu_guard._classify_windows_wddm_typed_processes(
+            [{"pid": 44, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "overlay.exe"}],
+            gpu_engines={44: {"3d": 0.1}},
+            module_inspector_fn=lambda _pid: ("access_denied", []),
+            process_path_fn=lambda _pid: dwm_path,
+            authenticode_fn=lambda _p: (False, "untrusted_signer:CN=Random Co"),
+            driver_total_vram_mib=600.0,
+            max_idle_vram_mib=2048.0,
+        )
+        assert bad_vendor[0]["classification"] == "blocked_mixed_process_access_denied_unsigned_or_untrusted"
+
+        # Access-denied binary outside protected directories -> BLOCKED
+        outside = gpu_guard._classify_windows_wddm_typed_processes(
+            [{"pid": 45, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "dwm.exe"}],
+            gpu_engines={45: {"3d": 0.1}},
+            module_inspector_fn=lambda _pid: ("access_denied", []),
+            process_path_fn=lambda _pid: user_path,
+            authenticode_fn=lambda _p: (True, "CN=Microsoft Windows"),
+            driver_total_vram_mib=600.0,
+            max_idle_vram_mib=2048.0,
+        )
+        assert outside[0]["classification"] == "blocked_mixed_process_access_denied_non_protected_path"
+
+    # 5. Live Windows path with failed target LUID resolution -> FAIL-CLOSED RuntimeError!
+    xml_live = """<?xml version="1.0" ?>
+<nvidia_smi_log><gpu id="0">
+  <fb_memory_usage><used>500 MiB</used></fb_memory_usage>
+  <processes><process_info><pid>50</pid><type>C+G</type><process_name>app.exe</process_name><used_memory>N/A</used_memory></process_info></processes>
+</gpu></nvidia_smi_log>"""
+    with (
+        mock.patch.object(os, "name", "nt"),
+        mock.patch.object(gpu_guard, "_query_nvml_adapter_processes", return_value=None),
+        mock.patch.object(gpu_guard, "_query_windows_target_adapter_luid", return_value=None),
+        mock.patch.object(
+            gpu_guard.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess(["nvidia-smi", "-q", "-x"], 0, xml_live, ""),
+        ),
+    ):
+        with pytest.raises(RuntimeError, match="AdapterLuid"):
+            gpu_guard._query_windows_gpu_conflicts()
+
+    # 6. Type C with [N/A] memory and 3d-only engine -> ALWAYS BLOCKED
+    c_res = gpu_guard._classify_windows_wddm_typed_processes(
+        [{"pid": 60, "process_type": "C", "per_process_vram_mib": None, "process_name": "python.exe"}],
+        gpu_engines={60: {"3d": 0.1}},
+        module_inspector_fn=lambda _pid: ("ok", ["kernel32.dll"]),
+        driver_total_vram_mib=400.0,
+        max_idle_vram_mib=2048.0,
+    )
+    assert len(c_res) == 1 and c_res[0]["classification"] == "blocked_compute_or_mixed_process_na_vram"
 
 
 def test_prepare_portable_dual_assets_bootstrap_box_source_and_ref_parsing(tmp_path: Path) -> None:
@@ -471,6 +639,44 @@ def test_prepare_portable_dual_assets_verify_bundle_detects_tamper(tmp_path: Pat
             revision="deadbeef",
             download_fn=_fake_download,
         )
+
+
+def test_canonical_lf_portable_manifest_and_crlf_rejection(tmp_path: Path) -> None:
+    if str(SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+    import prepare_portable_dual_assets as ppda
+    from bimanual_so101.core import dual_assets as da
+
+    ma = tmp_path / "camera_equipped/portable_manifest.json"
+    ma.parent.mkdir(parents=True)
+    digest = da.write_canonical_portable_manifest(ma)
+    raw = ma.read_bytes()
+    assert b"\r\n" not in raw
+    assert digest == da.PINNED_PORTABLE_MANIFEST_SHA256 == ppda.PINNED_PORTABLE_MANIFEST_SHA256
+
+    # CRLF-corrupted copy has identical JSON semantics but MUST be rejected by producer-pinned SHA!
+    (tmp_path / "source_physx_native_hulls_GEOMETRY_ONLY.usd").write_bytes(b"phys")
+    (tmp_path / "camera_equipped/robotstudio_camera.usda").write_bytes(b"an")
+    ma.write_bytes(raw.replace(b"\n", b"\r\n"))
+    with pytest.raises(ValueError, match="producer-pinned"):
+        ppda.verify_portable_bundle(tmp_path)
+
+
+def test_handled_box_source_bundle_accepts_sanitized_manifest_and_rejects_drift(tmp_path: Path) -> None:
+    from bimanual_so101.factory.handled_box.bundle import MANIFEST_SANITIZED, PINS_SANITIZED, SourceBundle
+
+    # Confirm sanitized hashes match pinned box manifest digest in prepare_portable_dual_assets
+    if str(SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+    import prepare_portable_dual_assets as ppda
+
+    mp = tmp_path / "manifest.json"
+    mp.write_bytes((json.dumps(MANIFEST_SANITIZED, indent=2) + "\n").encode("utf-8"))
+    assert hashlib.sha256(mp.read_bytes()).hexdigest() == ppda.PINNED_BOX_MANIFEST_SHA256
+    assert set(PINS_SANITIZED) == set(MANIFEST_SANITIZED["files"])
+    # Missing files under sanitized manifest must still fail closed!
+    with pytest.raises(RuntimeError, match="source bundle file drift"):
+        SourceBundle.load(tmp_path)
 
 
 # --- P0-7: Guarded laptop_8gb train CLI for ACT & SmolVLA + Diffusion HOLD ---

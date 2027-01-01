@@ -53,14 +53,14 @@ python3 scripts/prepare_robot_assets.py --verify-bundle "$SO101_ASSET_ROOT"
 ```
 
 ### Option B — Opt-In Verified Asset Pack Bootstrap (Pinned Private Review Repo)
-No automatic download ever occurs. `--bootstrap-hf` downloads `portable_dual_assets/` from the pinned private Hugging Face asset pack **`rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf`** into a fresh directory and immediately verifies all 21 dependencies against the producer-pinned digest (`046c19d7...`):
+No automatic download ever occurs. `--bootstrap-hf` downloads `portable_dual_assets/` from the pinned private Hugging Face asset pack **`rynem8/so101-newton-assets@2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316`** into a fresh directory and immediately verifies all 21 dependencies against the producer-pinned digest (`046c19d7...`):
 ```bash
 python3 scripts/prepare_portable_dual_assets.py \
-  --bootstrap-hf rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf \
+  --bootstrap-hf rynem8/so101-newton-assets@2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316 \
   --out-dir "$SO101_ASSET_ROOT"
 # Optional `box` task source bundle (52.48 MiB, 15 files):
 python3 scripts/prepare_portable_dual_assets.py \
-  --bootstrap-box-source rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf \
+  --bootstrap-box-source rynem8/so101-newton-assets@2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316 \
   --out-dir "$SO101_BOX_SOURCE"
 ```
 

@@ -58,17 +58,18 @@ def prepare(source_root, physical, out, apply=False):
         p.chmod(0o600); need(da.sha(p)==expected,f'copied dependency mismatch: {rel}')
     ph=dst/'source_physx_native_hulls_GEOMETRY_ONLY.usd'; shutil.copyfile(phys,ph); ph.chmod(0o600)
     an=dst/'camera_equipped/robotstudio_camera.usda'; ma=dst/'camera_equipped/portable_manifest.json'
-    ma.write_text(json.dumps(da.build_portable_analytical_manifest_payload(),indent=2)+'\n',encoding='utf-8'); ma.chmod(0o600)
-    msh=da.sha(ma); c=da.build_asset_contract(ph,an,ma,msh); _, proof=da.make_calibrated_model(c,ph)
+    msh=da.write_canonical_portable_manifest(ma, expected_sha256=PINNED_PORTABLE_MANIFEST_SHA256); ma.chmod(0o600)
+    c=da.build_asset_contract(ph,an,ma,msh); _, proof=da.make_calibrated_model(c,ph)
     need(da.sha(phys)==da.PHYSICAL_SHA and all(da.sha(src/k)==v for k,v in rows.items()), 'source input changed during preparation')
     result.update(status='CPU_PORTABLE_COMPOSITION_PASS_NOT_PHYSICAL',local_copy_performed=True,physical_usd_path=str(ph),analytical_usd_path=str(an),analytical_manifest_path=str(ma),analytical_manifest_sha256=msh,dual_asset_contract_digest=da.dual_asset_contract_digest(c),calibration_proof=proof,original_inputs_unchanged=True)
-    rp=dst/'portable_preparation_receipt.json';rp.write_text(json.dumps(result,indent=2)+'\n');rp.chmod(0o600)
+    rp=dst/'portable_preparation_receipt.json';rp.write_bytes((json.dumps(result,indent=2)+'\n').encode('utf-8'));rp.chmod(0o600)
     return result
 
-PINNED_PORTABLE_MANIFEST_SHA256 = "046c19d7bc02dd9cd42b9e7db681fbdfbe3a9a225906f8e2e817195e39176d69"
-PINNED_BOX_MANIFEST_SHA256 = "138493ef88f8fd8cffe6b0a7b5fdcaffaacff025ab5195ebecef3dd867fa3ce2"
+PINNED_PORTABLE_MANIFEST_SHA256 = da.PINNED_PORTABLE_MANIFEST_SHA256
+PINNED_BOX_MANIFEST_SHA256 = "6b7de99c9f7e4d74bca1f0741a2fdf32aaa0fcdf1bf45030cbb77ae7903dabca"
+LEGACY_BOX_MANIFEST_SHA256 = "138493ef88f8fd8cffe6b0a7b5fdcaffaacff025ab5195ebecef3dd867fa3ce2"
 DEFAULT_ASSETS_HF_REPO = "rynem8/so101-newton-assets"
-DEFAULT_ASSETS_HF_REVISION = "7855273ea7cc19d68dc7925e7308470b046f70bf"
+DEFAULT_ASSETS_HF_REVISION = "2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316"
 DEFAULT_ASSETS_HF_REF = f"{DEFAULT_ASSETS_HF_REPO}@{DEFAULT_ASSETS_HF_REVISION}"
 
 

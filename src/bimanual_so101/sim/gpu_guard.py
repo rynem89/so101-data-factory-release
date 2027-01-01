@@ -301,14 +301,34 @@ _WINDOWS_KNOWN_GFX_ENGINES: frozenset[str] = frozenset(
         "videodecode",
         "videoencode",
         "videoprocessing",
+        "videocodec",
         "vr",
         "overlay",
+        "legacyoverlay",
+        "ofa",
         "gdi",
         "highpriority3d",
+        "highprioritygraphics",
         "legacympeg",
         "security",
         "graphics",
     }
+)
+_WINDOWS_NUMBERED_GFX_PREFIXES: tuple[str, ...] = (
+    "ofa_",
+    "copy_",
+    "videodecode_",
+    "videoencode_",
+    "videoprocessing_",
+    "videocodec_",
+)
+_WINDOWS_AUTH_VENDOR_TOKENS: tuple[str, ...] = (
+    "microsoft windows",
+    "microsoft corporation",
+    "intel corporation",
+    "intel(r)",
+    "nvidia corporation",
+    "advanced micro devices",
 )
 _WINDOWS_TYPED_COMPUTE_TYPES: frozenset[str] = frozenset({"C", "C+G"})
 _WINDOWS_STRICT_COMPUTE_ONLY_TYPES: frozenset[str] = frozenset({"C"})
@@ -327,6 +347,25 @@ _WINDOWS_DEFAULT_WDDM_IDLE_CAP_MIB: float = 2048.0
 _WIN_JOB_FALLBACK_LOCK = threading.Lock()
 
 
+def _is_windows_known_non_compute_engine(eng: str) -> bool:
+    """Return True strictly for verified fixed-function graphics/media engines.
+
+    Any ``compute*``, ``cuda*``, or unrecognized engine string returns False (fail-closed).
+    Recognizes Microsoft ``LegacyOverlay`` and NVIDIA Optical Flow Accelerator (``OFA``/``OFA_0``).
+    """
+    eng_low = str(eng).strip().lower()
+    if not eng_low:
+        return False
+    if "compute" in eng_low or "cuda" in eng_low:
+        return False
+    if eng_low in _WINDOWS_KNOWN_GFX_ENGINES:
+        return True
+    for pfx in _WINDOWS_NUMBERED_GFX_PREFIXES:
+        if eng_low.startswith(pfx) and eng_low[len(pfx) :].isdigit():
+            return True
+    return False
+
+
 def _is_cuda_dll_name(name: str) -> bool:
     leaf = str(name).replace("\\", "/").rsplit("/", 1)[-1].strip().lower()
     if leaf in _WINDOWS_CUDA_DLL_EXACT:
@@ -334,17 +373,414 @@ def _is_cuda_dll_name(name: str) -> bool:
     return leaf.endswith(".dll") and any(leaf.startswith(pfx) for pfx in _WINDOWS_CUDA_DLL_PREFIXES)
 
 
-def _is_verified_windows_system_compositor_path(path: str | None) -> bool:
-    """Verify strictly that an executable path resides under %SystemRoot%\\System32 or SystemApps."""
+def _is_authoritative_windows_protected_path(path: str | None) -> bool:
+    """Verify strictly that an executable path resides in an authoritative OS/GPU directory.
+
+    Allowed roots:
+    - ``%SystemRoot%\\System32\\`` (including ``DriverStore\\FileRepository\\``)
+    - ``%SystemRoot%\\SystemApps\\``
+    - ``%ProgramFiles%\\WindowsApps\\``
+    - ``%ProgramFiles%\\Intel\\``
+    """
+    import ntpath
+
     if not path or not isinstance(path, str):
         return False
     raw = path.strip()
-    if not raw or ".." in raw.replace("/", "\\").split("\\"):
+    if not raw or raw.startswith("\\\\") or raw.startswith("//"):
         return False
-    norm = raw.replace("/", "\\").lower()
-    sys_root = (os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows").rstrip("\\").lower()
-    allowed_prefixes = (f"{sys_root}\\system32\\", f"{sys_root}\\systemapps\\")
+    if len(raw) < 4 or raw[1] != ":" or not raw[0].isalpha():
+        return False
+    if ".." in raw.replace("/", "\\").split("\\"):
+        return False
+    norm = ntpath.normpath(raw.replace("/", "\\")).lower()
+    if norm.endswith("\\") or not norm.endswith(".exe"):
+        return False
+    sys_root = ntpath.normpath((os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows").replace("/", "\\")).rstrip("\\").lower()
+    prog_files = ntpath.normpath((os.environ.get("ProgramFiles") or r"C:\Program Files").replace("/", "\\")).rstrip("\\").lower()
+    allowed_prefixes = (
+        f"{sys_root}\\system32\\",
+        f"{sys_root}\\systemapps\\",
+        f"{prog_files}\\windowsapps\\",
+        f"{prog_files}\\intel\\",
+    )
     return any(norm.startswith(pfx) for pfx in allowed_prefixes)
+
+
+def _is_verified_windows_system_compositor_path(path: str | None) -> bool:
+    """Backward-compatible wrapper around ``_is_authoritative_windows_protected_path``."""
+    return _is_authoritative_windows_protected_path(path)
+
+
+def _verify_windows_authenticode_vendor(image_path: str) -> tuple[bool, str]:
+    """Verify Windows Authenticode signature AND OS/GPU vendor publisher (fail-closed).
+
+    Uses ``wintrust.dll`` ``WinVerifyTrust`` (``WINTRUST_ACTION_GENERIC_VERIFY_V2``) with
+    ``WTD_REVOKE_NONE`` (no network hangs) and extracts the signer certificate display/RDN
+    subject via ``crypt32.dll``. Never whitelists app filenames.
+    """
+    if os.name != "nt":
+        return False, "not_windows"
+    if not image_path or not isinstance(image_path, str):
+        return False, "empty_path"
+    import ctypes
+    from ctypes import wintypes
+
+    class _GUID(ctypes.Structure):
+        _fields_ = [
+            ("Data1", wintypes.DWORD),
+            ("Data2", wintypes.WORD),
+            ("Data3", wintypes.WORD),
+            ("Data4", ctypes.c_ubyte * 8),
+        ]
+
+    class _WINTRUST_FILE_INFO(ctypes.Structure):
+        _fields_ = [
+            ("cbStruct", wintypes.DWORD),
+            ("pcwszFilePath", wintypes.LPCWSTR),
+            ("hFile", wintypes.HANDLE),
+            ("pgKnownSubject", ctypes.POINTER(_GUID)),
+        ]
+
+    class _WINTRUST_DATA(ctypes.Structure):
+        _fields_ = [
+            ("cbStruct", wintypes.DWORD),
+            ("pPolicyCallbackData", ctypes.c_void_p),
+            ("pSIPClientData", ctypes.c_void_p),
+            ("dwUIChoice", wintypes.DWORD),
+            ("fdwRevocationChecks", wintypes.DWORD),
+            ("dwUnionChoice", wintypes.DWORD),
+            ("pFile", ctypes.POINTER(_WINTRUST_FILE_INFO)),
+            ("dwStateAction", wintypes.DWORD),
+            ("hWVTStateData", wintypes.HANDLE),
+            ("pwszURLReference", wintypes.LPCWSTR),
+            ("dwProvFlags", wintypes.DWORD),
+            ("dwUIContext", wintypes.DWORD),
+            ("pSignatureSettings", ctypes.c_void_p),
+        ]
+
+    try:
+        # WINTRUST_ACTION_GENERIC_VERIFY_V2 = {00AAC56B-CD44-11D0-8CC2-00C04FC295EE}
+        action_guid = _GUID(
+            0x00AAC56B,
+            0xCD44,
+            0x11D0,
+            (ctypes.c_ubyte * 8)(0x8C, 0xC2, 0x00, 0xC0, 0x4F, 0xC2, 0x95, 0xEE),
+        )
+        file_info = _WINTRUST_FILE_INFO()
+        file_info.cbStruct = ctypes.sizeof(_WINTRUST_FILE_INFO)
+        file_info.pcwszFilePath = image_path
+        file_info.hFile = None
+        file_info.pgKnownSubject = None
+
+        wt_data = _WINTRUST_DATA()
+        wt_data.cbStruct = ctypes.sizeof(_WINTRUST_DATA)
+        wt_data.dwUIChoice = 2  # WTD_UI_NONE
+        wt_data.fdwRevocationChecks = 0  # WTD_REVOKE_NONE
+        wt_data.dwUnionChoice = 1  # WTD_CHOICE_FILE
+        wt_data.pFile = ctypes.pointer(file_info)
+        wt_data.dwStateAction = 1  # WTD_STATEACTION_VERIFY
+        wt_data.dwProvFlags = 0x00001000  # WTD_CACHE_ONLY_URL_RETRIEVAL
+
+        wintrust = ctypes.WinDLL("wintrust", use_last_error=True)  # type: ignore[attr-defined]
+        wintrust.WinVerifyTrust.argtypes = [wintypes.HWND, ctypes.POINTER(_GUID), ctypes.c_void_p]
+        wintrust.WinVerifyTrust.restype = ctypes.c_long
+
+        status = int(wintrust.WinVerifyTrust(None, ctypes.byref(action_guid), ctypes.byref(wt_data)))
+        try:
+            if status != 0:
+                return False, f"winverifytrust_status=0x{(status & 0xFFFFFFFF):08X}"
+        finally:
+            wt_data.dwStateAction = 2  # WTD_STATEACTION_CLOSE
+            with contextlib.suppress(Exception):
+                wintrust.WinVerifyTrust(None, ctypes.byref(action_guid), ctypes.byref(wt_data))
+
+        # Extract verified signer certificate subject via crypt32.dll.
+        crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)  # type: ignore[attr-defined]
+        crypt32.CryptQueryObject.argtypes = [
+            wintypes.DWORD,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            ctypes.POINTER(wintypes.DWORD),
+            ctypes.POINTER(wintypes.DWORD),
+            ctypes.POINTER(wintypes.DWORD),
+            ctypes.POINTER(wintypes.HANDLE),
+            ctypes.POINTER(wintypes.HANDLE),
+            ctypes.POINTER(ctypes.c_void_p),
+        ]
+        crypt32.CryptQueryObject.restype = wintypes.BOOL
+        crypt32.CryptMsgGetParam.argtypes = [
+            wintypes.HANDLE,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        crypt32.CryptMsgGetParam.restype = wintypes.BOOL
+        crypt32.CertFindCertificateInStore.argtypes = [
+            wintypes.HANDLE,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+        ]
+        crypt32.CertFindCertificateInStore.restype = ctypes.c_void_p
+        crypt32.CertGetNameStringW.argtypes = [
+            ctypes.c_void_p,
+            wintypes.DWORD,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+            wintypes.LPWSTR,
+            wintypes.DWORD,
+        ]
+        crypt32.CertGetNameStringW.restype = wintypes.DWORD
+        crypt32.CertFreeCertificateContext.argtypes = [ctypes.c_void_p]
+        crypt32.CertFreeCertificateContext.restype = wintypes.BOOL
+        crypt32.CertCloseStore.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        crypt32.CertCloseStore.restype = wintypes.BOOL
+        crypt32.CryptMsgClose.argtypes = [wintypes.HANDLE]
+        crypt32.CryptMsgClose.restype = wintypes.BOOL
+
+        class _CRYPTOAPI_BLOB(ctypes.Structure):
+            _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_ubyte))]
+
+        class _CRYPT_ALGORITHM_IDENTIFIER(ctypes.Structure):
+            _fields_ = [
+                ("pszObjId", ctypes.c_char_p),
+                ("Parameters", _CRYPTOAPI_BLOB),
+            ]
+
+        class _CERT_INFO(ctypes.Structure):
+            _fields_ = [
+                ("dwVersion", wintypes.DWORD),
+                ("SerialNumber", _CRYPTOAPI_BLOB),
+                ("SignatureAlgorithm", _CRYPT_ALGORITHM_IDENTIFIER),
+                ("Issuer", _CRYPTOAPI_BLOB),
+            ]
+
+        encoding = wintypes.DWORD(0)
+        content_type = wintypes.DWORD(0)
+        format_type = wintypes.DWORD(0)
+        h_store = wintypes.HANDLE()
+        h_msg = wintypes.HANDLE()
+        # CERT_QUERY_OBJECT_FILE=1, CONTENT_FLAG_PKCS7_SIGNED_EMBED=0x400, FORMAT_FLAG_BINARY=2
+        ok_q = crypt32.CryptQueryObject(
+            1,
+            ctypes.c_wchar_p(image_path),
+            0x400,
+            2,
+            0,
+            ctypes.byref(encoding),
+            ctypes.byref(content_type),
+            ctypes.byref(format_type),
+            ctypes.byref(h_store),
+            ctypes.byref(h_msg),
+            None,
+        )
+        signer_text = ""
+        if ok_q and h_store and h_msg:
+            try:
+                # CMSG_SIGNER_INFO_PARAM = 6
+                info_sz = wintypes.DWORD(0)
+                if crypt32.CryptMsgGetParam(h_msg, 6, 0, None, ctypes.byref(info_sz)) and info_sz.value > 0:
+                    buf = (ctypes.c_ubyte * info_sz.value)()
+                    if crypt32.CryptMsgGetParam(h_msg, 6, 0, buf, ctypes.byref(info_sz)):
+                        # CMSG_SIGNER_INFO starts with dwVersion, Issuer blob, SerialNumber blob.
+                        class _CMSG_SIGNER_INFO_HEAD(ctypes.Structure):
+                            _fields_ = [
+                                ("dwVersion", wintypes.DWORD),
+                                ("Issuer", _CRYPTOAPI_BLOB),
+                                ("SerialNumber", _CRYPTOAPI_BLOB),
+                            ]
+
+                        si_head = _CMSG_SIGNER_INFO_HEAD.from_buffer(buf)
+                        cert_info = _CERT_INFO()
+                        cert_info.Issuer = si_head.Issuer
+                        cert_info.SerialNumber = si_head.SerialNumber
+                        # CERT_FIND_SUBJECT_CERT = 0x000B0000; X509_ASN_ENCODING|PKCS_7_ASN_ENCODING = 0x10001
+                        p_ctx = crypt32.CertFindCertificateInStore(
+                            h_store,
+                            0x00010001,
+                            0,
+                            0x000B0000,
+                            ctypes.byref(cert_info),
+                            None,
+                        )
+                        if p_ctx:
+                            try:
+                                # CERT_NAME_RDN_TYPE = 2
+                                ch_len = crypt32.CertGetNameStringW(p_ctx, 2, 0, None, None, 0)
+                                if ch_len > 1:
+                                    name_buf = ctypes.create_unicode_buffer(ch_len)
+                                    crypt32.CertGetNameStringW(p_ctx, 2, 0, None, name_buf, ch_len)
+                                    signer_text = name_buf.value.strip()
+                            finally:
+                                crypt32.CertFreeCertificateContext(p_ctx)
+            finally:
+                with contextlib.suppress(Exception):
+                    crypt32.CertCloseStore(h_store, 0)
+                with contextlib.suppress(Exception):
+                    crypt32.CryptMsgClose(h_msg)
+
+        if not signer_text:
+            # Fallback for catalog-signed Windows OS binaries (e.g. dwm.exe) where embedded PKCS7 is absent.
+            try:
+                ps = subprocess.run(
+                    [
+                        "powershell",
+                        "-NoProfile",
+                        "-NonInteractive",
+                        "-Command",
+                        "$s = Get-AuthenticodeSignature -LiteralPath $env:_SO101_SIG_PATH; "
+                        "if ($s.Status -eq 'Valid' -and $s.SignerCertificate) { $s.SignerCertificate.Subject }",
+                    ],
+                    env={**os.environ, "_SO101_SIG_PATH": image_path},
+                    capture_output=True,
+                    text=True,
+                    timeout=8.0,
+                    check=False,
+                )
+                if ps.returncode == 0:
+                    signer_text = (ps.stdout or "").strip()
+            except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+                signer_text = ""
+
+        if not signer_text:
+            return False, "signer_subject_unavailable"
+        low = signer_text.lower()
+        if any(tok in low for tok in _WINDOWS_AUTH_VENDOR_TOKENS):
+            return True, signer_text[:240]
+        return False, f"untrusted_signer:{signer_text[:160]}"
+    except Exception as exc:
+        return False, f"authenticode_error:{type(exc).__name__}"
+
+
+def _query_windows_target_adapter_luid(
+    *,
+    target_product_name: str | None = None,
+    target_gpu_index: int = 0,
+) -> str | None:
+    """Resolve the target NVIDIA (``VendorId=0x10DE``) DXGI ``AdapterLuid`` on Windows.
+
+    Formats strictly as ``luid_0x{HighPart:08X}_0x{LowPart:08X}`` matching Windows PDH
+    ``GPU Engine`` instance names. Cross-checks ``target_product_name`` when multiple
+    NVIDIA hardware adapters are present; returns ``None`` if unresolvable or ambiguous.
+    """
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class _GUID(ctypes.Structure):
+        _fields_ = [
+            ("Data1", wintypes.DWORD),
+            ("Data2", wintypes.WORD),
+            ("Data3", wintypes.WORD),
+            ("Data4", ctypes.c_ubyte * 8),
+        ]
+
+    class _LUID(ctypes.Structure):
+        _fields_ = [
+            ("LowPart", wintypes.DWORD),
+            ("HighPart", wintypes.LONG),
+        ]
+
+    class _DXGI_ADAPTER_DESC1(ctypes.Structure):
+        _fields_ = [
+            ("Description", wintypes.WCHAR * 128),
+            ("VendorId", wintypes.UINT),
+            ("DeviceId", wintypes.UINT),
+            ("SubSysId", wintypes.UINT),
+            ("Revision", wintypes.UINT),
+            ("DedicatedVideoMemory", ctypes.c_size_t),
+            ("DedicatedSystemMemory", ctypes.c_size_t),
+            ("SharedSystemMemory", ctypes.c_size_t),
+            ("AdapterLuid", _LUID),
+            ("Flags", wintypes.UINT),
+        ]
+
+    def _com_release(ptr: ctypes.c_void_p) -> None:
+        if not ptr or not ptr.value:
+            return
+        try:
+            vtbl = ctypes.cast(ptr, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+            release_fn = ctypes.WINFUNCTYPE(wintypes.ULONG, ctypes.c_void_p)(vtbl[2])  # type: ignore[attr-defined]
+            release_fn(ptr)
+        except Exception:
+            pass
+
+    try:
+        dxgi = ctypes.WinDLL("dxgi")  # type: ignore[attr-defined]
+        dxgi.CreateDXGIFactory1.argtypes = [ctypes.POINTER(_GUID), ctypes.POINTER(ctypes.c_void_p)]
+        dxgi.CreateDXGIFactory1.restype = ctypes.c_long
+        # IID_IDXGIFactory1 = {770AAE78-F26F-4DBA-A829-253C83D1B387}
+        iid_factory1 = _GUID(
+            0x770AAE78,
+            0xF26F,
+            0x4DBA,
+            (ctypes.c_ubyte * 8)(0xA8, 0x29, 0x25, 0x3C, 0x83, 0xD1, 0xB3, 0x87),
+        )
+        factory = ctypes.c_void_p()
+        hr = int(dxgi.CreateDXGIFactory1(ctypes.byref(iid_factory1), ctypes.byref(factory)))
+        if hr != 0 or not factory.value:
+            return None
+        try:
+            f_vtbl = ctypes.cast(factory, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+            # IDXGIFactory1::EnumAdapters1 is vtable slot 12.
+            enum_adapters1 = ctypes.WINFUNCTYPE(  # type: ignore[attr-defined]
+                ctypes.c_long,
+                ctypes.c_void_p,
+                wintypes.UINT,
+                ctypes.POINTER(ctypes.c_void_p),
+            )(f_vtbl[12])
+            nvidia_adapters: list[tuple[str, str]] = []
+            idx = 0
+            while True:
+                adapter = ctypes.c_void_p()
+                ehr = int(enum_adapters1(factory, wintypes.UINT(idx), ctypes.byref(adapter)))
+                idx += 1
+                if ehr != 0 or not adapter.value:
+                    break
+                try:
+                    a_vtbl = ctypes.cast(adapter, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+                    # IDXGIAdapter1::GetDesc1 is vtable slot 10.
+                    get_desc1 = ctypes.WINFUNCTYPE(  # type: ignore[attr-defined]
+                        ctypes.c_long,
+                        ctypes.c_void_p,
+                        ctypes.POINTER(_DXGI_ADAPTER_DESC1),
+                    )(a_vtbl[10])
+                    desc = _DXGI_ADAPTER_DESC1()
+                    if int(get_desc1(adapter, ctypes.byref(desc))) != 0:
+                        continue
+                    # Skip software renderers (DXGI_ADAPTER_FLAG_SOFTWARE = 2).
+                    if desc.Flags & 2:
+                        continue
+                    if int(desc.VendorId) == 0x10DE:
+                        high_u32 = int(desc.AdapterLuid.HighPart) & 0xFFFFFFFF
+                        low_u32 = int(desc.AdapterLuid.LowPart) & 0xFFFFFFFF
+                        luid_str = f"luid_0x{high_u32:08X}_0x{low_u32:08X}"
+                        nvidia_adapters.append((luid_str, str(desc.Description).strip()))
+                finally:
+                    _com_release(adapter)
+            if not nvidia_adapters:
+                return None
+            if len(nvidia_adapters) == 1:
+                return nvidia_adapters[0][0]
+            if target_product_name:
+                needle = target_product_name.strip().lower()
+                matches = [lu for lu, nm in nvidia_adapters if needle in nm.lower() or nm.lower() in needle]
+                if len(matches) == 1:
+                    return matches[0]
+            if 0 <= int(target_gpu_index) < len(nvidia_adapters) and not target_product_name:
+                return nvidia_adapters[int(target_gpu_index)][0]
+            return None
+        finally:
+            _com_release(factory)
+    except Exception:
+        return None
 
 
 def _query_windows_process_modules(pid: int) -> tuple[str, list[str]]:
@@ -832,7 +1268,7 @@ def _parse_windows_gpu_engine_counters(
     """
     import re as _re
 
-    pat = _re.compile(r"pid_(\d+)_.*?_engtype_([A-Za-z0-9]+).*?=([0-9eE.+-]+)")
+    pat = _re.compile(r"pid_(\d+)_.*?_engtype_([A-Za-z0-9_]+)(?:[^=]*)=([0-9eE.+-]+)")
     luid_needle = target_luid.strip().lower() if target_luid else None
     result: dict[int, dict[str, float]] = {}
     for raw_line in (stdout or "").splitlines():
@@ -860,8 +1296,13 @@ def _parse_windows_gpu_engine_counters(
 def _query_windows_gpu_engine_usage(
     *,
     runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+    target_luid: str | None = None,
 ) -> dict[int, dict[str, float]] | None:
-    """Query authoritative Windows GPU-Engine performance counters; return None on error."""
+    """Query authoritative Windows GPU-Engine performance counters bound to ``target_luid``.
+
+    Returns ``None`` on command failure so callers fail closed; returns ``{}`` when the query
+    succeeded with zero samples matching ``target_luid`` (causing per-PID presence check to block).
+    """
     if os.name != "nt":
         return None
     ps_cmd = [
@@ -878,8 +1319,7 @@ def _query_windows_gpu_engine_usage(
         return None
     if proc.returncode != 0:
         return None
-    parsed = _parse_windows_gpu_engine_counters(proc.stdout)
-    return parsed if parsed else None
+    return _parse_windows_gpu_engine_counters(proc.stdout, target_luid=target_luid)
 
 
 def _parse_optional_mib(raw_text: str | None) -> float | None:
@@ -928,7 +1368,12 @@ def _parse_nvidia_smi_xml_processes(
         raise RuntimeError("FAIL-CLOSED: nvidia-smi XML contained no <gpu> elements")
     entries: list[dict[str, Any]] = []
     driver_total_vram_mib: float | None = None
+    target_product_name: str | None = None
     for gpu_idx, gpu in enumerate(gpus):
+        if gpu_idx == 0:
+            prod_el = gpu.find("product_name")
+            if prod_el is not None and (prod_el.text or "").strip():
+                target_product_name = (prod_el.text or "").strip()
         fb_used_el = gpu.find("fb_memory_usage/used")
         if fb_used_el is not None:
             parsed_total = _parse_optional_mib(fb_used_el.text)
@@ -1002,6 +1447,7 @@ def _parse_nvidia_smi_xml_processes(
             )
     return {
         "driver_total_vram_mib": driver_total_vram_mib,
+        "target_product_name": target_product_name,
         "pytorch_allocated_mib": None,
         "pytorch_reserved_mib": None,
         "processes": entries,
@@ -1118,6 +1564,7 @@ def _classify_windows_wddm_typed_processes(
     gpu_engines: Mapping[int, Mapping[str, float]] | None = None,
     process_path_fn: Callable[[int], str | None] = _query_windows_process_image_path,
     module_inspector_fn: Callable[[int], tuple[str, Sequence[str]]] | None = None,
+    authenticode_fn: Callable[[str], tuple[bool, str]] | None = None,
     driver_total_vram_mib: float | None = None,
     max_idle_vram_mib: float | None = None,
 ) -> list[dict[str, Any]]:
@@ -1129,15 +1576,17 @@ def _classify_windows_wddm_typed_processes(
     3. Type ``C`` -> **BLOCK** unconditionally (even when ``per_process_vram_mib`` is
        ``None``/``[N/A]`` and even when GPU-Engine compute utilization is ``0%`` or absent).
     4. Type ``C+G`` -> admitted **only** when ALL hold:
-       - device total VRAM is known to be ``<= max_idle_vram_mib`` (when cap is supplied),
-       - per-process compute memory is not explicitly ``> 0.0 MiB``,
-       - target-adapter GPU-Engine counters are present (not ``None``) and contain zero
-         ``compute*``, ``cuda*``, or unknown engine types for that PID, AND
+       - ``driver_total_vram_mib`` is known (not ``None``, finite) and ``<= max_idle_vram_mib``,
+       - target-RTX-LUID GPU-Engine counters are present (not ``None``) AND contain at least one
+         verified non-compute engine for that PID (missing per-PID RTX engines -> **BLOCK**!),
+       - zero ``compute*``, ``cuda*``, or unknown engine types for that PID, AND
        - EITHER Win32 loaded-module inspection returns ``("ok", modules)`` with zero CUDA DLLs
          (``nvcuda*.dll``, ``cudart*``, ``cublas*``, ``cudnn*``, ``nvrtc*``, ``cusolver*``,
          ``cufft*``, ``curand*``, ``cusparse*``), OR returns ``("access_denied", [])`` AND
-         ``QueryFullProcessImageNameW`` verifies the binary lives strictly under
-         ``%SystemRoot%\\System32\\`` or ``%SystemRoot%\\SystemApps\\``.
+         ``QueryFullProcessImageNameW`` verifies an authoritative protected OS/GPU directory
+         (``%SystemRoot%\\System32\\``, ``%SystemRoot%\\SystemApps\\``,
+         ``%ProgramFiles%\\WindowsApps\\``, ``%ProgramFiles%\\Intel\\``) AND Authenticode
+         verification confirms a valid signature from an authoritative OS/GPU display vendor.
        Otherwise -> **BLOCK** fail-closed.
     5. Type ``G`` (absent from ``C`` list) with zero compute/CUDA/unknown engines -> **ALLOWED**
        (device-level VRAM caps still apply separately).
@@ -1150,15 +1599,16 @@ def _classify_windows_wddm_typed_processes(
         and str(e.get("process_type") or "").strip().upper() in _WINDOWS_STRICT_COMPUTE_ONLY_TYPES
     }
     inspector = module_inspector_fn if module_inspector_fn is not None else (_query_windows_process_modules if os.name == "nt" else None)
+    verifier = authenticode_fn if authenticode_fn is not None else (_verify_windows_authenticode_vendor if os.name == "nt" else None)
 
     def _has_bad_engine(pid_val: int) -> str | None:
         if gpu_engines is None or pid_val not in gpu_engines:
             return None
         for eng_name in gpu_engines.get(pid_val, {}):
             eng_low = str(eng_name).strip().lower()
-            if eng_low.startswith("compute") or eng_low.startswith("cuda"):
+            if "compute" in eng_low or "cuda" in eng_low:
                 return "blocked_compute_or_cuda_engine"
-            if eng_low not in _WINDOWS_KNOWN_GFX_ENGINES:
+            if not _is_windows_known_non_compute_engine(eng_low):
                 return "blocked_unknown_engine_type"
         return None
 
@@ -1189,16 +1639,21 @@ def _classify_windows_wddm_typed_processes(
             continue
 
         if ptype == "C+G":
-            if (
-                driver_total_vram_mib is not None
-                and max_idle_vram_mib is not None
-                and float(driver_total_vram_mib) > float(max_idle_vram_mib)
-            ):
+            if driver_total_vram_mib is None or not math.isfinite(float(driver_total_vram_mib)):
+                entry["classification"] = "blocked_mixed_process_unknown_device_vram"
+                conflicts.append(entry)
+                continue
+            if max_idle_vram_mib is not None and float(driver_total_vram_mib) > float(max_idle_vram_mib):
                 entry["classification"] = "blocked_mixed_process_over_idle_cap"
                 conflicts.append(entry)
                 continue
             if gpu_engines is None:
                 entry["classification"] = "blocked_mixed_process_no_engine_counters"
+                conflicts.append(entry)
+                continue
+            pid_eng_map = gpu_engines.get(pid)
+            if not pid_eng_map:
+                entry["classification"] = "blocked_mixed_process_missing_target_luid_engines"
                 conflicts.append(entry)
                 continue
             bad_eng = _has_bad_engine(pid)
@@ -1218,15 +1673,27 @@ def _classify_windows_wddm_typed_processes(
                     entry["cuda_modules"] = loaded_cuda[:8]
                     conflicts.append(entry)
                     continue
-                # Verified non-CUDA WDDM desktop/Direct3D graphics client under idle cap.
+                # Verified non-CUDA WDDM desktop/Direct3D graphics client under idle cap
+                # with positive non-compute engine presence on target RTX LUID.
                 continue
             if mod_status == "access_denied":
                 img_path = process_path_fn(pid)
-                if _is_verified_windows_system_compositor_path(img_path):
-                    # Verified protected %SystemRoot% compositor with zero compute/CUDA counters.
+                if not _is_authoritative_windows_protected_path(img_path):
+                    entry["classification"] = "blocked_mixed_process_access_denied_non_protected_path"
+                    conflicts.append(entry)
                     continue
-                entry["classification"] = "blocked_mixed_process_access_denied_unverified"
-                conflicts.append(entry)
+                if verifier is None:
+                    entry["classification"] = "blocked_mixed_process_access_denied_unverified"
+                    conflicts.append(entry)
+                    continue
+                sig_ok, sig_info = verifier(str(img_path))
+                if not sig_ok:
+                    entry["classification"] = "blocked_mixed_process_access_denied_unsigned_or_untrusted"
+                    entry["authenticode_detail"] = sig_info
+                    conflicts.append(entry)
+                    continue
+                # Verified protected OS/GPU binary + valid Authenticode vendor signature
+                # + positive target-RTX-LUID non-compute engine presence.
                 continue
             entry["classification"] = "blocked_mixed_process_module_scan_failed"
             conflicts.append(entry)
@@ -1290,7 +1757,7 @@ def _classify_windows_wddm_compute_apps(
             entry["classification"] = "active_compute_or_cuda_engine"
             conflicts.append(entry)
             continue
-        has_unknown = any(str(eng).lower() not in _WINDOWS_KNOWN_GFX_ENGINES for eng in pid_engines)
+        has_unknown = any(not _is_windows_known_non_compute_engine(str(eng)) for eng in pid_engines)
         if has_unknown:
             entry["classification"] = "blocked_unknown_engine_type"
             conflicts.append(entry)
@@ -1319,6 +1786,8 @@ def _query_windows_gpu_conflicts(
     process_path_fn: Callable[[int], str | None] = _query_windows_process_image_path,
     nvml_processes_fn: Callable[[], Sequence[Mapping[str, Any]] | None] | None = None,
     module_inspector_fn: Callable[[int], tuple[str, Sequence[str]]] | None = None,
+    authenticode_fn: Callable[[str], tuple[bool, str]] | None = None,
+    target_luid_fn: Callable[[], str | None] | None = None,
     max_idle_vram_mib: float | None = None,
 ) -> list[dict[str, Any]]:
     """Fail-closed Windows GPU conflict scan using authoritative typed NVML / ``nvidia-smi -q -x``."""
@@ -1331,6 +1800,7 @@ def _query_windows_gpu_conflicts(
     # 1. Try authoritative NVML compute+graphics running processes first (real Windows hosts).
     typed_entries: list[dict[str, Any]] | None = None
     driver_total_vram_mib: float | None = None
+    target_product_name: str | None = None
     if nvml_processes_fn is not None:
         nvml_res = nvml_processes_fn()
         typed_entries = [dict(x) for x in nvml_res] if nvml_res is not None else None
@@ -1356,6 +1826,7 @@ def _query_windows_gpu_conflicts(
         parsed_xml = _parse_nvidia_smi_xml_processes(proc.stdout, my_pid=me, parent_pid=pp)
         typed_entries = list(parsed_xml["processes"])
         driver_total_vram_mib = parsed_xml.get("driver_total_vram_mib")
+        target_product_name = parsed_xml.get("target_product_name")
     else:
         for e in typed_entries:
             val = e.get("driver_total_vram_mib")
@@ -1365,12 +1836,22 @@ def _query_windows_gpu_conflicts(
     if not typed_entries:
         return []
 
-    # Wire live GPU-Engine counter inspection on real Windows hosts (never downgrades type C).
+    # Wire target-RTX-LUID-bound live GPU-Engine counter inspection on real Windows hosts
+    # (never merges across laptop iGPU/Basic Render Driver LUIDs; never downgrades type C).
     eng_data: Mapping[int, Mapping[str, float]] | None = None
     if gpu_engine_fn is not None:
         eng_data = gpu_engine_fn()
     elif os.name == "nt" and use_default_runner:
-        eng_data = _query_windows_gpu_engine_usage()
+        resolved_luid = (
+            target_luid_fn()
+            if target_luid_fn is not None
+            else _query_windows_target_adapter_luid(target_product_name=target_product_name)
+        )
+        if not resolved_luid:
+            raise RuntimeError(
+                "FAIL-CLOSED: could not resolve target NVIDIA adapter DXGI AdapterLuid on Windows"
+            )
+        eng_data = _query_windows_gpu_engine_usage(target_luid=resolved_luid)
 
     if driver_total_vram_mib is None and os.name == "nt" and use_default_runner:
         with contextlib.suppress(Exception):
@@ -1381,6 +1862,7 @@ def _query_windows_gpu_conflicts(
         gpu_engines=eng_data,
         process_path_fn=process_path_fn,
         module_inspector_fn=module_inspector_fn,
+        authenticode_fn=authenticode_fn,
         driver_total_vram_mib=driver_total_vram_mib,
         max_idle_vram_mib=eff_idle_cap,
     )

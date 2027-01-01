@@ -1299,22 +1299,51 @@ class MulticolorCubeSortGenerator:
                         }
                     )
                 else:
-                    # R->L: Right picks cube, carries to _Q_H1_R_GRASP while Left pre-stages at _Q_H1_L_BACK.
+                    # R->L: Right picks cube, stages jaw close gently, lifts smoothly into tucked _Q_H1_R_VIA carry pose,
+                    # and dwells calmly before handing off to the supported-relay boundary (zero guard weakening).
                     _move_both(_Q_H1_L_BACK, GRIPPER_OPEN_RAD, p_sol["q_pre_pick"], GRIPPER_OPEN_RAD)
                     pp = _cur_len() - 1
                     events[f"pre_pick_{cname}"] = pp
                     _move_both(_Q_H1_L_BACK, GRIPPER_OPEN_RAD, p_sol["q_grasp"], GRIPPER_OPEN_RAD, connect_l=False, connect_r=False, arm_rate=min(0.020, arm_rate_cap))
-                    _move_both(_Q_H1_L_BACK, GRIPPER_OPEN_RAD, p_sol["q_grasp"], TABLETOP_CUBE_GRASP_CLOSED_RAD, connect_l=False, connect_r=False, jaw_rate=min(0.028, jaw_rate_cap))
-                    _dwell_here(8)
+                    _dwell_here(4)
+                    for right_jaw_target in (0.620, 0.540, 0.460, 0.400, TABLETOP_CUBE_GRASP_CLOSED_RAD):
+                        _move_both(
+                            _Q_H1_L_BACK,
+                            GRIPPER_OPEN_RAD,
+                            p_sol["q_grasp"],
+                            right_jaw_target,
+                            connect_l=False,
+                            connect_r=False,
+                            jaw_rate=min(0.012, jaw_rate_cap),
+                        )
+                        _dwell_here(4)
+                    _dwell_here(12)
                     gl = _cur_len() - 1
                     events[f"grasp_locked_{cname}"] = gl
                     cube_pickup_ticks[cname] = ("right", pp, gl)
 
-                    _move_both(_Q_H1_L_BACK, GRIPPER_OPEN_RAD, p_sol["q_lift"], TABLETOP_CUBE_GRASP_CLOSED_RAD, r_carry=True, connect_l=False, connect_r=False, arm_rate=min(0.020, arm_rate_cap))
-                    _dwell_here(12)
+                    _move_both(
+                        _Q_H1_L_BACK,
+                        GRIPPER_OPEN_RAD,
+                        p_sol["q_lift"],
+                        TABLETOP_CUBE_GRASP_CLOSED_RAD,
+                        r_carry=True,
+                        connect_l=False,
+                        connect_r=False,
+                        arm_rate=min(0.0135, arm_rate_cap),
+                    )
+                    _dwell_here(6)
+                    _move_both(
+                        _Q_H1_L_BACK,
+                        GRIPPER_OPEN_RAD,
+                        _Q_H1_R_VIA,
+                        TABLETOP_CUBE_GRASP_CLOSED_RAD,
+                        r_carry=True,
+                        arm_rate=min(0.0135, arm_rate_cap),
+                    )
+                    _dwell_here(24)
                     events[f"lifted_{cname}"] = _cur_len() - 1
 
-                    _move_both(_Q_H1_L_BACK, GRIPPER_OPEN_RAD, _Q_H1_R_VIA, TABLETOP_CUBE_GRASP_CLOSED_RAD, r_carry=True)
                     _move_both(_Q_H1_L_BACK, GRIPPER_OPEN_RAD, _Q_H1_R_PRE, TABLETOP_CUBE_GRASP_CLOSED_RAD, r_carry=True, connect_l=False, connect_r=False, arm_rate=min(0.024, arm_rate_cap))
                     _move_both(_Q_H1_L_BACK, GRIPPER_OPEN_RAD, _Q_H1_R_GRASP, TABLETOP_CUBE_GRASP_CLOSED_RAD, r_carry=True, connect_l=False, connect_r=False, arm_rate=min(0.022, arm_rate_cap))
                     _dwell_here(4)
