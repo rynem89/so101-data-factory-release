@@ -147,6 +147,15 @@
     $("md-preview").textContent = state.markdown;
   }
 
+  function fmtRwRetreatCell(r) {
+    const base = `<strong>${r.rw_retreat.passed}/${r.rw_retreat.total}</strong> (${r.rw_retreat.rate_pct.toFixed(1)}%)`;
+    const b = r.rw_basket;
+    if (b && Number(b.total) > 0 && Number(b.passed) > Number(r.rw_retreat.passed)) {
+      return `${base}<div class="subline">${b.passed}/${b.total} basket · ${b.rate_pct.toFixed(1)}%</div>`;
+    }
+    return base;
+  }
+
   function renderKPIs() {
     const locked = state.runs.filter((r) => r.is_locked40);
     const bestRw = locked.reduce((acc, r) => (r.rw_retreat.passed > (acc?.rw_retreat.passed ?? -1) ? r : acc), null);
@@ -156,9 +165,12 @@
       return m < (acc?.latency_ms?.mean_ms ?? Infinity) ? r : acc;
     }, null);
     const families = new Set(state.runs.map((r) => r.policy_family)).size;
+    const bestBasketSub = bestRw && bestRw.rw_basket && Number(bestRw.rw_basket.total) > 0 && Number(bestRw.rw_basket.passed) > Number(bestRw.rw_retreat.passed)
+      ? `${bestRw.rw_basket.passed}/${bestRw.rw_basket.total} basket · ${bestRw.rw_basket.rate_pct.toFixed(1)}% · ${esc(bestRw.label)}`
+      : (bestRw ? esc(bestRw.label) : "No locked40 runs");
     $("kpi-grid").innerHTML = `
       <div class="kpi"><div class="label">Visible Runs</div><div class="value">${state.runs.length}</div><div class="sub">${families} policy families</div></div>
-      <div class="kpi"><div class="label">Best RW1650+retreat</div><div class="value good">${bestRw ? `${bestRw.rw_retreat.passed}/40` : "—"}</div><div class="sub">${bestRw ? esc(bestRw.label) : "No locked40 runs"}</div></div>
+      <div class="kpi"><div class="label">Best RW1650+retreat</div><div class="value good">${bestRw ? `${bestRw.rw_retreat.passed}/40` : "—"}</div><div class="sub">${bestBasketSub}</div></div>
       <div class="kpi"><div class="label">Fastest Policy Mean</div><div class="value">${fastest ? `${fastest.latency_ms.mean_ms.toFixed(1)} ms` : "—"}</div><div class="sub">${fastest ? esc(fastest.label) : "—"}</div></div>
       <div class="kpi"><div class="label">Chunk Budget (H=8)</div><div class="value">400 ms</div><div class="sub">20 Hz control cadence</div></div>
     `;
@@ -181,7 +193,7 @@
         <td class="col-chk"><input type="checkbox" class="cmp-chk" data-id="${esc(r.id)}" ${checked}></td>
         <td><strong>${esc(r.label)}</strong>${champ}<div class="subline">${esc(r.checkpoint_id)} · ${esc(r.split)}</div></td>
         <td><code>${esc(r.policy_family)}</code></td>
-        <td class="num ${scoreClass(r.rw_retreat.rate_pct)}"><strong>${r.rw_retreat.passed}/${r.rw_retreat.total}</strong> (${r.rw_retreat.rate_pct.toFixed(1)}%)</td>
+        <td class="num ${scoreClass(r.rw_retreat.rate_pct)}">${fmtRwRetreatCell(r)}</td>
         <td class="num">${r.strict1050.passed}/${r.strict1050.total} (${r.strict1050.rate_pct.toFixed(1)}%)</td>
         <td class="num">${r.is_locked40 ? `${r.rw_retreat.nominal}/20 · ${r.rw_retreat.random}/20` : "—"}</td>
         <td class="num">${pickHo}</td>
@@ -231,7 +243,7 @@
       ["Policy Family", (r) => `<code>${esc(r.policy_family)}</code>`],
       ["Base Model", (r) => esc(r.training_recipe?.base_model || "—")],
       ["Trainable Params", (r) => fmtParams(r.training_recipe?.trainable_params)],
-      ["RW1650+retreat (Primary)", (r) => `<strong>${r.rw_retreat.passed}/${r.rw_retreat.total}</strong> (${r.rw_retreat.rate_pct.toFixed(1)}%)`],
+      ["RW1650+retreat (Primary)", (r) => fmtRwRetreatCell(r)],
       ["Strict1050 (Secondary)", (r) => `${r.strict1050.passed}/${r.strict1050.total} (${r.strict1050.rate_pct.toFixed(1)}%)`],
       ["Nom / Rnd (RW+R)", (r) => (r.is_locked40 ? `${r.rw_retreat.nominal}/20 · ${r.rw_retreat.random}/20` : "—")],
       ["Pickup / Handover", (r) => `${r.stages?.pickup ?? "—"} / ${r.stages?.handover ?? "—"}`],
@@ -291,7 +303,7 @@
     const st = run.stages || {};
     $("run-diagnostics").innerHTML = `
       <div class="diag-grid">
-        <div class="diag-item"><span>RW1650+retreat</span><strong>${run.rw_retreat.passed}/${run.rw_retreat.total}</strong></div>
+        <div class="diag-item"><span>RW1650+retreat</span><strong>${run.rw_retreat.passed}/${run.rw_retreat.total}</strong>${run.rw_basket && Number(run.rw_basket.total) > 0 && Number(run.rw_basket.passed) > Number(run.rw_retreat.passed) ? `<div class="subline">${run.rw_basket.passed}/${run.rw_basket.total} basket · ${run.rw_basket.rate_pct.toFixed(1)}%</div>` : ""}</div>
         <div class="diag-item"><span>Strict1050</span><strong>${run.strict1050.passed}/${run.strict1050.total}</strong></div>
         <div class="diag-item"><span>Pickup / Lift</span><strong>${st.pickup ?? "—"} / ${st.lift ?? "—"}</strong></div>
         <div class="diag-item"><span>Handover / Settle</span><strong>${st.handover ?? "—"} / ${st.basket_settled ?? "—"}</strong></div>

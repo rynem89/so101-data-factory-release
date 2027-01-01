@@ -119,6 +119,8 @@ Every stage (`view`, `expert`, `generate`, `evaluate`) shares one consistent `la
 - `min_admission_ram_gib=12`, `hard_min_ram_gib=6`
 
 > **OVRTX first-start shader compilation note:** On a cold shader cache, first-time OVRTX startup may spike host RAM — **`18–20 GiB` free host RAM is recommended** on the very first compile. Subsequent runs reuse the compiled shader cache comfortably within the `12 GiB` admission / `6 GiB` hard floor.
+>
+> **Protected `dwm.exe` identity fallback (non-elevated shells):** The WDDM guard verifies `dwm.exe` via its live image path or kernel `WTSEnumerateProcessesExW` virtual SID (`S-1-5-90-0-<SessionId>`) plus Authenticode and target-RTX-LUID non-compute counters (never by filename alone). If an unprivileged Windows shell returns `null` for `dwm.exe` `pUserSid`, re-run the live preflight/simulation from an **elevated PowerShell** (enables read-only `SeDebugPrivilege` for `QueryFullProcessImageNameW`) — no VRAM, RAM, or compute guard is weakened.
 
 ---
 

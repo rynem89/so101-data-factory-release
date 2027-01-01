@@ -428,6 +428,163 @@ def test_wddm_legacyoverlay_ofa_luid_isolation_authenticode_and_invariants() -> 
     assert len(c_res) == 1 and c_res[0]["classification"] == "blocked_compute_or_mixed_process_na_vram"
 
 
+def test_wddm_dwm_wts_sid_proof_and_structured_diagnostic_json() -> None:
+    dwm_entry = [{"pid": 1448, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "dwm.exe"}]
+    good_engines = {1448: {"3d": 0.2, "copy": 0.0, "legacyoverlay": 0.0, "ofa_0": 0.0}}
+    luid = "luid_0x00000000_0x00012345"
+    required_diag_keys = {
+        "reason",
+        "pid",
+        "resolved_adapter_luid",
+        "driver_total_vram_mib",
+        "max_idle_vram_mib",
+        "max_total_vram_mib",
+        "observed_target_luid_engines",
+        "image_path",
+        "wts_user_sid",
+        "setup_hint",
+    }
+
+    with mock.patch.dict(os.environ, {"SystemRoot": r"C:\Windows"}, clear=False):
+        # (a) Missing image_path + null wts_user_sid (dwm.exe name alone) -> BLOCKED with full diagnostic JSON
+        blocked_null = gpu_guard._classify_windows_wddm_typed_processes(
+            dwm_entry,
+            gpu_engines=good_engines,
+            module_inspector_fn=lambda _pid: ("access_denied", []),
+            process_path_fn=lambda _pid: None,
+            authenticode_fn=lambda _p: (True, "CN=Microsoft Windows, O=Microsoft Corporation"),
+            wts_sid_fn=lambda _pid: {
+                "current_session_id": 1,
+                "pid_session_id": 1,
+                "wts_process_name": "dwm.exe",
+                "wts_user_sid": None,
+            },
+            dwm_exists_fn=lambda _p: True,
+            driver_total_vram_mib=273.0,
+            max_idle_vram_mib=2048.0,
+            max_total_vram_mib=7168.0,
+            resolved_adapter_luid=luid,
+        )
+        assert len(blocked_null) == 1
+        d = blocked_null[0]["diagnostic"]
+        assert required_diag_keys.issubset(d.keys())
+        assert d["reason"] == "blocked_mixed_process_access_denied_unverified_identity"
+        assert d["pid"] == 1448
+        assert d["resolved_adapter_luid"] == luid
+        assert d["driver_total_vram_mib"] == 273.0
+        assert d["max_idle_vram_mib"] == 2048.0
+        assert d["max_total_vram_mib"] == 7168.0
+        assert d["observed_target_luid_engines"] == good_engines[1448]
+        assert d["image_path"] is None and d["wts_user_sid"] is None
+        assert "SeDebugPrivilege" in str(d["setup_hint"])
+
+        # (b) Wrong user SID (regular user trying to spoof dwm.exe) -> BLOCKED fail-closed
+        blocked_spoof = gpu_guard._classify_windows_wddm_typed_processes(
+            dwm_entry,
+            gpu_engines=good_engines,
+            module_inspector_fn=lambda _pid: ("access_denied", []),
+            process_path_fn=lambda _pid: None,
+            authenticode_fn=lambda _p: (True, "CN=Microsoft Windows, O=Microsoft Corporation"),
+            wts_sid_fn=lambda _pid: {
+                "current_session_id": 1,
+                "pid_session_id": 1,
+                "wts_process_name": "dwm.exe",
+                "wts_user_sid": "S-1-5-21-123456789-987654321-1001",
+            },
+            dwm_exists_fn=lambda _p: True,
+            driver_total_vram_mib=273.0,
+            max_idle_vram_mib=2048.0,
+            max_total_vram_mib=7168.0,
+            resolved_adapter_luid=luid,
+        )
+        assert len(blocked_spoof) == 1
+        assert blocked_spoof[0]["reason"] == "blocked_mixed_process_access_denied_unverified_identity"
+        assert blocked_spoof[0]["wts_user_sid"] == "S-1-5-21-123456789-987654321-1001"
+
+        # (c) Exact DWM case: access_denied + image_path=None + S-1-5-90-0-1 + session=1
+        #     + signed System32\dwm.exe + target-RTX-LUID non-compute engines + 273 MiB <= 2048 MiB -> ADMITTED
+        admitted = gpu_guard._classify_windows_wddm_typed_processes(
+            dwm_entry,
+            gpu_engines=good_engines,
+            module_inspector_fn=lambda _pid: ("access_denied", []),
+            process_path_fn=lambda _pid: None,
+            authenticode_fn=lambda p: (p.lower().endswith(r"\system32\dwm.exe"), "CN=Microsoft Windows, O=Microsoft Corporation"),
+            wts_sid_fn=lambda _pid: {
+                "current_session_id": 1,
+                "pid_session_id": 1,
+                "wts_process_name": "dwm.exe",
+                "wts_user_sid": "S-1-5-90-0-1",
+            },
+            dwm_exists_fn=lambda _p: True,
+            driver_total_vram_mib=273.0,
+            max_idle_vram_mib=2048.0,
+            max_total_vram_mib=7168.0,
+            resolved_adapter_luid=luid,
+        )
+        assert admitted == []
+
+        # (d) Exact DWM case with missing target-LUID engines -> BLOCKED
+        miss_eng = gpu_guard._classify_windows_wddm_typed_processes(
+            dwm_entry,
+            gpu_engines={},
+            module_inspector_fn=lambda _pid: ("access_denied", []),
+            process_path_fn=lambda _pid: None,
+            authenticode_fn=lambda _p: (True, "CN=Microsoft Windows, O=Microsoft Corporation"),
+            wts_sid_fn=lambda _pid: {
+                "current_session_id": 1,
+                "pid_session_id": 1,
+                "wts_process_name": "dwm.exe",
+                "wts_user_sid": "S-1-5-90-0-1",
+            },
+            dwm_exists_fn=lambda _p: True,
+            driver_total_vram_mib=273.0,
+            max_idle_vram_mib=2048.0,
+            max_total_vram_mib=7168.0,
+            resolved_adapter_luid=luid,
+        )
+        assert len(miss_eng) == 1 and miss_eng[0]["reason"] == "blocked_mixed_process_missing_target_luid_engines"
+
+        # (e) Exact DWM case with compute engine present -> BLOCKED
+        has_comp = gpu_guard._classify_windows_wddm_typed_processes(
+            dwm_entry,
+            gpu_engines={1448: {"3d": 0.2, "compute_0": 0.0}},
+            module_inspector_fn=lambda _pid: ("access_denied", []),
+            process_path_fn=lambda _pid: None,
+            authenticode_fn=lambda _p: (True, "CN=Microsoft Windows, O=Microsoft Corporation"),
+            wts_sid_fn=lambda _pid: {
+                "current_session_id": 1,
+                "pid_session_id": 1,
+                "wts_process_name": "dwm.exe",
+                "wts_user_sid": "S-1-5-90-0-1",
+            },
+            dwm_exists_fn=lambda _p: True,
+            driver_total_vram_mib=273.0,
+            max_idle_vram_mib=2048.0,
+            max_total_vram_mib=7168.0,
+            resolved_adapter_luid=luid,
+        )
+        assert len(has_comp) == 1 and has_comp[0]["reason"] == "blocked_compute_or_cuda_engine"
+
+    # (f) enforce_live_gpu_guards embeds structured diagnostic JSON on rejection
+    with (
+        mock.patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": "0"}, clear=False),
+        mock.patch.object(gpu_guard, "detect_conflicting_gpu_training_processes", return_value=blocked_null),
+    ):
+        with pytest.raises(PermissionError, match="diagnostics=") as ei:
+            gpu_guard.enforce_live_gpu_guards(
+                execute=True,
+                explicit_go=True,
+                device="cuda:0",
+                max_idle_vram_mib=2048.0,
+                max_total_vram_mib=7168.0,
+            )
+    payload_str = str(ei.value).split("diagnostics=", 1)[1]
+    parsed_diags = json.loads(payload_str)
+    assert isinstance(parsed_diags, list) and len(parsed_diags) == 1
+    assert required_diag_keys.issubset(parsed_diags[0].keys())
+    assert parsed_diags[0]["resolved_adapter_luid"] == luid
+
+
 def test_prepare_portable_dual_assets_bootstrap_box_source_and_ref_parsing(tmp_path: Path) -> None:
     if str(SCRIPTS_DIR) not in sys.path:
         sys.path.insert(0, str(SCRIPTS_DIR))

@@ -151,6 +151,13 @@ def test_studio_http_endpoints_security_filter_compare_range_and_export(tmp_path
             assert c["training_recipe"].get("architecture"), f"{c['id']} missing training_recipe.architecture"
             assert c["training_recipe"].get("key_factors"), f"{c['id']} missing training_recipe.key_factors"
 
+        # Cosmos 36K exposes rw_basket 36/40 > rw_retreat 34/40 & UI renders compact basket sub-label
+        cosmos_champ = next(c for c in champs if c["policy_family"] == "cosmos3_edge")
+        assert cosmos_champ["rw_retreat"]["passed"] == 34
+        assert cosmos_champ["rw_basket"]["passed"] == 36
+        code, _, body = _req("/static/app.js")
+        assert code == 200 and b"basket \xc2\xb7" in body and b"fmtRwRetreatCell" in body
+
         # Health version bumped to 3.1
         code, _, body = _req("/api/health")
         assert code == 200 and json.loads(body)["version"] == "3.1"
