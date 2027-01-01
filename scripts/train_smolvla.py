@@ -75,6 +75,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true", default=False)
     p.add_argument("--execute", action="store_true", default=False)
     p.add_argument("--explicit-go", action="store_true", default=False)
+    p.add_argument(
+        "--resume",
+        action="store_true",
+        default=False,
+        help="Resume training from an existing <output-dir>/lerobot_run checkpoint directory.",
+    )
     return p
 
 
@@ -114,6 +120,7 @@ def build_smolvla_plan(args: argparse.Namespace) -> dict[str, Any]:
     lerobot_py = resolve_lerobot_python(args.lerobot_python)
     ds_dir = Path(args.dataset_dir).expanduser().resolve()
     out_dir = Path(args.output_dir).expanduser().resolve()
+    lerobot_out_dir = out_dir / "lerobot_run"
 
     cmd = [
         lerobot_py,
@@ -142,8 +149,10 @@ def build_smolvla_plan(args: argparse.Namespace) -> dict[str, Any]:
         "--ema.sigma_rel=0.1",
         "--trackio.enable=false",
         f"--seed={int(args.seed)}",
-        f"--output_dir={out_dir}",
+        f"--output_dir={lerobot_out_dir}",
     ]
+    if args.resume:
+        cmd.append("--resume=true")
     return {
         "schema": "smolvla_guarded_train_plan_v1",
         "status": "cpu_plan_only",
@@ -155,10 +164,12 @@ def build_smolvla_plan(args: argparse.Namespace) -> dict[str, Any]:
         "workers": workers,
         "steps": total_steps,
         "bounded_probe": args.max_updates is not None,
+        "resume": bool(args.resume),
         "video_backend": args.video_backend,
         "dataset_repo_id": str(args.repo_id),
         "dataset_dir": str(ds_dir),
         "output_dir": str(out_dir),
+        "lerobot_output_dir": str(lerobot_out_dir),
         "max_total_vram_mib": max_total_vram,
         "max_idle_vram_mib": max_idle_vram,
         "min_admission_ram_gib": min_ram,
@@ -185,11 +196,23 @@ def main(argv: list[str] | None = None) -> int:
         require_offline=True,
     )
     out_dir = Path(plan["output_dir"])
-    if out_dir.exists():
-        raise FileExistsError(f"Refusing to overwrite existing SmolVLA output dir: {out_dir}")
+    lerobot_out_dir = Path(plan["lerobot_output_dir"])
     if not Path(plan["dataset_dir"]).is_dir():
         raise FileNotFoundError(f"Dataset directory not found: {plan['dataset_dir']}")
-    out_dir.mkdir(parents=True)
+    if plan["resume"]:
+        if not lerobot_out_dir.is_dir():
+            raise FileNotFoundError(f"Resume requested but LeRobot checkpoint dir not found: {lerobot_out_dir}")
+        log_path = out_dir / "worker_resume.log"
+        receipt_path = out_dir / "owner_receipt_resume.json"
+        if receipt_path.exists():
+            raise FileExistsError(f"Refusing to overwrite existing resume receipt: {receipt_path}")
+    else:
+        if out_dir.exists() or lerobot_out_dir.exists():
+            raise FileExistsError(f"Refusing to overwrite existing SmolVLA output dir: {out_dir}")
+        # Create ONLY the owner wrapper dir; lerobot-train must initialize lerobot_run/ itself.
+        out_dir.mkdir(parents=True)
+        log_path = out_dir / "worker.log"
+        receipt_path = out_dir / "owner_receipt.json"
 
     owner_res = run_owned_gpu_subprocess(
         plan["lerobot_train_cmd"],
@@ -201,14 +224,14 @@ def main(argv: list[str] | None = None) -> int:
         min_admission_ram_gib=float(plan["min_admission_ram_gib"]),
         hard_min_ram_gib=float(plan["hard_min_ram_gib"]),
         env={"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1"},
-        log_path=out_dir / "worker.log",
+        log_path=log_path,
         require_offline=True,
         require_idle_release=True,
         device="cuda:0",
         owner_pid_env_key="SMOLVLA_OWNER_PID",
     )
     receipt = {**plan, "dry_run": False, "owner": owner_res, "status": owner_res["status"]}
-    (out_dir / "owner_receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
+    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(receipt, indent=2))
     return 0 if receipt["status"] == "pass" else 4
 

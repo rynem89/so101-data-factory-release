@@ -48,12 +48,14 @@ Replace `--check` with `--execute --explicit-go` when ready to launch on GPU. Di
 
 ## GPU Hardware Scaling Table
 
-| GPU Class | VRAM | Physical × Accum | Effective Batch | Precision | Notes |
+Full cross-platform & RAM audit: [Hardware Compatibility Matrix](../HARDWARE_AND_PERFORMANCE.md). RTX 50-series GPUs are not required beyond VRAM/CUDA compatibility.
+
+| GPU Class | VRAM | Physical × Accum | Effective Batch | Precision | Tier / Notes |
 |---|---:|---|---:|---|---|
-| **RTX 3090** | 24 GB | `16 × 6` | `96` | `bf16_fp32loss` | Candidate (`workers=6–8`) |
-| **RTX 4090** | 24 GB | `24 × 4` | `96` | `bf16_fp32loss` | Candidate (`workers=8`) |
-| **RTX 5090** | 32 GB | **`24 × 4`** | **`96`** | **`bf16_fp32loss`** | **Reference qualified** (`9,100 MiB` reserved; `12,104 MiB` total train; `14,982 MiB` eval w/ sim; `714 MiB` server) |
-| **A100 40–80 GB** | 40–80 GB | `32 × 3` / `48 × 2` | `96` | `bf16_fp32loss` | Candidate (higher decode worker budget) |
+| **RTX 4070 Laptop** | 8 GB | `8 × 12` | `96` | `bf16_fp32loss` | **Untested candidate** (`laptop_8gb`, `--video-backend pyav` fallback) |
+| **RTX 3090 / 4090** | 24 GB | `16 × 6` / `24 × 4` | `96` | `bf16_fp32loss` | **Recommended / Untested candidate** (`workers=6–8`) |
+| **RTX 5090** | 32 GiB | **`24 × 4`** | **`96`** | **`bf16_fp32loss`** | **Minimum tested (verified reference)** (`9,100 MiB` res.; `12,104 MiB` total train; `14,982 MiB` eval w/ sim; `714 MiB` server *(inference-only)*) |
+| **A100 40–80 GB** | 40–80 GB | `32 × 3` / `48 × 2` | `96` | `bf16_fp32loss` | **Untested candidate** (higher decode worker budget) |
 
 > **What Breaks If Changed:** Reverting from `bf16_fp32loss` to pure BF16 re-introduces negative KL collapse (`0/40`). Increasing physical batch beyond `24` can starve CPU video decoding without additional workers. Do not enable `temporal_ensemble_coeff` without re-evaluating against the `H=8` baseline.
 

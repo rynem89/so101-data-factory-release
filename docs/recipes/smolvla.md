@@ -55,7 +55,7 @@ lerobot-train \
   --output_dir=outputs/smolvla_clean100_48k_ema
 ```
 
-> **Local / Windows Decoder Tip:** Pass `--dataset.video_backend=pyav` if FFmpeg 4–9 Full Shared DLLs for TorchCodec are unavailable on Windows. Always keep `--policy.push_to_hub=false` and `--trackio.enable=false` for local/offline runs, and keep effective batch `16` (`B8 × accum 2` or `B4 × accum 4` on 8 GB GPUs).
+> **Local / Windows Decoder & Wrapper Tip:** `configs/requirements-lerobot.txt` pins `num2words==0.5.14` (required by `SmolVLMProcessor` / `AutoProcessor`). `scripts/train_smolvla.py` writes LeRobot checkpoints to `<out>/lerobot_run` (created by `lerobot-train`, never pre-created) while keeping `worker.log` and `owner_receipt.json` in `<out>/`; pass `--resume` to continue an existing `<out>/lerobot_run`. Pass `--dataset.video_backend=pyav` if FFmpeg 4–9 Full Shared DLLs for TorchCodec are unavailable on Windows. Always keep `--policy.push_to_hub=false` and `--trackio.enable=false` for local/offline runs, and keep effective batch `16` (`B8 × accum 2` or `B4 × accum 4` on 8 GB GPUs).
 
 ## Prompt & Camera Rename Contract
 
@@ -69,12 +69,14 @@ lerobot-train \
 
 ## GPU Hardware Scaling Table
 
-| GPU Class | VRAM | Batch × Accum | Effective Batch | Precision | Notes |
+Full cross-platform & RAM audit: [Hardware Compatibility Matrix](../HARDWARE_AND_PERFORMANCE.md). RTX 50-series GPUs are not required beyond VRAM/CUDA compatibility.
+
+| GPU Class | VRAM | Batch × Accum | Effective Batch | Precision | Tier / Notes |
 |---|---:|---|---:|---|---|
-| **RTX 3090** | 24 GB | `8 × 2` or `16 × 1` | `16` | `BF16` + PowerEMA | Candidate (fits comfortably) |
-| **RTX 4090** | 24 GB | `16 × 1` | `16` | `BF16` + PowerEMA | Candidate |
-| **RTX 5090** | 32 GB | **`16 × 1`** | **`16`** | **`BF16` + PowerEMA** | **Reference qualified** (`5.98 GiB` PyTorch `mem_gb` @ `B16`; total train GPU `Not recorded`; `14,490 MiB` eval w/ sim; `906 MiB` server) |
-| **A100 40–80 GB** | 40–80 GB | `16 × 1` or `32 × 1` | `16–32` | `BF16` + PowerEMA | Candidate |
+| **RTX 4070 Laptop** | 8 GB | `8 × 2` / `4 × 4` | `16` | `BF16` + PowerEMA | **Untested candidate** (`laptop_8gb`, `--video-backend pyav` fallback) |
+| **12–16 GB / 24 GB GPU** | 12–24 GB | `8 × 2` or `16 × 1` | `16` | `BF16` + PowerEMA | **Recommended / Untested candidate** (`5.98 GiB` PyTorch `mem_gb` @ `B16`) |
+| **RTX 5090** | 32 GiB | **`16 × 1`** | **`16`** | **`BF16` + PowerEMA** | **Minimum tested (verified reference)** (`5.98 GiB` PyTorch `mem_gb` @ `B16`; total train GPU `Not recorded`; `14,490 MiB` eval w/ sim; `906 MiB` server *(inference-only)*) |
+| **A100 40–80 GB** | 40–80 GB | `16 × 1` or `32 × 1` | `16–32` | `BF16` + PowerEMA | **Untested candidate** |
 
 > **What Breaks If Changed:** Omitting `--rename_map` mismatches the pretrained `camera1/2/3` keys. Swapping camera order breaks wrist/overview grounding. Training past `32K` on `Clean100` slightly overfits (torque guards rose `8 → 13`, RW dropped `26/40 → 23/40` at `48K`).
 

@@ -89,21 +89,26 @@ Click any task name to open its deep-dive (scene script, layout, parameters, Pyt
 
 *\*Built-in `factory.py evaluate` currently targets `handover` (`cube_handover_v1`). See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#evaluating-stack-sorting-box-or-custom-tasks-closed-loop) to wire `stack`, `sorting`, `box`, or custom evaluators.*
 
-### Platform & Hardware Tier Matrix
+### Hardware Compatibility Matrix
 
-| Platform | Status | Scope |
-|---|---|---|
-| **Ubuntu Linux** | **Verified** (`RTX 5090 32 GiB`) | Full Stage 0/1/2 generation, LeRobot v3 export, training, `locked40` eval, Eval Studio |
-| **Native Windows 11** | **HOLD — awaiting live laptop retest on latest commit** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; live WDDM `C+G` guard, watchdog FD, Diffusion pointer, HWND proof, and pinned HF asset bootstrap ready for laptop retest |
-| **WSL2** | **CUDA-only** | Local `OVRTX` camera rendering is **not supported** under WSL2 |
+Full measured VRAM/RAM/wall audit, `OVRTX` host-RAM findings, and Stage-2 retry commands: **[Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md)**.
 
-| GPU VRAM Tier | Profile | Generation (`480×480` OVRTX) | Training (`ACT` / `SmolVLA` / `Diffusion` / `Cosmos` / `X-VLA`) | Evaluation (`evaluate`) |
+| Workload / Platform | GPU VRAM | Host RAM | Status | Scope |
 |---|---|---|---|---|
-| **8 GB** *(RTX 4070 Laptop)* | `laptop_8gb` (`N=1`, `7,168 MiB`, `12/6 GiB` RAM) | *HOLD — awaiting post-P0 laptop retest* | ACT `B8×12` & SmolVLA `B8×2` (`--max-updates`); **Diffusion `HOLD`** (`5.86 GB` decimal / `5.46 GiB` binary static) | `N=1` sequential *Candidate* |
-| **12–16 GB** | `canonical_n1` | *Candidate* | ACT / SmolVLA / Diffusion `B16×4` *Candidate* | `N=1` *Candidate* |
-| **24 GB** *(RTX 3090 / 4090)* | `canonical_n1` → `N=4–8` | *Candidate* | ACT / SmolVLA / Diffusion *Candidate*; Cosmos/X-VLA tight | `N=1–8` *Candidate* |
-| **32 GB** *(RTX 5090)* | `canonical_n16_32g` (`N=16`) | **Verified** | **Verified** (all 5 supported models) | **Verified** (`N=16` `locked40`) |
-| **Cloud A100 40–80 GB / G4** | Train-only | Check OVRTX driver | *Candidate* (all 5 supported models) | Check OVRTX driver |
+| **CPU tools, docs & Eval Studio** | None required | `16 GB` suggested *(verified on `32 GB`)* | **Verified** | Planning, verification, read-only Eval Studio v3.1 |
+| **Native Windows 11 — Stage 1 physics** | **`8 GB`** *(peak `5,185 MiB` on RTX 4070)* | **`32 GB`** | **Verified** | Handover physics certification under `laptop_8gb` (`7,168 MiB` cap) |
+| **Native Windows 11 — 3-cam rendering (`view` / Stage 2)** | `12 GB` recommended | `48 GB` rec. (`64 GB` pref.) | **Proposed / Experimental** | `32 GB` Windows hit `6 GiB` free-RAM guard despite `< 6 GiB` VRAM |
+| **Ubuntu Linux — full pipeline (smaller tier)** | `12–16 GB` starting rec. | `32 GB` starting rec. | **Lower tier unverified** | Not yet independently measured on `32 GB` Ubuntu |
+| **Ubuntu Linux — reference workstation** | **`32 GiB`** *(RTX 5090)* | **`64 GB`** | **Verified reference** | Full Stage 0/1/2, export, all 5 models, `N=16` `locked40` eval |
+| **Policy training** | Model/recipe-dependent | Recipe-dependent | **CUDA-compatible** | RTX 50-series not required; see [per-model table](docs/HARDWARE_AND_PERFORMANCE.md#3-per-model-measured-requirements-table-clean100-locked40-sim-only) |
+| **WSL2** | CUDA-only | — | **Partial** | Local `OVRTX` camera rendering is **not supported** |
+
+| GPU VRAM Tier | Profile | Stage 2 Rendering (`480×480`) | Training (`ACT` / `SmolVLA` / `Diffusion` / `X-VLA` / `Cosmos`) |
+|---|---|---|---|
+| **8 GB** *(RTX 4070)* | `laptop_8gb` *(Experimental for full render)* | Stage-1 physics **Verified**; render **Experimental** | *Candidate:* ACT `B8×12`, SmolVLA `B8×2`; **Diffusion `HOLD`** (`5.86 GB` / `5.46 GiB` static) |
+| **12–16 GB** | `canonical_n1` | *Lower tier unverified* | *Candidate:* ACT / SmolVLA / Diffusion `B16×4`; Cosmos/X-VLA out of scope |
+| **24 GB** *(3090 / 4090)* | `workstation_24g_candidate` | *Lower tier unverified* | *Candidate:* ACT / SmolVLA / Diffusion; Cosmos `B2×4` / X-VLA `B2×8` tight |
+| **32 GiB** *(RTX 5090)* | `canonical_n16_32g` (`N=16`) | **Verified** | **Verified** (all 5 supported models) |
 
 ---
 

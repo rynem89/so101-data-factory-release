@@ -97,12 +97,13 @@ CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python scripts/tr
 
 ## GPU Hardware Scaling Table
 
-| GPU Class | VRAM | Physical × Accum | Effective Batch | Precision | Notes |
+Full cross-platform & RAM audit: [Hardware Compatibility Matrix](../HARDWARE_AND_PERFORMANCE.md). RTX 50-series GPUs are not required beyond VRAM/CUDA compatibility.
+
+| GPU Class | VRAM | Physical × Accum | Effective Batch | Precision | Tier / Notes |
 |---|---:|---|---:|---|---|
-| **RTX 3090** | 24 GB | `2 × 4` *(direct `lerobot-train`)* | `8` | `BF16` + grad ckpt | Candidate (`scripts/train_cosmos*.py` pins `B4×2=8`) |
-| **RTX 4090** | 24 GB | `2 × 4` or `4 × 2` | `8` | `BF16` + grad ckpt | Candidate (verify peak VRAM) |
-| **RTX 5090** | 32 GiB | **`4 × 2`** | **`8`** | **`BF16` + grad ckpt** | **Reference qualified** (`19.57 GiB` tail / `19.72 GiB` base PyTorch `mem_gb`; `24,275 MiB` eval w/ sim; `12,721 MiB` server) |
-| **A100 40–80 GB** | 40–80 GB | `4 × 2` or `8 × 1` | `8` | `BF16` + grad ckpt | Candidate (extra microbatch headroom) |
+| **RTX 3090 / 4090** | 24 GB | `2 × 4` *(direct `lerobot-train`)* | `8` | `BF16` + grad ckpt | **Untested candidate** (`scripts/train_cosmos*.py` pins `B4×2=8`) |
+| **RTX 5090** | 32 GiB | **`4 × 2`** | **`8`** | **`BF16` + grad ckpt** | **Minimum tested / Recommended (verified reference)** (`19.57 GiB` tail / `19.72 GiB` base PyTorch `mem_gb`; `24,275 MiB` eval w/ sim; `12,721 MiB` server *(inference-only)*) |
+| **A100 40–80 GB** | 40–80 GB | `4 × 2` or `8 × 1` | `8` | `BF16` + grad ckpt | **Untested candidate** (extra microbatch headroom) |
 
 > **What Breaks If Changed:** Changing LoRA rank breaks checkpoint resume. Dropping the saved native processor or altering the exact runtime prompt (`SHA 5ee9de4a...`) breaks inference. Reverting `drop_n_last_frames=65` to `16` floods updates with parked home frames. Latency trade-off: **`615.94 ms` mean / `608.91 ms` p50 / `648.50 ms` p95** (`1.54×` mean / `1.62×` p95 **`above 400 ms chunk budget`** at `H=8`; highest accuracy model).
 

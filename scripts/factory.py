@@ -499,19 +499,60 @@ def source_receipt(a: argparse.Namespace) -> tuple[Path, Path, str, str]:
     require(a, "source_run")
     base = Path(path(a.source_run))
     r = base / "stage1_cert/stage1_cert_receipt.json"
-    o = base / "owner_receipt.json"
-    need(r.is_file() and o.is_file(), "Expected source-run/stage1_cert/stage1_cert_receipt.json and owner_receipt.json")
+    prov_owner = base / "stage1_owner_provenance.json"
+    o = prov_owner if prov_owner.is_file() else (base / "owner_receipt.json")
+    need(r.is_file() and o.is_file(), "Expected source-run/stage1_cert/stage1_cert_receipt.json and stage1_owner_provenance.json (or owner_receipt.json)")
     d = json.loads(r.read_text())
     owner = json.loads(o.read_text())
     rh = sha(r)
     prov = d["provenance"]
     st = owner["stages"]["stage1"]
     need(prov["task_id"] == TASKS[a.task][0] and prov["run_request_digest"] == owner["run_request_digest"] and owner["artifacts"]["stage1_receipt_sha256"] == rh, "Task/source/owner lineage mismatch")
-    need(owner["status"] == "pass" and st["exit_code"] == 0 and st["cleanup_completed"] and st["pgid_reaped"] and st["post_idle_verified"] and d["accepted_count"] > 0, "Stage1 source not accepted/released")
+    need(owner["status"] == "pass" and st.get("status", "pass") == "pass" and st["exit_code"] == 0 and st["cleanup_completed"] and st["pgid_reaped"] and st["post_idle_verified"] and d["accepted_count"] > 0, "Stage1 source not accepted/released")
     return r, o, rh, prov["run_request_digest"]
 
 
+def make_stage2_render_plan(a: argparse.Namespace) -> dict:
+    """Build a Stage-2-only render & LeRobot v3 export plan reusing a preserved Stage-1 receipt."""
+    require(a, "out")
+    r, o, rh, run = source_receipt(a)
+    src = json.loads(r.read_text())
+    job = src["provenance"].get("job_spec") or {}
+    if getattr(a, "cert_envs", None) is None:
+        a.cert_envs = int(job.get("num_cert_envs", src["num_envs"]))
+    if getattr(a, "render_envs", None) is None:
+        a.render_envs = int(job.get("num_render_envs", a.cert_envs))
+    if getattr(a, "workers", None) is None:
+        a.workers = int(job.get("cpu_workers", 1))
+    v = common_factory(a) + [
+        "--stage1-receipt",
+        str(r),
+        "--stage1-owner-receipt",
+        str(o),
+        "--expected-stage1-receipt-sha256",
+        rh,
+        "--expected-stage1-run-request-digest",
+        run,
+    ]
+    if a.task == "sorting" and getattr(a, "proof", None) and getattr(a, "proof_sha", None):
+        v += ["--supported-source-proof", path(a.proof), "--expected-supported-source-proof-sha256", digest(a.proof_sha)]
+    live = v + (["--allow-unqualified-task"] if a.task != "handover" else [])
+    return plan(
+        a,
+        f"Stage 2 synchronized RGB render and LeRobot v3 export for {a.task} (reusing preserved Stage 1 receipt).",
+        ("run_two_stage_factory.py", ["--mode", "stage2_only", *v]),
+        ("run_two_stage_factory.py", ["--mode", "stage2_only", *live, "--execute", "--explicit-go"]),
+        True,
+        (path(a.out / "dataset/lerobot_v3_dataset"), path(a.out / "dataset/sha256_manifest.json"), path(a.out / "owner_receipt.json")),
+    )
+
+
 def make_generation(a: argparse.Namespace) -> dict:
+    if getattr(a, "resume_stage2", None) is not None:
+        need(a.task != "box", "For box Stage-2 export retry, use: factory.py export --task box --format lerobot --source-run <dir>")
+        need(not a.stage1_only and not (a.gui or a.mode == "gui"), "Cannot combine --resume-stage2 with --stage1-only or --gui")
+        a.source_run = a.resume_stage2
+        return make_stage2_render_plan(a)
     if a.task == "box":
         return make_box_generation(a)
     need(not (a.render and a.stage1_only), "Choose --render or --stage1-only, not both")
@@ -608,37 +649,7 @@ def make_export(a: argparse.Namespace) -> dict:
             if mf.is_file():
                 v += ["--factory-manifest", str(mf), "--expected-manifest-sha256", sha(mf)]
         return plan(a, "CPU LeRobot v3 causal schema verification", ("verify_dataset.py", v), None, False, (str(ds),))
-    require(a, "out")
-    r, o, rh, run = source_receipt(a)
-    src = json.loads(r.read_text())
-    job = src["provenance"].get("job_spec") or {}
-    if a.cert_envs is None:
-        a.cert_envs = int(job.get("num_cert_envs", src["num_envs"]))
-    if a.render_envs is None:
-        a.render_envs = int(job.get("num_render_envs", a.cert_envs))
-    if a.workers is None:
-        a.workers = int(job.get("cpu_workers", 1))
-    v = common_factory(a) + [
-        "--stage1-receipt",
-        str(r),
-        "--stage1-owner-receipt",
-        str(o),
-        "--expected-stage1-receipt-sha256",
-        rh,
-        "--expected-stage1-run-request-digest",
-        run,
-    ]
-    if a.task == "sorting" and a.proof and a.proof_sha:
-        v += ["--supported-source-proof", path(a.proof), "--expected-supported-source-proof-sha256", digest(a.proof_sha)]
-    live = v + (["--allow-unqualified-task"] if a.task != "handover" else [])
-    return plan(
-        a,
-        f"Stage 2 synchronized RGB render and LeRobot v3 export for {a.task}.",
-        ("run_two_stage_factory.py", ["--mode", "stage2_only", *v]),
-        ("run_two_stage_factory.py", ["--mode", "stage2_only", *live, "--execute", "--explicit-go"]),
-        True,
-        (path(a.out / "dataset/lerobot_v3_dataset"), path(a.out / "dataset/sha256_manifest.json"), path(a.out / "owner_receipt.json")),
-    )
+    return make_stage2_render_plan(a)
 
 
 def verified_manifest(a: argparse.Namespace) -> tuple[str, str]:
@@ -927,6 +938,7 @@ def build_parser() -> argparse.ArgumentParser:
         q.add_argument("--mode", choices=("headless", "gui"), default="headless")
         q.add_argument("--gui", action="store_true", help="Alias for --mode gui (handover expert only)")
         q.add_argument("--source-run", type=Path)
+        q.add_argument("--resume-stage2", type=Path, help="Retry Stage 2 rendering alone from a run dir with preserved stage1_cert/ and stage1_owner_provenance.json")
         q.add_argument("--stage1-owner", type=Path)
         q.add_argument("--stage1-owner-sha")
         q.add_argument("--approval", type=Path)

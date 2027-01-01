@@ -44,7 +44,7 @@ Verify your install: `python -c "import lerobot, torch, peft; print(lerobot.__ve
 | **[X-VLA v5 12K PowerEMA](recipes/xvla.md)** | 880M Soft-Prompted VLA (`12→20→12`) | `880M` | `H=30` / `H=8` | **`192K` (`2.33×`)** | **`24/40` (60.0%)** | `24/40` (60.0%) | **`24/40` (60.0%)** | **`57.78 ms`** (`0.14×`) | `24.14 GiB` alloc / `24.53 GiB` res. (driver total: *Not rec.*) | `16.84 GiB` (`17,247 MiB`) |
 | **[ACT Adaptive v2 EMA](recipes/act.md)** | Shared ResNet-18 + CVAE Transformer | `51.6M` | `H=30` / `H=8` | `1.792M` (`22.5×`) | **`20/40` (50.0%)** | `20/40` (50.0%) | **`18/40` (45.0%)** | **`21.50 ms`** (`0.05×`) | **`8.89 GiB`** / `11.8 GiB` | `14.6 GiB` |
 
-*Simulation only — policy-only latency measured on RTX 5090 at `H=8` (`400 ms` chunk budget). Zero simulator FPS benchmarks. For **8 GB laptop recipes** (SmolVLA `B8×2`, ACT `B8×12`, and Diffusion H32 `HOLD` — `5.86 GB` decimal / `5.46 GiB` binary static estimate), see [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) and [Windows 11 Laptop Guide](WINDOWS11_LAPTOP_QUALIFICATION.md).*
+*Simulation only — policy-only latency measured on RTX 5090 at `H=8` (`400 ms` chunk budget). Zero simulator FPS benchmarks. RTX 50-series GPUs are **not** required beyond memory/CUDA compatibility. Full **Minimum Tested / Recommended / Untested Candidate** hardware matrix (plus **8 GB** `laptop_8gb` ACT `B8×12`, SmolVLA `B8×2`, and Diffusion H32 `HOLD` — `5.86 GB` decimal / `5.46 GiB` binary static estimate): [Hardware Compatibility Matrix](HARDWARE_AND_PERFORMANCE.md) and [Windows 11 Laptop Guide](WINDOWS11_LAPTOP_QUALIFICATION.md).*
 
 ---
 

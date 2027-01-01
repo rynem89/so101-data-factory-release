@@ -20,3 +20,4 @@ opencv-python-headless==4.14.0.94
 pillow==13.0.0
 draccus==0.11.6
 packaging==26.4
+num2words==0.5.14

@@ -77,12 +77,13 @@ lerobot-train \
 
 ## GPU Hardware Scaling Table
 
-| GPU Class | VRAM | Physical × Accum | Effective Batch | Precision | Notes |
+Full cross-platform & RAM audit: [Hardware Compatibility Matrix](../HARDWARE_AND_PERFORMANCE.md). RTX 50-series GPUs are not required beyond VRAM/CUDA compatibility.
+
+| GPU Class | VRAM | Physical × Accum | Effective Batch | Precision | Tier / Notes |
 |---|---:|---|---:|---|---|
-| **RTX 3090** | 24 GB | `2 × 8` | `16` | FP32 master + `BF16` autocast | Candidate (check VRAM; `v5 12K` peaked at `24.53 GiB` res. on 5090 @ `B4×4`) |
-| **RTX 4090** | 24 GB | `2 × 8` | `16` | FP32 master + `BF16` autocast | Candidate |
-| **RTX 5090** | 32 GiB | **`4 × 4`** | **`16`** | **FP32 master + `BF16` autocast + PowerEMA** | **Verified** (`24,719 MiB` / `24.14 GiB` alloc, `25,120 MiB` / `24.53 GiB` res.; `~97.8 min`; `17,247 MiB` eval w/ sim; `3,378 MiB` server) |
-| **A100 40–80 GB** | 40–80 GB | `8 × 2` or `16 × 1` | `16` | FP32 master + `BF16` autocast + PowerEMA | Candidate |
+| **RTX 3090 / 4090** | 24 GB | `2 × 8` | `16` | FP32 master + `BF16` autocast | **Untested candidate** (tight; `v5 12K` peaked at `24.53 GiB` res. @ `B4×4` on 5090) |
+| **RTX 5090** | 32 GiB | **`4 × 4`** | **`16`** | **FP32 master + `BF16` autocast + PowerEMA** | **Minimum tested / Recommended (verified reference)** (`24,719 MiB` / `24.14 GiB` alloc, `25,120 MiB` / `24.53 GiB` res.; driver total `Not recorded`; `~97.8 min`; `17,247 MiB` eval w/ sim; `3,378 MiB` server *(inference-only)*) |
+| **A100 40–80 GB** | 40–80 GB | `8 × 2` or `16 × 1` | `16` | FP32 master + `BF16` autocast + PowerEMA | **Untested candidate** |
 
 > **What Breaks If Changed:** Non-`auto` action modes misalign the `12D` bimanual joints. Missing/unpinned BART tokenizer breaks offline startup. Training to `16K` slightly overfits (`24/40 → 21/40` RW).
 

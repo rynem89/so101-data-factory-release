@@ -1,42 +1,40 @@
-# Hardware, VRAM Audit & Performance Tuning
+# Hardware Compatibility Matrix, VRAM Audit & Performance Tuning
 
 > [← Back to README](../README.md) · [Windows 11 Laptop Guide](WINDOWS11_LAPTOP_QUALIFICATION.md) · [Training Recipes](TRAINING_RECIPES.md) · [Eval Studio v3.1](EVAL_STUDIO.md)
 
-The factory separates **CPU planning**, **GPU physics certification**, **GPU rendering/export**, and **policy training/evaluation**. Measured numbers come from RTX 5090 (`32 GiB`) reference receipts; unlogged fields are marked **`Not recorded`**. Units are strictly separated: **binary (`MiB` / `GiB`, base 1024)** vs **decimal (`MB` / `GB`, base 1000)**, **measured VRAM** vs **static analytical estimates**, and **policy-only latency** (vs `400 ms` `H=8` chunk budget). Zero simulator FPS benchmarks are published here.
+The factory separates **CPU planning**, **GPU physics certification (Stage 1)**, **GPU 3-camera rendering/export (Stage 2)**, and **policy training/evaluation**. Measured numbers come from RTX 5090 (`32 GiB`) and RTX 4070 Laptop (`8 GB`, Stage-1 physics) reference receipts; unlogged fields are marked **`Not recorded`**. Units are strictly separated: **binary (`MiB` / `GiB`, base 1024)** vs **decimal (`MB` / `GB`, base 1000)**, **measured VRAM** vs **static analytical estimates**, **training VRAM** vs **inference/policy-server VRAM**, and **policy-only latency** (vs `400 ms` `H=8` chunk budget). Zero simulator FPS benchmarks are published here.
 
-**Metric Definitions (SIM Only):** **`RW1650+retreat`** = full task + 3 s home dwell within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
+**Metric Definitions (SIM Only):** **`RW1650` Basket-Placement Success (Primary)** = full pickup, mid-air handover, and settled cube inside the basket within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`RW1650+retreat` (Retreat-Inclusive)** = same basket completion **plus** 3 s resting home dwell. **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
 
 ---
 
-## 1. Verified 5-Model VRAM, Exposure & Latency Audit (RTX 5090, 32 GiB)
+## 1. Top-Level Hardware Compatibility Matrix
 
-| Supported Model | Training Config | Duration | Train PyTorch `alloc / reserved` | Train Total GPU (`nvidia-smi`) | Eval Peak Total GPU (w/ N=16 Sim) | Policy Server VRAM | `locked40` `RW1650+retreat` / `Strict1050` | Policy Latency (`mean`, vs `400 ms`) |
+| Workload / Platform | GPU VRAM | Host RAM | Status | Notes |
+|---|---|---|---|---|
+| **CPU tools, docs & Eval Studio v3.1** | None required | `16 GB` suggested *(verified on `32 GB`)* | **Verified** | Planning (`plan_only`), dataset verification, schema checks, and read-only Eval Studio (`CUDA_VISIBLE_DEVICES=""`) |
+| **Native Windows 11 — handover physics (Stage 1)** | **`8 GB`** *(measured peak `5,185 MiB` on RTX 4070 Laptop)* | **`32 GB`** | **Verified** | Stage 1 physics certification + hard contact/torque guards pass within `7,168 MiB` VRAM cap (`laptop_8gb`) |
+| **Native Windows 11 — full 3-cam rendering (`view` / Stage 2)** | `12 GB` recommended | `48 GB` recommended (`64 GB` preferred) | **Proposed / Experimental** *(not yet qualified)* | A `32 GB` Windows 11 laptop hit the `6 GiB` free host-RAM guard during OVRTX rendering despite `< 6 GiB` VRAM usage |
+| **Ubuntu Linux — full pipeline (smaller tier)** | `12–16 GB` starting recommendation | `32 GB` starting recommendation | **Lower tier unverified** | Ubuntu vs Windows host-RAM overhead has **not yet been independently measured** on a `32 GB` Ubuntu machine |
+| **Ubuntu Linux — reference workstation** | **`32 GiB`** *(RTX 5090)* | **`64 GB`** | **Verified reference platform** | Full Stage 0/1/2 generation, LeRobot v3 export, all 5 supported policy recipes, `locked40` eval (`N=16`) |
+| **Policy training (`ACT` / `SmolVLA` / `Diffusion` / `X-VLA` / `Cosmos3-Edge`)** | Model/recipe-dependent *(see Section 3)* | Recipe-dependent *(see Section 3)* | **CUDA-compatible** *(RTX 50-series not required)* | Determined by measured VRAM & CUDA compute capability; never treat inference/server VRAM as training VRAM |
+| **WSL2** | CUDA-only | — | **Partial** | Local `OVRTX` camera rendering is **not supported** under WSL2 |
+
+---
+
+## 2. VRAM Tier Profiles (`8 / 12 / 16 / 24 / 32 GB`)
+
+`laptop_8gb` is **Verified** for CPU workflows + Stage-1 handover physics on Windows 11 RTX 4070 (`5,185 MiB` peak) and **Experimental for the complete rendering pipeline** (`view` / Stage 2 OVRTX). Lower-resolution rendering overrides are **diagnostic-only** — canonical policy datasets and benchmarks stay at synchronized `480×480` across all 3 cameras.
+
+| GPU VRAM Tier | Profile | Resolution & Envs | DataLoader Workers | ACT Adaptive v2 (`eff 96`) | SmolVLA (`eff 16`) | Diffusion H32 (`293.1M`) | X-VLA (`eff 16`) | Cosmos3-Edge R32 (`eff 8`) |
 |---|---|---|---|---|---|---|---|---|
-| **Cosmos3-Edge R32 `36K` EMA** | `B4×2=8`, `36K` applied (`32K + 4K` tail, `~288K` draws, `3.79×`), `BF16` + grad ckpt | `24,808 s` base + tail | `19.57 GiB` tail / `19.72 GiB` base (`mem_gb`) | `Not recorded` | `24,275 MiB` (`23.71 GiB`) | `12,721 MiB` (`12.42 GiB`) | **`34/40` / `32/40`** (`36/40` basket) | `615.94 ms` (`1.54×` — > budget) |
-| **Diffusion H32 `028000` EMA** | `B64×1`, `28K` updates (`1.792M` draws, `21.9×`), `BF16` | `~94 min` | `Not recorded` | `18,034–18,455 MiB` (`17.61–18.02 GiB`) | `15,678 MiB` (`15.31 GiB`) | `Not recorded` | **`28/40` / `28/40`** | **`56.51 ms`** (`0.14×` RT) |
-| **SmolVLA `32K` EMA** | `B16×1`, `32K` updates (`512K` draws, `6.20×`), `BF16`, PowerEMA | `~75 min` | `5.98 GiB` (`mem_gb`) | `Not recorded` | `14,490 MiB` (`14.15 GiB`) | `906 MiB` (`0.88 GiB`) | **`26/40` / `25/40`** | **`89.89 ms`** (`0.22×` RT) |
-| **X-VLA `v5 12K` PowerEMA** | `B4×4=16`, `12K` updates (`192K` draws, `2.33×`), FP32 master + `BF16` + PowerEMA, `wd=0` | `5,866 s` (`~97.8 min`) | `24,719 MiB` (`24.14 GiB`) / `25,120 MiB` (`24.53 GiB`) | `Not recorded` (`v4 8K`: `25,134 MiB`) | `17,247 MiB` (`16.84 GiB`) | `3,378 MiB` (`3.30 GiB`) | **`24/40` / `24/40`** | **`62.68 ms`** (`0.16×` RT, 4-seed) |
-| **ACT Adaptive v2 EMA** | `B24×4=96`, `18,667` updates (`1.792M` draws, `22.5×`), `bf16_fp32loss` | `6,031 s` (`100.5 min`) | `9,100 MiB` (`8.89 GiB` reserved) | `12,104 MiB` (`11.82 GiB`) | `14,982 MiB` (`14.63 GiB`) | `714 MiB` (`0.70 GiB`) | **`20/40` / `18/40`** | **`21.50 ms`** (`0.05×` RT) |
+| **8 GB** *(RTX 4070 Laptop)* | [`laptop_8gb`](../configs/data_factory_profiles/laptop_8gb.json) | `480×480`, `N=1` (`7,168 MiB` cap, `12/6 GiB` RAM) | `2` | *Untested candidate:* `B8×12` (`bf16_fp32loss`, `--max-updates`) | *Untested candidate:* `B8×2` or `B4×4` (`BF16` + PowerEMA, `--max-updates`) | **`HOLD`** (`5.86 GB` decimal / `5.46 GiB` binary static before activations) | Out of scope for training | Out of scope for training |
+| **12 GB** | `entry_12g_candidate` / `canonical_n1` | `480×480`, `N=1–2` *(diag lower-res optional)* | `2–4` | *Untested candidate:* `B16×6` | *Untested candidate:* `B8×2` / `B16×1` | *Untested candidate:* `B16×4` *(direct `lerobot-train`)* | Out of scope for training | Out of scope *(server alone `12.42 GiB`)* |
+| **16 GB** | `midrange_16g_candidate` / `canonical_n1` | `480×480`, `N=1–4` | `4` | *Untested candidate:* `B16×6` / `B24×4` | *Untested candidate:* `B16×1` (`5.98 GiB` PyTorch) | *Untested candidate:* `B32×2` *(direct `lerobot-train`)* | Inference only (`3.30 GiB` server) | Inference tight (`12.42 GiB` server) |
+| **24 GB** *(e.g. RTX 3090 / 4090)* | `workstation_24g_candidate` | `480×480`, `N=1–8` | `4–8` | *Untested candidate:* `B24×4` | *Untested candidate:* `B16×1` | *Untested candidate:* `B32×2` or `B48–64` | *Untested candidate:* `B2×8` *(tight vs `24.53 GiB` res. @ `B4×4`)* | *Untested candidate:* `B2×4` *(direct `lerobot-train`)* |
+| **32 GiB** *(RTX 5090 — **Verified**)* | `canonical_n16_32g` | **`480×480`, `N=16`** | **`8`** | **Verified:** `B24×4` (`11.82 GiB` total) | **Verified:** `B16×1` (`5.98 GiB` PyTorch) | **Verified:** `B64×1` (`17.61–18.02 GiB` total) | **Verified:** `B4×4` (`24.53 GiB` PyTorch res.) | **Verified:** `B4×2` (`19.72 GiB` PyTorch base) |
 
-## Platform Support Matrix
-
-| Platform | Status | Notes |
-|---|---|---|
-| **Ubuntu Linux** | **Verified** (`RTX 5090 32 GiB`) | Full generation, export, training, `locked40` eval, Eval Studio |
-| **Native Windows 11** | **HOLD — awaiting live laptop retest on latest commit** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; live WDDM `C+G` guard, watchdog FD, Diffusion pointer, HWND proof, and pinned HF asset bootstrap ready for retest |
-| **WSL2** | **CUDA-only** | Local `OVRTX` camera rendering is not supported under WSL2 |
-
----
-
-## 2. GPU Tier Placement Guide (8 GB → 12–16 GB → 24 GB → 32 GiB → Cloud)
-
-| GPU VRAM Tier | Data Factory Profile | ACT Adaptive v2 | SmolVLA | Diffusion H32 (`293.1M`) | Cosmos3-Edge R32 & X-VLA |
-|---|---|---|---|---|---|
-| **8 GB** *(RTX 4070 Laptop — HOLD)* | [`laptop_8gb`](../configs/data_factory_profiles/laptop_8gb.json) (`N=1`, `2` workers, `7,168 MiB` cap, `12/6 GiB` RAM) | *Candidate:* **`B8×12`** (`eff 96`, `bf16_fp32loss`, `--max-updates`) | *Candidate:* **`B8×2` or `B4×4`** (`eff 16`, `BF16` + PowerEMA, `--max-updates`) | **`HOLD`** (`5.86 GB` decimal / `5.46 GiB` binary static before activations) | Out of scope (train on 24–32 GiB / cloud) |
-| **12–16 GB** | `canonical_n1` (qualify locally) | `B16×6` or `B24×4` (`eff 96`) | `B16×1` (`5.98 GiB` PyTorch) | Candidate `B16×4` / `B32×2` *(direct `lerobot-train`)* | Inference only (`Cosmos` server `12.42 GiB` / `12,721 MiB` needs headroom) |
-| **24 GB** *(RTX 3090 / 4090)* | `canonical_n1` → `N=4–8` (qualify) | `B24×4` (`eff 96`) | `B16×1` | `B32×2` *(direct `lerobot-train`)* or `B48–64` | Cosmos `B2×4` *(direct `lerobot-train`)*; X-VLA `B2×8` *(tight)* |
-| **32 GiB** *(RTX 5090 — **Verified**)* | `canonical_n16_32g` (`N=16`, `8` workers) | **`B24×4`** (`11.82 GiB` total) | **`B16×1`** (`5.98 GiB` PyTorch) | **`B64×1`** (`17.61–18.02 GiB` total) | **Cosmos `B4×2` (`19.72 GiB`) · X-VLA `B4×4` (`24.53 GiB` res.)** |
-| **Cloud A100 40–80 GB / G4** | Train-only (check OVRTX driver for sim) | `B32×3` / `B48×2` | `B16×1`+ | `B64×1`+ | Comfortable (`Cosmos B8×1`, `X-VLA B8×2`) |
+*Cloud GPUs (A100 40–80 GB / L40S): **Untested candidates** for training all 5 supported models comfortably (verify OVRTX driver support separately if running Stage 2 rendering in the cloud).*
 
 ### Static Analytical Memory Estimate: Diffusion H32 (`293.1M` Params) on 8 GB
 
@@ -48,11 +46,52 @@ The factory separates **CPU planning**, **GPU physics certification**, **GPU ren
 - EMA weights (FP32): `293.1M × 4 B = 1.17 GB` decimal (**`1.09 GiB`** binary)
 - **Subtotal (static, zero activations):** **`5.86 GB` decimal (`5.46 GiB` binary)**
 
-**Recommendation:** `scripts/factory.py train --model diffusion --profile laptop_8gb` intentionally fails closed (**`HOLD`**). Use **`12–16 GB+`** for Diffusion H32, and prefer **SmolVLA (`5.98 GiB` @ `B16`)** or **ACT Adaptive v2 (`B8×12`)** on 8 GB laptops.
+**Recommendation:** `scripts/factory.py train --model diffusion --profile laptop_8gb` intentionally fails closed (**`HOLD`**). Use **`12–16 GB+`** for Diffusion H32, and prefer **SmolVLA (`5.98 GiB` PyTorch @ `B16`)** or **ACT Adaptive v2 (`B8×12`)** for 8 GB training probes.
 
 ---
 
-## 3. CPU Profile Selection Tools (Safe Before GPU Work)
+## 3. Per-Model Measured Requirements Table (`Clean100`, `locked40`, SIM Only)
+
+Every training number below is measured on the **Ubuntu RTX 5090 (`32 GiB` VRAM, `64 GB` RAM)** reference workstation. **Policy Server VRAM** is inference-only and MUST NOT be confused with training VRAM.
+
+| Supported Model | Measured `RW1650` Basket / `+retreat` / `Strict1050` | Train Hardware & Config | Wall Duration | Train PyTorch `alloc / res.` | Train Total GPU (`nvidia-smi`) | Train Host RAM | Eval Peak w/ `N=16` Sim | Policy Server VRAM *(inference only)* | Minimum Tested | Recommended | Untested Candidate |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Cosmos3-Edge R32 `36K` EMA** | **`36/40`** / `34/40` / **`32/40`** | RTX 5090 `32 GiB`, `B4×2=8`, `BF16` + grad ckpt | `24,808 s` base + tail | `19.57 GiB` tail / `19.72 GiB` base (`mem_gb`) | `Not recorded` | `Not recorded` | `24,275 MiB` (`23.71 GiB`) | `12,721 MiB` (`12.42 GiB`) | `32 GiB` RTX 5090 (`B4×2`) | `32 GiB+` VRAM, `64 GB` RAM | `24 GB` (`B2×4` direct `lerobot-train`) |
+| **Diffusion H32 `028000` EMA** | **`28/40`** / `28/40` / **`28/40`** | RTX 5090 `32 GiB`, `B64×1`, `BF16` | `~94 min` | `Not recorded` | `18,034–18,455 MiB` (`17.61–18.02 GiB`) | `Not recorded` | `15,678 MiB` (`15.31 GiB`) | `Not recorded` | `32 GiB` RTX 5090 (`B64×1`) | `24–32 GiB` VRAM, `32–64 GB` RAM | `12–16 GB` (`B16×4`/`B32×2` direct `lerobot-train`); `8 GB` **`HOLD`** |
+| **SmolVLA `32K` EMA** | **`26/40`** / `26/40` / **`25/40`** | RTX 5090 `32 GiB`, `B16×1`, `BF16` + PowerEMA | `~75 min` | `5.98 GiB` (`mem_gb`) | `Not recorded` | `Not recorded` | `14,490 MiB` (`14.15 GiB`) | `906 MiB` (`0.88 GiB`) | `32 GiB` RTX 5090 (`B16×1`) | `12–16 GB+` VRAM, `32 GB+` RAM | `8 GB` (`B8×2` / `B4×4`, `pyav` fallback) |
+| **X-VLA `v5 12K` PowerEMA** | **`24/40`** / `24/40` / **`24/40`** | RTX 5090 `32 GiB`, `B4×4=16`, FP32 master + `BF16` + PowerEMA | `5,866 s` (`~97.8 min`) | `24,719 MiB` (`24.14 GiB`) / `25,120 MiB` (`24.53 GiB`) | `Not recorded` (`v4 8K`: `25,134 MiB`) | `Not recorded` | `17,247 MiB` (`16.84 GiB`) | `3,378 MiB` (`3.30 GiB`) | `32 GiB` RTX 5090 (`B4×4`) | `32 GiB+` VRAM, `64 GB` RAM | `24 GB` (`B2×8`, tight) |
+| **ACT Adaptive v2 EMA** | **`20/40`** / `20/40` / **`18/40`** | RTX 5090 `32 GiB`, `B24×4=96`, `bf16_fp32loss` | `6,031 s` (`100.5 min`) | `9,100 MiB` (`8.89 GiB` res.) | `12,104 MiB` (`11.82 GiB`) | `Not recorded` | `14,982 MiB` (`14.63 GiB`) | `714 MiB` (`0.70 GiB`) | `32 GiB` RTX 5090 (`B24×4`) | `16–24 GB+` VRAM, `32 GB+` RAM | `8 GB` (`B8×12`, `pyav` fallback) |
+
+*Policy-only latencies at `H=8` (`400 ms` chunk budget): **ACT `21.50 ms`**, **Diffusion `56.51 ms`**, **X-VLA `57.78 ms` `locked40` / `62.68 ms` 4-seed**, **SmolVLA `89.89 ms`**, **Cosmos3-Edge `615.94 ms`** (`1.54×` — above `400 ms` budget).*
+
+---
+
+## 4. OVRTX Host-RAM Initialization Audit & Stage-2-Only Retry
+
+Read-only code audit of `scripts/preview_native_scene.py`, `src/bimanual_so101/data/batched_factory.py`, `src/bimanual_so101/sim/presets.py`, and installed Isaac Lab 3.1.0 `OVRTXRendererCfg`:
+
+1. **No Stage 1 → Stage 2 buffer carryover:** `scripts/run_two_stage_factory.py` executes Stage 1 (physics certification) and Stage 2 (OVRTX rendering) in **separate isolated child subprocesses** (`_dispatch_stage_owned`), so Stage 1 scene memory is fully released by the OS before Stage 2 launches.
+2. **Single USD load & bounded `N_r=1` streaming:** `run_stage2_batched_render_and_export` launches one `SimulationContext` + `InteractiveScene` per Stage 2 process, loads one wave of certified `.npz` episodes (`N_r=1` on `laptop_8gb`), and streams rendered RGB frames straight into FFmpeg (`StreamingMP4Writer`) without caching whole-episode RGB tensors in host RAM.
+3. **Available `OVRTXRendererCfg` knobs:** Inspected fields are `async_rendering`, `temp_usd_dir`, `log_level`, `log_file_path`, `log_to_terminal`, `enable_shadows`, `motion_bvh`, and segmentation flags. Isaac Lab 3.1.0 does **not** expose a host-RAM shader-cache eviction cap on `OVRTXRendererCfg`.
+4. **Honest status on 32 GB hosts:** Ubuntu vs Windows host-RAM overhead during OVRTX initialization has **not yet been independently measured** on a `32 GB` Ubuntu machine. Targeting **`>= 24 GiB` available host RAM** before Stage 2 is a **conservative next test** — **not** a proven minimum requirement.
+
+### Retrying Stage 2 Rendering Alone (Preserving Stage 1 Certification)
+
+When Stage 1 passes and Stage 2 stops on a host-RAM guard (or any other Stage-2 guard), `stage1_cert/stage1_cert_receipt.json` and `stage1_owner_provenance.json` remain strictly preserved untouched (`owner_receipt.json` sets `"stage1_preserved": true` and prints a `stage2_retry_hint`). Retry Stage 2 **without** re-running Stage 1:
+
+```bash
+# Preferred high-level alias
+python scripts/factory.py generate --task handover --resume-stage2 outputs/handover_10 --out outputs/handover_10_s2retry --check
+
+# Equivalent export subcommand
+python scripts/factory.py export --task handover --format lerobot --source-run outputs/handover_10 --out outputs/handover_10_s2retry --check
+```
+
+Direct lower-level runner alias: `python scripts/run_two_stage_factory.py --mode stage2_render_only ...` (canonical alias for `--mode stage2_only`).
+
+---
+
+## 5. CPU Profile Selection Tools (Safe Before GPU Work)
 
 ```bash
 CUDA_VISIBLE_DEVICES="" python scripts/plan_factory_profile.py --profile configs/data_factory_profiles/laptop_8gb.json

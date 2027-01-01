@@ -725,6 +725,9 @@ def run_act_milestone_worker(
     from lerobot.policies.factory import make_pre_post_processors
     from torch.utils.data import DataLoader
 
+    from bimanual_so101.policies.act_adaptive import project_act_dataset_batch
+    from bimanual_so101.policies.act_recipe import FORBIDDEN_LEAK_FEATURES
+
     _req(torch.cuda.is_available() and torch.cuda.is_bf16_supported(), "CUDA BF16 unavailable")
     src = verify_clean100_dataset_and_backbone(
         dataset_dir,
@@ -854,13 +857,18 @@ def run_act_milestone_worker(
                 tuple(batch[ACTION_FEATURE_KEY].shape[1:]) == (30, 12) and not bool(batch["action_is_pad"].any()),
                 "Incomplete or padded H30 action target",
             )
+            packed_proj, _ = project_act_dataset_batch(batch)
+            for fk in FORBIDDEN_LEAK_FEATURES:
+                _req(fk not in packed_proj, f"Forbidden key leaked into ACT milestone batch: {fk}")
             packed = {
-                **{k: batch[k].float() / 255.0 for k in IMAGE_FEATURE_KEYS},
-                STATE_FEATURE_KEY: batch[STATE_FEATURE_KEY],
-                ACTION_FEATURE_KEY: batch[ACTION_FEATURE_KEY],
-                "action_is_pad": batch["action_is_pad"],
+                **{k: packed_proj[k].float() / 255.0 for k in IMAGE_FEATURE_KEYS},
+                STATE_FEATURE_KEY: packed_proj[STATE_FEATURE_KEY],
+                ACTION_FEATURE_KEY: packed_proj[ACTION_FEATURE_KEY],
+                "action_is_pad": packed_proj["action_is_pad"],
             }
             x = pre(packed)
+            for fk in FORBIDDEN_LEAK_FEATURES:
+                _req(fk not in x, f"Forbidden key leaked into preprocessed ACT milestone batch: {fk}")
             opt.zero_grad(set_to_none=True)
             with torch.autocast("cuda", dtype=torch.bfloat16):
                 loss, _logs = model(x)

@@ -274,7 +274,7 @@ def _run_stage_worker(stage: str, spec_path: Path, result_path: Path) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--mode", choices=("plan_only", "stage1_only", "stage2_only", "full"), default="plan_only")
+    p.add_argument("--mode", choices=("plan_only", "stage1_only", "stage2_only", "stage2_render_only", "full"), default="plan_only")
     p.add_argument(
         "--task",
         choices=(
@@ -488,6 +488,8 @@ def main(argv: list[str] | None = None) -> int:
     raw_argv = sys.argv[1:] if argv is None else list(argv)
     provided = _extract_provided_flags(raw_argv)
     args = build_parser().parse_args(raw_argv)
+    if args.mode == "stage2_render_only":
+        args.mode = "stage2_only"
     if args.task == "cooperative_stack_bimanual_supported_v0" and args.mode != "stage2_only" and args.mode != "plan_only":
         raise ValueError("this isolated supported-three candidate is Stage2-only; original Stage1 remains frozen")
     if args._stage_worker is not None:
@@ -1662,6 +1664,13 @@ def main(argv: list[str] | None = None) -> int:
                 }
             )
         owner_receipt["status"] = "pass" if s2_owner["status"] == "pass" else "hold"
+        if s2_owner["status"] != "pass" and stage1_receipt_path is not None and stage1_owner_receipt_path is not None:
+            owner_receipt["stage1_preserved"] = True
+            owner_receipt["stage1_receipt_path"] = str(stage1_receipt_path)
+            owner_receipt["stage1_owner_provenance_path"] = str(stage1_owner_receipt_path)
+            owner_receipt["stage2_retry_hint"] = (
+                f"python scripts/factory.py generate --task <task> --resume-stage2 {stage1_receipt_path.parent.parent} --out <fresh_stage2_out> --check"
+            )
         _save_json_exclusive(owner_receipt_path, owner_receipt)
         print(json.dumps(owner_receipt, indent=2))
         return 0 if owner_receipt["status"] == "pass" else 4

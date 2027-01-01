@@ -705,6 +705,21 @@ def compute_act_loss_safe(
     return loss, {"loss": float(loss.detach().item()), "l1_loss": l1_val, "kld_loss": kld_val}
 
 
+def project_act_dataset_batch(raw_batch: Mapping[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Explicitly project raw LeRobot dataset batches to the 12D ACT whitelist.
+
+    Drops auxiliary/target-leakage columns (such as ``action.delta_norm_12`` on
+    ``Clean100`` ``causal12`` and ``observation.state_deployable_36d`` on fresh
+    factory exports) plus non-model metadata columns BEFORE strict model-input
+    validation. Never mutates the dataset or ``raw_batch`` on disk/in place.
+    """
+    for k in ACT_ADAPTIVE_WHITELIST_KEYS:
+        _req(k in raw_batch, f"Missing required whitelisted ACT batch key: {k}")
+    dropped_forbidden = sorted(k for k in FORBIDDEN_LEAK_FEATURES if k in raw_batch)
+    projected = {k: raw_batch[k] for k in ACT_ADAPTIVE_WHITELIST_KEYS}
+    return projected, dropped_forbidden
+
+
 def prepare_batch_fast(
     batch: Mapping[str, Any],
     pre: Any,
@@ -1328,9 +1343,10 @@ def run_act_adaptive_worker(
 
     probe_dl = DataLoader(ds, batch_size=1, sampler=[0], num_workers=0, generator=torch.Generator().manual_seed(int(seed)))
     probe_raw = next(iter(probe_dl))
-    probe_x = prepare_batch_fast(probe_raw, pre, device, require_unpadded=True)
+    probe_proj, probe_dropped_aux = project_act_dataset_batch(probe_raw)
+    probe_x = prepare_batch_fast(probe_proj, pre, device, require_unpadded=True)
     probe = {k: v.detach().clone() for k, v in probe_x.items() if k in (*IMAGE_FEATURE_KEYS, STATE_FEATURE_KEY)}
-    del probe_dl, probe_raw, probe_x
+    del probe_dl, probe_raw, probe_proj, probe_x
 
     if int(start_draws) > 0:
         assert resume_dir is not None and old_rcpt is not None
@@ -1374,7 +1390,8 @@ def run_act_adaptive_worker(
                         np.array_equal(np.asarray(raw_b["index"], dtype=np.int64), exp_slice),
                         f"Anchor order mismatch at step {u} micro {m_idx}",
                     )
-                    x = prepare_batch_fast(raw_b, pre, device, require_unpadded=True)
+                    proj_b, _ = project_act_dataset_batch(raw_b)
+                    x = prepare_batch_fast(proj_b, pre, device, require_unpadded=True)
                     weight = float(expected_bs) / float(step_draws)
                     loss, logs = compute_act_loss_safe(
                         model,
@@ -1524,6 +1541,7 @@ def run_act_adaptive_worker(
         "wall_s": time.perf_counter() - t_start,
         "resume_rng_verified": bool(int(start_draws) > 0),
         "adam_state_count": len(opt.state),
+        "projected_dropped_aux_features": probe_dropped_aux,
         "policy_score": None,
     }
     save_json_exclusive(out_root / "phase_receipt.json", phase)
@@ -1778,6 +1796,7 @@ __all__ = [
     "fast_act_model_forward",
     "plan_training_steps",
     "prepare_batch_fast",
+    "project_act_dataset_batch",
     "rank_act_adaptive_dev_receipt",
     "resolve_milestone_plan",
     "run_act_adaptive_worker",

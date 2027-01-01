@@ -44,12 +44,15 @@ Replace `--check` with `--execute --explicit-go` when ready to launch on GPU. Di
 
 ## GPU Hardware Scaling Table
 
-| GPU Class | VRAM | Batch × Accum | Effective Batch | Precision | Notes |
+Full cross-platform & RAM audit: [Hardware Compatibility Matrix](../HARDWARE_AND_PERFORMANCE.md). RTX 50-series GPUs are not required beyond VRAM/CUDA compatibility.
+
+| GPU Class | VRAM | Batch × Accum | Effective Batch | Precision | Tier / Notes |
 |---|---:|---|---:|---|---|
-| **RTX 3090** | 24 GB | `32 × 2` or `48 × 1` *(direct `lerobot-train`)* | `48–64` | `BF16` | Candidate (`scripts/train_diffusion.py` takes `--batch-size` only; use direct `lerobot-train --accelerator.gradient_accumulation.steps` for accumulation) |
-| **RTX 4090** | 24 GB | `48 × 1` or `64 × 1` | `48–64` | `BF16` | Candidate (qualify locally) |
-| **RTX 5090** | 32 GiB | **`64 × 1`** | **`64`** | **`BF16`** | **Reference qualified** (`18,034–18,455 MiB` total train; `15,678 MiB` eval w/ sim; PyTorch/server `Not recorded`) |
-| **A100 40–80 GB** | 40–80 GB | `64 × 1`+ | `64`+ | `BF16` | Candidate |
+| **8 GB Laptop** | 8 GB | — | — | — | **`HOLD`** (`5.86 GB` decimal / `5.46 GiB` binary static before activations) |
+| **12–16 GB GPU** | 12–16 GB | `16 × 4` / `32 × 2` *(direct `lerobot-train`)* | `64` | `BF16` | **Untested candidate** |
+| **RTX 3090 / 4090** | 24 GB | `32 × 2` *(direct `lerobot-train`)* or `48–64 × 1` | `48–64` | `BF16` | **Recommended / Untested candidate** (`scripts/train_diffusion.py` takes `--batch-size` only) |
+| **RTX 5090** | 32 GiB | **`64 × 1`** | **`64`** | **`BF16`** | **Minimum tested (verified reference)** (`18,034–18,455 MiB` total train; `15,678 MiB` eval w/ sim; PyTorch/server `Not recorded`) |
+| **A100 40–80 GB** | 40–80 GB | `64 × 1`+ | `64`+ | `BF16` | **Untested candidate** |
 
 > **What Breaks If Changed:** Fine-tuning on small off-center/corrective shards **drifts the 60 ResNet-18 BatchNorm layers (`180` buffers)**, regressing `dev8` from `6/8` → `3–4/8`. Always freeze BN running stats for small fine-tunes. Keep `flow_seed=0` and the saved normalizer tensors intact during evaluation.
 

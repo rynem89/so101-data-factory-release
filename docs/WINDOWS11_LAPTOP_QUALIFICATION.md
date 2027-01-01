@@ -2,7 +2,7 @@
 
 > [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) · [Assets & Licenses](ASSETS_AND_LICENSES.md) · [Training Recipes](TRAINING_RECIPES.md) · [Eval Studio v3.1](EVAL_STUDIO.md)
 >
-> **Status: HOLD — awaiting live laptop retest on latest commit** — stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; live WDDM `C+G` guard, watchdog FD, Diffusion pointer, HWND proof, and pinned HF asset bootstrap ready for laptop retest. Copy-paste **PowerShell** commands for **native Windows 11** (Python 3.12 + `uv`). Note: **WSL2 is CUDA-only** (local `OVRTX` camera rendering is not supported under WSL2).
+> **Status:** **CPU tools & Stage-1 handover physics Verified** on RTX 4070 Laptop (`8 GB` VRAM, `5,185 MiB` peak, `32 GB` RAM). **Full 3-camera `OVRTX` rendering (`view` / Stage 2) is Proposed / Experimental** (`12 GB` VRAM, `48 GB` RAM recommended / `64 GB` preferred — `32 GB` Windows hit the `6 GiB` free host-RAM guard despite `< 6 GiB` VRAM). Copy-paste **PowerShell** commands for **native Windows 11** (Python 3.12 + `uv`). Note: **WSL2 is CUDA-only** (local `OVRTX` camera rendering is not supported under WSL2).
 
 ---
 
@@ -60,7 +60,7 @@ $env:CUDA_VISIBLE_DEVICES = ""
 uv venv --python 3.12 .venv-sim
 uv --no-config pip install --python .\.venv-sim\Scripts\python.exe --index-strategy unsafe-best-match --extra-index-url https://pypi.nvidia.com --extra-index-url https://download.pytorch.org/whl/cu130 -r configs\requirements-sim.txt -e .
 
-# 3) Training environment (.venv-train — cu132 / torch==2.15.0)
+# 3) Training environment (.venv-train — cu132 / torch==2.15.0; includes num2words for SmolVLMProcessor)
 uv venv --python 3.12 .venv-train
 uv --no-config pip install --python .\.venv-train\Scripts\python.exe --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cu132 -r configs\requirements-lerobot.txt "torch==2.15.0+cu132" "torchvision==0.29.2+cu132" -e .
 
