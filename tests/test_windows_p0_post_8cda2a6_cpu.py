@@ -153,7 +153,8 @@ def test_wddm_mixed_cg_live_module_and_compositor_classification() -> None:
     assert len(out_cuda) == 1 and out_cuda[0]["classification"] == "blocked_mixed_process_cuda_dll_loaded"
 
     # (c) type=C+G with ZERO CUDA DLLs & ZERO compute/cuda counters under 2048 MiB -> ADMITTED
-    cg_desktop = [{"pid": 13, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "msedgewebview2.exe"}]
+    #     (including positive D3D framebuffer MiB under WDDM)
+    cg_desktop = [{"pid": 13, "process_type": "C+G", "per_process_vram_mib": 95.0, "process_name": "msedgewebview2.exe"}]
     out_ok = gpu_guard._classify_windows_wddm_typed_processes(
         cg_desktop,
         gpu_engines={13: {"3d": 0.4, "copy": 0.1}},
@@ -162,6 +163,16 @@ def test_wddm_mixed_cg_live_module_and_compositor_classification() -> None:
         max_idle_vram_mib=2048.0,
     )
     assert out_ok == []
+
+    # (c-cuda) Same 95 MiB C+G process WITH nvcuda64.dll loaded -> still BLOCKED
+    out_d3d_cuda = gpu_guard._classify_windows_wddm_typed_processes(
+        cg_desktop,
+        gpu_engines={13: {"3d": 0.4, "copy": 0.1}},
+        module_inspector_fn=lambda _pid: ("ok", ["kernel32.dll", "d3d11.dll", "nvcuda64.dll"]),
+        driver_total_vram_mib=1200.0,
+        max_idle_vram_mib=2048.0,
+    )
+    assert len(out_d3d_cuda) == 1 and out_d3d_cuda[0]["classification"] == "blocked_mixed_process_cuda_dll_loaded"
 
     # (c2) Same clean C+G process BLOCKED if baseline device VRAM exceeds idle cap (2048 MiB)
     out_over = gpu_guard._classify_windows_wddm_typed_processes(
@@ -222,6 +233,7 @@ def test_wddm_mixed_cg_live_module_and_compositor_classification() -> None:
 
     with (
         mock.patch.object(os, "name", "nt"),
+        mock.patch.dict(os.environ, {"CUDA_VISIBLE_DEVICES": "0"}, clear=False),
         mock.patch.object(gpu_guard, "_query_nvml_adapter_processes", side_effect=_fake_nvml),
         mock.patch.object(gpu_guard, "_query_windows_gpu_engine_usage", side_effect=_fake_eng),
         mock.patch.object(gpu_guard, "_query_windows_process_modules", side_effect=_fake_mod),
@@ -232,8 +244,10 @@ def test_wddm_mixed_cg_live_module_and_compositor_classification() -> None:
         ),
     ):
         res_live = gpu_guard.detect_conflicting_gpu_training_processes()
+        guard_live = gpu_guard.enforce_live_gpu_guards(execute=True, explicit_go=True, device="cuda:0")
     assert res_live == []
-    assert called == {"eng": 1, "mod": 1, "nvml": 1}
+    assert guard_live["allowed"] is True and guard_live["conflicts_found"] == 0
+    assert called == {"eng": 2, "mod": 2, "nvml": 2}
 
     # Verify target_luid counter filtering isolates RTX adapter from iGPU
     counters = "\n".join(

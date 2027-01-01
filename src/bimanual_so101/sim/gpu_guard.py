@@ -1197,10 +1197,6 @@ def _classify_windows_wddm_typed_processes(
                 entry["classification"] = "blocked_mixed_process_over_idle_cap"
                 conflicts.append(entry)
                 continue
-            if isinstance(mem_mib, (int, float)) and float(mem_mib) > 0.0:
-                entry["classification"] = "blocked_compute_or_mixed_process"
-                conflicts.append(entry)
-                continue
             if gpu_engines is None:
                 entry["classification"] = "blocked_mixed_process_no_engine_counters"
                 conflicts.append(entry)
@@ -1329,7 +1325,7 @@ def _query_windows_gpu_conflicts(
     me = os.getpid() if my_pid is None else int(my_pid)
     pp = os.getppid() if parent_pid is None else int(parent_pid)
     eff_idle_cap = _WINDOWS_DEFAULT_WDDM_IDLE_CAP_MIB if max_idle_vram_mib is None else float(max_idle_vram_mib)
-    use_default_runner = ps_runner is None
+    use_default_runner = ps_runner is None or ps_runner is subprocess.run
     eff_runner = subprocess.run if ps_runner is None else ps_runner
 
     # 1. Try authoritative NVML compute+graphics running processes first (real Windows hosts).
@@ -1393,10 +1389,11 @@ def _query_windows_gpu_conflicts(
 def detect_conflicting_gpu_training_processes(
     *,
     ps_runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+    max_idle_vram_mib: float | None = None,
 ) -> list[dict[str, Any]]:
     """Read-only scan detecting active conflicting GPU training/compute processes."""
     if os.name == "nt":
-        return _query_windows_gpu_conflicts(ps_runner=ps_runner)
+        return _query_windows_gpu_conflicts(ps_runner=ps_runner, max_idle_vram_mib=max_idle_vram_mib)
     eff_runner = subprocess.run if ps_runner is None else ps_runner
     try:
         proc = eff_runner(
@@ -1450,7 +1447,8 @@ def enforce_live_gpu_guards(
     lock_path: str = DEFAULT_GPU_LOCK_PATH,
     check_conflicts: bool = True,
     require_offline: bool = False,
-    ps_runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+    ps_runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+    max_idle_vram_mib: float | None = None,
 ) -> dict[str, Any]:
     """Fail-closed GPU guard evaluated before any live simulator/render/policy launch."""
     if not execute:
@@ -1477,7 +1475,10 @@ def enforce_live_gpu_guards(
 
     conflicts: list[dict[str, Any]] = []
     if check_conflicts and dev.startswith("cuda"):
-        conflicts = detect_conflicting_gpu_training_processes(ps_runner=ps_runner)
+        conflicts = detect_conflicting_gpu_training_processes(
+            ps_runner=ps_runner,
+            max_idle_vram_mib=max_idle_vram_mib,
+        )
         if conflicts:
             summary = ", ".join(f"pid={c['pid']}" for c in conflicts)
             raise PermissionError(
@@ -1546,7 +1547,7 @@ def run_owned_gpu_subprocess(
     post_idle_timeout_s: float = 30.0,
     vram_fn: Callable[[], float] | None = None,
     ram_fn: Callable[[], float] | None = None,
-    ps_runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+    ps_runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
     check_conflicts: bool = True,
     device: str = "cuda:0",
     owner_pid_env_key: str = "SO101_OWNER_PID",
@@ -1565,6 +1566,7 @@ def run_owned_gpu_subprocess(
         check_conflicts=check_conflicts,
         require_offline=require_offline,
         ps_runner=ps_runner,
+        max_idle_vram_mib=max_idle_vram_mib,
     )
     q_vram = query_total_gpu_vram_mib_strict if vram_fn is None else vram_fn
     q_ram = read_host_available_ram_gib if ram_fn is None else ram_fn
