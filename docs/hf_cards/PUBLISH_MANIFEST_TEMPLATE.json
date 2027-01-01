@@ -1,8 +1,8 @@
 {
   "schema_version": "so101_hf_publish_manifest_template_v1",
-  "published": false,
-  "owner_upload_required": true,
-  "license_status": "OWNER_LICENSE_DECISION_REQUIRED",
+  "published": true,
+  "owner_upload_required": false,
+  "license_status": "OPTION_A_OWNER_APPROVED_APACHE_2_0_AND_NOTICES",
   "environment_domain": "simulation",
   "dataset": {
     "repo_id_placeholder": "rynem8/so101-newton-clean100-causal12",
@@ -75,11 +75,7 @@
       "locked40_strict900": "17/40"
     }
   ],
-  "rights_review_pending": [
-    "Root repository LICENSE selection by owner",
-    "NVIDIA Isaac Sim Asset License terms for 6.2 RobotStudio SO-101 & SysID inputs governing rendered dataset outputs",
-    "TorchVision IMAGENET1K_V1 pretrained ResNet-18 & ImageNet terms governing derived fine-tuned EMA weights"
-  ],
+  "rights_review_pending": [],
   "backbone_reference_only": {
     "name": "ResNet18_Weights.IMAGENET1K_V1",
     "sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec",

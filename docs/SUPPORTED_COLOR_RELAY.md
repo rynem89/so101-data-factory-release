@@ -1,4 +1,4 @@
-# Same-color sorting: supported cross-arm relay (private review source)
+# Same-color sorting: supported cross-arm relay
 
 The three colored target cubes must be placed on the corresponding colored platforms. This is one task (`multicolor_cube_sort_v1`), not an extra benchmark or a single-arm shortcut. The task prompt is `Match colors: Red->Center, Blue->Right, Green->Left` for the reproduced randomized seed 993826. The assignment controls actual simulator material colors per job. Yellow/four-color mode is not part of this approved task. Each episode still has the original distractors. Red and Blue are sorted concurrently by the two arms; Green begins in right workspace, is physically lifted by the right arm, placed on the uncolored table support, then genuinely repicked by the left arm and placed on Green's platform. Both arms retreat. This is a *supported table relay*, not a mid-air handover; these outcomes are never interchangeable.
 

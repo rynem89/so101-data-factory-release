@@ -7,7 +7,7 @@
 **SmolVLA** (`lerobot/smolvla_base`, SmolVLM2-500M backbone + `~100M` trainable Flow-Matching Action Expert) delivers the **best real-time VLA balance** on `handover` (`Clean100`, `locked40`, simulation only): **`26/40` `RW1650` Basket-Placement Success (Primary)** / **`26/40` `RW1650+retreat` (Retreat-Inclusive)** / **`25/40` `Strict1050`** at **`89.89 ms` mean / `89.10 ms` p50** (`0.22×` of the `400 ms` `H=8` budget), **`5.98 GiB` PyTorch training VRAM**, `906 MiB` server VRAM, and **`14,490 MiB` eval VRAM w/ `N=16` sim**.
 
 - **Base model:** [`lerobot/smolvla_base`](https://huggingface.co/lerobot/smolvla_base)
-- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)
+- **Hosted on Hugging Face (public & ungated):** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)
 - **Download & inspect (standalone LeRobot policy-server recipe; not wired into built-in `scripts/factory.py evaluate` / `scripts/eval_closed_loop.py`, which currently ship built-in evaluators for `act`, `diffusion`, and `cosmos`):**
   ```bash
   # Download pinned upstream base & processor snapshots (auto-resolved from local HF cache on Windows)

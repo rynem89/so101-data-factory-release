@@ -6,7 +6,7 @@
 
 **Diffusion Policy H32** (`293,052,524` trainable params) is the **real-time smoothness & reliability leader** on `handover` (`Clean100`, `locked40`, simulation only): **`28/40` `RW1650` Basket-Placement Success (Primary)** / **`28/40` `RW1650+retreat` (Retreat-Inclusive)** / **`28/40` `Strict1050`** at **`56.51 ms` mean / `63.60 ms` p95** (`0.14×` of the `400 ms` `H=8` budget, `5.85 rad/s²` acc, `205.3 rad/s³` jerk).
 
-- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
+- **Hosted on Hugging Face (public & ungated):** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
 - **Download & evaluate directly:**
   ```bash
   hf download rynem8/so101-newton-diffusion-clean100-ema --local-dir checkpoints/diffusion_28k

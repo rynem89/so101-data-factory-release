@@ -15,7 +15,7 @@ pretty_name: SO-101 Bimanual Cube Handover (clean100, LeRobot v3.0)
 
 # SO-101 Bimanual Cube Handover — `clean100` (Staged Dataset Card)
 
-> **Private Hugging Face dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12). Related repositories: [Corrective80](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) · [Cosmos3-Edge R32 EMA](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) · [Diffusion H32 EMA](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) · [ACT Adaptive v2 EMA](https://huggingface.co/rynem8/so101-newton-act-clean100-ema).
+> **Public Hugging Face dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12). Related repositories: [Corrective80](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) · [Cosmos3-Edge R32 EMA](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) · [Diffusion H32 EMA](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) · [ACT Adaptive v2 EMA](https://huggingface.co/rynem8/so101-newton-act-clean100-ema).
 
 - **Repo ID:** `rynem8/so101-newton-clean100-causal12`
 - **Domain:** **SIMULATION ONLY** (`Isaac Lab 3.1.0 + Newton 1.9.0`, `ov_physx` @ 60 Hz physics / 20 Hz control, `ovrtx_pathtraced` `3 × 480×480` RGB). Zero physical-robot claims.

@@ -4,7 +4,7 @@
 
 **Cosmos3-Edge** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our most **sample-efficient** policy on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`36/40` (90.0%) `RW1650` Basket Task Completion** (`34/40` `RW1650+retreat` (Retreat-Inclusive), `32/40` `Strict1050`, `29/40` `Strict900`) on **`~288K` cumulative training draws (`3.79` passes)** — `32K` base (`29/40` basket / `+retreat`) + `4K` low-LR cosine tail (`5e-5 → 2.5e-6`).
 
-- **Private Hugging Face adapter (`36K` EMA, `420e4146671a`):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (adapter weights only; download the base model directly from Hugging Face below)
+- **Public Hugging Face adapter (`36K` EMA, `96d1f6c753e4`):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (adapter weights only; download the base model directly from Hugging Face below)
 - **Training dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 
 ## 1. Upstream Base Model & Setup

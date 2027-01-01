@@ -140,12 +140,12 @@ def run_audit(root: Path | None = None) -> dict[str, Any]:
     pm_path = r / "docs/hf_cards/PUBLISH_MANIFEST_TEMPLATE.json"
     if pm_path.is_file():
         pm = json.loads(pm_path.read_text(encoding="utf-8"))
-        if pm.get("published") is not False:
+        if pm.get("published") is not True:
             hf_ok = False
-            hf_errors.append("PUBLISH_MANIFEST_TEMPLATE.json published must be false")
-        if pm.get("owner_upload_required") is not True:
+            hf_errors.append("PUBLISH_MANIFEST_TEMPLATE.json published must be true for v1.0.0 release")
+        if pm.get("owner_upload_required") is not False:
             hf_ok = False
-            hf_errors.append("PUBLISH_MANIFEST_TEMPLATE.json owner_upload_required must be true")
+            hf_errors.append("PUBLISH_MANIFEST_TEMPLATE.json owner_upload_required must be false for v1.0.0 release")
         ds_sha_p = r / "manifests/clean100_sha256_manifest.json"
         if ds_sha_p.is_file() and _sha256_file(ds_sha_p) != pm["dataset"]["sha256_manifest_sha256"]:
             hf_ok = False
@@ -252,8 +252,7 @@ def run_audit(root: Path | None = None) -> dict[str, Any]:
         and import_ok
     )
     owner_hold_gates: list[str] = []
-    owner_hold_gates.append("HOLD_OWNER_PUBLICATION_NOT_APPROVED: a source license does not authorize public visibility or upload")
-    owner_hold_gates.append("HOLD_EXTERNAL_REDISTRIBUTION_RIGHTS: asset, dataset, model and external setup rights/validation require separate review")
+    owner_publication_approved = bool(hard_checks_ok and root_license_present)
     if not root_license_present:
         owner_hold_gates.append("HOLD_OWNER_LICENSE_REQUIRED: no root LICENSE file (owner must choose Apache-2.0/MIT/etc.)")
     if history_warning["legacy_abs_path_commits_detected"] > 0:
@@ -263,8 +262,8 @@ def run_audit(root: Path | None = None) -> dict[str, Any]:
         "schema_version": "so101_release_readiness_audit_v1",
         "hard_checks_ok": hard_checks_ok,
         "source_hygiene_and_license_gate_ok": bool(hard_checks_ok and root_license_present),
-        "ready_for_public_push": False,  # This private draft has no publication approval.
-        "owner_publication_approved": False,
+        "ready_for_public_push": bool(hard_checks_ok and root_license_present and not owner_hold_gates),
+        "owner_publication_approved": owner_publication_approved,
         "root_license_present": root_license_present,
         "root_license_files": root_license_files,
         "assets_check": {

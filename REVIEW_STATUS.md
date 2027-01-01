@@ -7,20 +7,20 @@ All results are **simulation only** on **Isaac Lab 3.1.0 + Newton 1.9.0** (`OVPh
 | Task | Status | Notes |
 |---|---|---|
 | **`handover`** (`cube_handover_v1`) | **Verified end-to-end (flagship)** | Clean cohorts + optional handover-only corrective cohorts, LeRobot v3 export, static/moving GUI, and `locked40` closed-loop evaluation across ACT, Diffusion, and Cosmos3-Edge. |
-| **`stack`** (`cooperative_stack_bimanual_v1`) | **10-demo live GPU run: `5/10` accepted & exported** | Verified in `factory_verify10_20270101` (`seeds 992000, 992002, 992004, 992006, 992008`); Stage 1/2 certification, LeRobot v3 export, fresh training, and static camera inspection. |
-| **`sorting`** (`multicolor_cube_sort_v1`) | **`0/10` on live Stage-1 `v3` rerun — under diagnosis** | `Green R->L` seed sampler fixed; live `sorting` Stage-1 `v3` rerun rejected `10/10` (`5` FAR `source edge-contact IK failed strict geometry` + `5` NEAR `r_qd[5]=1.52..1.639 > 0.969 rad/s`, following prior `v2` `0/10`). |
-| **`box`** (`handled_loaded_box_source_v1`) | **10-demo live GPU run: `6/10` accepted & exported** | Verified in `factory_verify10_20270101` (4 rejected by strict guards); per-tick rigid-body Cartesian IK keeps handle span error `<0.001 mm`. |
+| **`stack`** (`cooperative_stack_bimanual_v1`) | **10-demo live GPU run: `5/10` accepted & exported (`6,651` frames)** | Verified in `factory_verify10_20270101` (`seeds 992000, 992002, 992004, 992006, 992008`); Stage 1/2 certification, LeRobot v3 export, fresh training, and static camera inspection. |
+| **`sorting`** (`multicolor_cube_sort_v1`) | **10-demo live GPU run: `6/10` certified & exported (`11,863` frames)** | Stage-1 receipt SHA `9943207fe3f65e5df87051ffe860bce7ffa6a06d3f8137fc2a28ad29d8e2266d`, Stage-2 dataset manifest SHA `47c4f5f628d8cba16db4ffb5d6e858abd4f58674742c08100d8c3222739217f2`, peak VRAM `12,013 MiB`, `35.95 GiB` min free RAM; zero guard weakening. |
+| **`box`** (`handled_loaded_box_source_v1`) | **10-demo live GPU run: `6/10` accepted & exported (`5,058` frames)** | Verified in `factory_verify10_20270101` (4 rejected by strict guards); per-tick rigid-body Cartesian IK keeps handle span error `<0.001 mm`. |
 
-## Private Hugging Face Repositories
+## Public Hugging Face Repositories (Ungated, `v1.0.0`)
 
-- **Clean100 dataset (100 normal handover demos, causal12):** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) (`684075c68070ffc3bcc90017530ca347a1f2eba2`)
-- **Corrective80 dataset (80 handover recovery demos, separate):** [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) (`4dcc56cd3afa13bbae530bae8bfdeef1b73236a8`)
-- **Assets pack (`portable_dual_assets` 75.41 MiB + `handled_box_source_bundle` 52.48 MiB):** [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) (`9c4c6cc3deed3986cb28858ca165901dcad7ca90`)
-- **Cosmos3-Edge R32 `36K` EMA adapter (`34/40` RW+retreat, `36/40` RW basket, `32/40` Strict1050, `29/40` Strict900):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`420e4146671a82db1d402c58d46c829b35a8fb63`)
-- **Diffusion H32 EMA (`28/40` RW, `28/40` Strict1050):** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) (`d3fd9e4a6a57a81c20b6ae7e47954001d6105f89`)
-- **SmolVLA 32K EMA (`26/40` RW, `25/40` Strict1050):** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) (`3209b13356956ea6e74f363664aed2337db1a276`)
-- **ACT Adaptive v2 EMA (`20/40` RW, `18/40` Strict1050):** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) (`e9a71fb7e495f60dd440040835dedd92b03d8cce`)
-- **X-VLA v5 12K PowerEMA (`24/40` RW, `24/40` Strict1050, `62.68 ms` 4-seed, 2 passing videos):** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) (`304d6e273d10249c47a8f150075951a9b49ee577`) *(v5 16K EMA `21/40` RW, v4 8K `21/40` RW, and v4 3K `16/40` RW retained in `results/xvla_clean100_verified.json`)*
+- **Clean100 dataset (100 normal handover demos, causal12):** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) (`3dd367db54dbfd97de2ce7c2f6214a9fff0a298b`)
+- **Corrective80 dataset (80 handover recovery demos, separate):** [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) (`2e6ba4ae8d44a7878d297b7d69aa91a9292fd425`)
+- **Assets pack (`portable_dual_assets` 75.41 MiB + `handled_box_source_bundle` 52.48 MiB):** [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) (`1fb06e073937dbce5c363fd9750130aac0e85bff`)
+- **Cosmos3-Edge R32 `36K` EMA adapter (`34/40` RW+retreat, `36/40` RW basket, `32/40` Strict1050, `29/40` Strict900):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`96d1f6c753e41eb2fbfa1b2204abdc9aad2464c6`)
+- **Diffusion H32 EMA (`28/40` RW, `28/40` Strict1050):** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) (`fe793686aeabf5c8b6c6585cc23d527a4f1a3ee3`)
+- **SmolVLA 32K EMA (`26/40` RW, `25/40` Strict1050):** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) (`9dd85f8412b71f3e36a595dd68b12acdb4c2d225`)
+- **ACT Adaptive v2 EMA (`20/40` RW, `18/40` Strict1050):** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) (`9efa82b6344cf622cb3da33af7153cd8a3237669`)
+- **X-VLA v5 12K PowerEMA (`24/40` RW, `24/40` Strict1050, `62.68 ms` 4-seed, 2 passing videos):** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) (`b22d48d3a917db8756ec0921453e755e222c0bb3`) *(v5 16K EMA `21/40` RW, v4 8K `21/40` RW, and v4 3K `16/40` RW retained in `results/xvla_clean100_verified.json`)*
 
 ## Platform Status
 - **Ubuntu Linux (RTX 5090 32 GB):** Verified baseline.

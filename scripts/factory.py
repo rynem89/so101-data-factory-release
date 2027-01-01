@@ -577,6 +577,8 @@ def make_generation(a: argparse.Namespace) -> dict:
         return plan(a, "Moving GUI replay of one accepted native handover episode", ("preview_live_handover.py", v), live, True, (path(a.out),))
 
     require(a, "out")
+    if a.op == "generate" and a.task == "sorting" and a.count >= 5 and "--wall" not in getattr(a, "_provided_options", set()):
+        a.wall = max(int(a.wall), 1800)
     v = common_factory(a)
     seed = resolve_seed(a.seed, a.task)
     count = 1 if a.op == "expert" else a.count

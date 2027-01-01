@@ -6,7 +6,7 @@
 
 **ACT Adaptive v2** (`51,573,644` params) is the **fastest real-time policy** on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`20/40` `RW1650` Basket-Placement Success (Primary)** / **`20/40` `RW1650+retreat` (Retreat-Inclusive)** / **`18/40` `Strict1050`** at **`21.50 ms` mean / `22.03 ms` p95** (`0.05×` of the `400 ms` `H=8` budget, `~9.1 GiB` VRAM).
 
-- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
+- **Hosted on Hugging Face (public & ungated):** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
 - **Download & evaluate directly:**
   ```bash
   hf download rynem8/so101-newton-act-clean100-ema --local-dir checkpoints/act_adaptive_ema

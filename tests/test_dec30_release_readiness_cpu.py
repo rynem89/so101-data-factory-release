@@ -311,9 +311,9 @@ def test_corrective_config_and_dry_run_and_fresh_seed_pools() -> None:
 def test_hf_cards_manifest_and_release_audit_cli() -> None:
     import re
     pm = json.loads((REPO_ROOT / "docs/hf_cards/PUBLISH_MANIFEST_TEMPLATE.json").read_text(encoding="utf-8"))
-    assert pm["published"] is False
-    assert pm["owner_upload_required"] is True
-    assert pm["license_status"] == "OWNER_LICENSE_DECISION_REQUIRED"
+    assert pm["published"] is True
+    assert pm["owner_upload_required"] is False
+    assert pm["license_status"] == "OPTION_A_OWNER_APPROVED_APACHE_2_0_AND_NOTICES"
     allowed_hf_urls = {
         "https://huggingface.co/datasets/rynem8/so101-newton-assets",
         "https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12",
@@ -355,11 +355,9 @@ def test_hf_cards_manifest_and_release_audit_cli() -> None:
     assert rep["root_license_present"] is True
     assert hashlib.sha256((REPO_ROOT / "LICENSE").read_bytes()).hexdigest() == "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
     assert rep["source_hygiene_and_license_gate_ok"] is True
-    assert rep["owner_publication_approved"] is False
-    assert any("HOLD_OWNER_PUBLICATION_NOT_APPROVED" in x for x in rep["owner_hold_gates"])
-    assert any("HOLD_EXTERNAL_REDISTRIBUTION_RIGHTS" in x for x in rep["owner_hold_gates"])
-    assert not any("HOLD_LEGACY" in x for x in rep["owner_hold_gates"])
-    assert rep["ready_for_public_push"] is False
+    assert rep["owner_publication_approved"] is True
+    assert rep["owner_hold_gates"] == []
+    assert rep["ready_for_public_push"] is True
     assert rep["gpu_touched"] is False
 
     p_req = subprocess.run(
@@ -371,7 +369,7 @@ def test_hf_cards_manifest_and_release_audit_cli() -> None:
         timeout=30,
         check=False,
     )
-    assert p_req.returncode == 4
+    assert p_req.returncode == 0, p_req.stderr + p_req.stdout
 
 
 

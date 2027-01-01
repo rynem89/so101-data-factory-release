@@ -7,7 +7,7 @@
 **X-VLA v5 12K PowerEMA** (`lerobot/xvla-base`, 880M soft-prompted Vision-Language-Action Transformer, `action_mode="auto"`, `12 → 20 → 12`) is the verified X-VLA champion on `handover` (`Clean100`, `locked40`, simulation only): **`24/40` (60.0%) `RW1650` Basket-Placement Success (Primary)** / **`24/40` (60.0%) `RW1650+retreat` (Retreat-Inclusive)** (`11/20` nom, `13/20` rand) and **`24/40` (60.0%) `Strict1050`** (`11/20` nom, `13/20` rand) at **`57.78 ms` mean / `57.74 ms` p50** (`0.14×` of `400 ms` `H=8` budget) on **`192K` draws (`2.33×` passes)**.
 
 - **Base model:** [`lerobot/xvla-base`](https://huggingface.co/lerobot/xvla-base) + pinned BART tokenizer
-- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) (`304d6e273d10249c47a8f150075951a9b49ee577`)
+- **Hosted on Hugging Face (public & ungated):** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) (`b22d48d3a917db8756ec0921453e755e222c0bb3`)
 - **Dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - **Verified result JSON:** [`results/xvla_clean100_verified.json`](../../results/xvla_clean100_verified.json)
 - **Previews:** 2 verified passing closed-loop clips (`5002` nom, `5105` rand) attached below and on HF (`5001` & `5101` timed out during single-seed `N=1` recording and are withheld).
@@ -23,7 +23,7 @@
 ## Download & Inspect Checkpoint (Hosted on Hugging Face)
 
 ```bash
-# hf auth login only needed while repos remain private during review
+# Public ungated repo (no hf auth login required)
 hf download rynem8/so101-newton-xvla-clean100-ema --local-dir checkpoints/xvla_v5_12k_ema
 # Note: X-VLA closed-loop evaluation is a standalone LeRobot policy-server recipe
 # (not wired into built-in scripts/factory.py evaluate / scripts/eval_closed_loop.py,

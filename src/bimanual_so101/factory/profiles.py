@@ -1188,10 +1188,19 @@ def verify_stage2_certified_inputs(
                     raise ValueError(f"ledger[{idx}] {key} evaluator_summary.max_retreat_dwell_ticks={r_ticks!r} < 180")
             else:
                 tspec = _TASK_STAGE1_SPECS[task_id]
-                supported_color = task_id == "multicolor_cube_sort_v1" and supported_source_context is not None
+                ev_sum_chk = row.get("evaluator_summary")
+                flags = row.get("strict_flags")
+                supported_color = task_id == "multicolor_cube_sort_v1" and (
+                    supported_source_context is not None
+                    or (
+                        isinstance(flags, Mapping)
+                        and "supported_cross_arm_relay_verified" in flags
+                        and isinstance(ev_sum_chk, Mapping)
+                        and ev_sum_chk.get("route_contract") == "supported_table_relay_dynamic_retention_edge_v8"
+                    )
+                )
                 req_flags = tuple(tspec["strict_flags"]) + (("supported_cross_arm_relay_verified",) if supported_color else ())
                 expected_value = lambda fk: not (supported_color and fk == "cross_arm_handover_verified")
-                flags = row.get("strict_flags")
                 if not isinstance(flags, Mapping) or set(flags.keys()) != set(req_flags):
                     raise ValueError(
                         f"ledger[{idx}] {key} strict_flags for {task_id} must have exact keys {list(req_flags)}, "
@@ -1213,6 +1222,10 @@ def verify_stage2_certified_inputs(
                 ev_sum = row.get("evaluator_summary")
                 if not isinstance(ev_sum, Mapping):
                     raise ValueError(f"ledger[{idx}] {key} missing required 'evaluator_summary' object")
+                if supported_color and ev_sum.get("supported_cross_arm_relay_verified") is not True:
+                    raise ValueError(
+                        f"ledger[{idx}] {key} evaluator_summary.supported_cross_arm_relay_verified must be strict bool True"
+                    )
                 if ev_sum.get("reset_verified") is not True:
                     raise ValueError(f"ledger[{idx}] {key} evaluator_summary.reset_verified must be strict bool True")
                 if ev_sum.get("terminal_phase") != tspec["terminal_phase"]:
@@ -1441,7 +1454,10 @@ def verify_stage2_certified_inputs(
             ds = tuple(str(x) for x in (ev_sum_row.get("distractors") or ()))
             if tc and ds:
                 dyn_expected_objs = tc + ds
-            if supported_source_context is not None:
+            if (
+                supported_source_context is not None
+                or ev_sum_row.get("route_contract") == "supported_table_relay_dynamic_retention_edge_v8"
+            ):
                 dyn_expected_phases = tuple("post_supported_relay_sorting" if x == "post_handover_sorting" else x for x in _TASK_STAGE1_SPECS[task_id]["phases"])
         npz_info = _verify_stage1_cert_npz(
             rec_resolved,

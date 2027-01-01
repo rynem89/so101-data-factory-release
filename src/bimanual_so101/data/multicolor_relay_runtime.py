@@ -109,19 +109,48 @@ def pace_loaded(q,g,max_rate=LOADED_RATE):
  require(np.max(np.abs(np.diff(path,axis=0)))<=max_rate+1e-10,'loaded rate')
  return path,np.full(len(path),g[0])
 def edge_drop(rel,seed):
- nominal,release,_=_solve_grasp_relative_drop('right',rel,STATION,.02,q_seed_hint=seed)
- yaw=float(np.arctan2(release[1,0],release[0,0]));R0=Rotation.from_euler('z',yaw).as_matrix();sgN=T_SG_FROM_USD[:3,:3]@SOURCE_CONTACT_NORMAL_USD
- # Deterministic sign selected by source's measured world-normal direction,
- # not a search over outcomes. Same nominal station xy and yaw.
- candidates=[R0@Rotation.from_euler('x',sign*EDGE_TILT_DEG,degrees=True).as_matrix() for sign in (-1,1)];R=max(candidates,key=lambda x:float(np.dot(x[:2,2],sgN[:2])))
- target=np.eye(4);target[:3,:3]=R;target[:3,3]=[*release[:2,3],.02*np.sum(abs(R[2,:]))]
- # Exact station center independent of previous nominal IK residual.
  from bimanual_so101.schedulegen.cluttered_room_dr import usd_xy_to_sg_xy
- target[:2,3]=usd_xy_to_sg_xy(*STATION)
- want=target@np.linalg.inv(rel);q=solve_ik_5dof(want,nominal,arm='right',min_tcp_z=.009,max_iters=100);fk=forward_kinematics(q,'right');actual=fk.T_tcp@rel
- tilt=float(np.degrees(np.arccos(np.clip(actual[2,2],-1,1))));bottom=float(verts(actual)[:,2].min());xyerr=float(np.linalg.norm(actual[:2,3]-target[:2,3]));zerr=float(abs(actual[2,3]-target[2,3]));pe=float(np.linalg.norm(fk.T_tcp[:3,3]-want[:3,3]));gt=min(gripper_table_clearance(fk,TABLETOP_CUBE_GRASP_CLOSED_RAD),gripper_table_clearance(fk,GRIPPER_OPEN_RAD));ct=camera_table_clearance(fk)
- require(1.0<=tilt<=2.0 and abs(bottom)<=.001 and xyerr<=.001 and zerr<=.001 and pe<=.001 and gt>=.0091 and ct>=.015 and np.dot(actual[:2,2],sgN[:2])>0,'source edge-contact IK failed strict geometry')
- return q,actual,{'drop_xy_error_mm':1000*xyerr,'drop_z_error_mm':1000*zerr,'drop_pos_error_mm':1000*pe,'drop_tilt_deg':tilt,'drop_bottom_m':bottom,'drop_gripper_table_mm':1000*gt,'drop_camera_table_mm':1000*ct,'release_center_sg':actual[:3,3].tolist(),'world_source_edge_normal_alignment':float(np.dot(actual[:2,2],sgN[:2]))}
+ rel=np.asarray(rel,dtype=float);q_hint=np.asarray(seed,dtype=float)
+ sgN=T_SG_FROM_USD[:3,:3]@SOURCE_CONTACT_NORMAL_USD
+ station_sg=np.array(usd_xy_to_sg_xy(*STATION),dtype=float)
+ base=get_arm_base_xyz('right')
+ radial_ang=math.atan2(float(station_sg[1]-base[1]),float(station_sg[0]-base[0]))
+ pan=float(np.clip(-radial_ang,-1.85,1.85))
+ inv_rel=np.linalg.inv(rel)
+ inits=[];yaw_cands=[]
+ try:
+  nominal,release,_=_solve_grasp_relative_drop('right',rel,STATION,.02,q_seed_hint=q_hint)
+  inits.append(nominal)
+  yaw_cands.append(float(np.arctan2(release[1,0],release[0,0])))
+ except ValueError:
+  pass
+ inits.extend([
+  np.array([pan,0.35,-0.05,1.25,float(q_hint[4])],dtype=float),
+  np.array([pan,0.35,-0.05,1.25,0.0],dtype=float),
+  np.array([pan,0.35,-0.05,1.25,1.55],dtype=float),
+  np.array([pan,0.35,-0.05,1.25,-1.55],dtype=float),
+  np.array([pan,0.0,0.5,0.7,float(q_hint[4])],dtype=float),
+ ])
+ # Deterministic sweep over all 24 station yaws so any 5-DoF residual tilt in `rel`
+ # (e.g. FAR vertical grasps with rel_euler_z ~= -90 deg) aligns with the actuated radial
+ # pitch plane. All strict geometry checks and EDGE_TILT_DEG / normal sign rules stay unchanged.
+ yaw_cands.extend(radial_ang+math.radians(float(deg)) for deg in range(0,360,15))
+ best=None
+ for yaw in yaw_cands:
+  R0=Rotation.from_euler('z',yaw).as_matrix()
+  candidates=[R0@Rotation.from_euler('x',sign*EDGE_TILT_DEG,degrees=True).as_matrix() for sign in (-1,1)]
+  R=max(candidates,key=lambda x:float(np.dot(x[:2,2],sgN[:2])))
+  target=np.eye(4);target[:3,:3]=R;target[:3,3]=[station_sg[0],station_sg[1],.02*np.sum(abs(R[2,:]))]
+  want=target@inv_rel
+  for init in inits:
+   q=solve_ik_5dof(want,init,arm='right',min_tcp_z=.009,max_iters=100);fk=forward_kinematics(q,'right');actual=fk.T_tcp@rel
+   tilt=float(np.degrees(np.arccos(np.clip(actual[2,2],-1,1))));bottom=float(verts(actual)[:,2].min());xyerr=float(np.linalg.norm(actual[:2,3]-target[:2,3]));zerr=float(abs(actual[2,3]-target[2,3]));pe=float(np.linalg.norm(fk.T_tcp[:3,3]-want[:3,3]));gt=min(gripper_table_clearance(fk,TABLETOP_CUBE_GRASP_CLOSED_RAD),gripper_table_clearance(fk,GRIPPER_OPEN_RAD));ct=camera_table_clearance(fk);dot=float(np.dot(actual[:2,2],sgN[:2]))
+   if 1.0<=tilt<=2.0 and abs(bottom)<=.001 and xyerr<=.001 and zerr<=.001 and pe<=.001 and gt>=.0091 and ct>=.015 and dot>0:
+    score=abs(tilt-EDGE_TILT_DEG)*1e-3+xyerr+zerr+pe+abs(bottom)+1e-4*float(np.linalg.norm(q-q_hint))
+    if best is None or score<best[0]:
+     best=(score,q.copy(),actual.copy(),{'drop_xy_error_mm':1000*xyerr,'drop_z_error_mm':1000*zerr,'drop_pos_error_mm':1000*pe,'drop_tilt_deg':tilt,'drop_bottom_m':bottom,'drop_gripper_table_mm':1000*gt,'drop_camera_table_mm':1000*ct,'release_center_sg':actual[:3,3].tolist(),'world_source_edge_normal_alignment':dot})
+ require(best is not None,'source edge-contact IK failed strict geometry')
+ return best[1],best[2],best[3]
 def taper_joint(pp,drop,rel):
  q=np.linspace(pp,drop,1001);bottom=np.array([verts(forward_kinematics(x,'right').T_tcp@rel)[:,2].min() for x in q]);idx=np.where(bottom<=EDGE_TAPER_BOTTOM_M)[0];require(len(idx)>0 and idx[0]>0,'near-table taper crossing missing');i=int(idx[0]);require(np.max(bottom[i:])<=EDGE_TAPER_BOTTOM_M+1e-8,'near-contact taper exits near-table segment');return q[i],float(bottom[i])
 def donor_from_boundary(prev,rel,obs):

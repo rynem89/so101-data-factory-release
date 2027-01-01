@@ -573,7 +573,7 @@
           "eval_cmd": "python scripts/factory.py evaluate --task handover --model act --split locked40 --checkpoint $CKPT --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_act_40 --check",
           "recipe_doc": "docs/recipes/act.md",
           "hf_repo": "https://huggingface.co/rynem8/so101-newton-act-clean100-ema",
-          "hf_revision": "e9a71fb7e495f60dd440040835dedd92b03d8cce"
+          "hf_revision": "9efa82b6344cf622cb3da33af7153cd8a3237669"
         }
       }
     ]

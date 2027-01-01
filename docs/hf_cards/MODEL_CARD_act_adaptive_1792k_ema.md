@@ -14,7 +14,7 @@ pipeline_tag: robotics
 
 # ACT Adaptive v2 1.792M EMA — SO-101 Bimanual Handover (`clean100`, Staged Model Card)
 
-> **Private Hugging Face model:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema). Trained on [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12). Related models: [Cosmos3-Edge R32 EMA](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) · [Diffusion H32 EMA](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) · [Corrective80](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12).
+> **Public Hugging Face model:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema). Trained on [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12). Related models: [Cosmos3-Edge R32 EMA](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) · [Diffusion H32 EMA](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) · [Corrective80](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12).
 
 - **Repo ID:** `rynem8/so101-newton-act-clean100-ema`
 - **Domain:** **SIMULATION ONLY** (`m16_hybrid_legacy_overhead_v1`, Isaac Lab 3.1.0 + OVPhysX + OVRTX RTPT). Zero physical-robot transfer claimed.

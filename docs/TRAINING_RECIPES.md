@@ -72,15 +72,15 @@ python scripts/factory.py train --task sorting --model cosmos --data-profile fre
 
 For **SmolVLA**, use either `factory.py train --model smolvla` (guarded wrapper in `scripts/train_smolvla.py`, supporting `--profile laptop_8gb --max-updates 50 --video-backend pyav`) or the standalone command in [docs/recipes/smolvla.md](recipes/smolvla.md). For **X-VLA** (`action_mode=auto`), open [docs/recipes/xvla.md](recipes/xvla.md). On `--profile laptop_8gb`, **Diffusion H32** is explicitly `HOLD` due to its `293.1M`-param static memory footprint.
 
-## Private Hugging Face Datasets & Models
+## Public Hugging Face Datasets & Models
 
 - **Clean100 dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - **Corrective80 dataset (separate recovery corpus):** [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12)
-- **Assets Pack (`portable_dual_assets` + `box` source):** [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) (`9c4c6cc3deed3986cb28858ca165901dcad7ca90`)
-- **Cosmos3-Edge R32 `36K` EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`420e4146671a82db1d402c58d46c829b35a8fb63`)
-- **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) (`d3fd9e4a6a57a81c20b6ae7e47954001d6105f89`)
-- **SmolVLA 32K EMA:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) (`3209b13356956ea6e74f363664aed2337db1a276`)
-- **X-VLA v5 12K PowerEMA:** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) (`304d6e273d10249c47a8f150075951a9b49ee577`)
-- **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) (`e9a71fb7e495f60dd440040835dedd92b03d8cce`)
+- **Assets Pack (`portable_dual_assets` + `box` source):** [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) (`1fb06e073937dbce5c363fd9750130aac0e85bff`)
+- **Cosmos3-Edge R32 `36K` EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`96d1f6c753e41eb2fbfa1b2204abdc9aad2464c6`)
+- **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) (`fe793686aeabf5c8b6c6585cc23d527a4f1a3ee3`)
+- **SmolVLA 32K EMA:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) (`9dd85f8412b71f3e36a595dd68b12acdb4c2d225`)
+- **X-VLA v5 12K PowerEMA:** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) (`b22d48d3a917db8756ec0921453e755e222c0bb3`)
+- **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) (`9efa82b6344cf622cb3da33af7153cd8a3237669`)
 
 [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Eval Studio v3](EVAL_STUDIO.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md)

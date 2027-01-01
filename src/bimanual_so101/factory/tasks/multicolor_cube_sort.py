@@ -1299,14 +1299,26 @@ class MulticolorCubeSortGenerator:
                         }
                     )
                 else:
-                    # R->L: Right picks cube, stages jaw close gently, lifts smoothly into tucked _Q_H1_R_VIA carry pose,
-                    # and dwells calmly before handing off to the supported-relay boundary (zero guard weakening).
+                    # R->L: Right picks cube, stages jaw close gently to a pitch-compensated target
+                    # (preventing PhysX TGS over-penetration jaw velocity spikes on pitched NEAR grasps
+                    # while keeping firm bilateral contact and zero command jump at lifted_GreenCube),
+                    # lifts smoothly into tucked _Q_H1_R_VIA carry pose, and dwells calmly.
+                    grasp_tcp_tilt_deg = math.degrees(
+                        math.acos(float(np.clip(-forward_kinematics(p_sol["q_grasp"], "right").T_tcp[2, 2], -1.0, 1.0)))
+                    )
+                    r2l_grasp_jaw_rad = float(
+                        np.clip(
+                            TABLETOP_CUBE_GRASP_CLOSED_RAD + 0.0030 + 0.00038 * min(grasp_tcp_tilt_deg, 10.0),
+                            0.3510,
+                            0.3550,
+                        )
+                    )
                     _move_both(_Q_H1_L_BACK, GRIPPER_OPEN_RAD, p_sol["q_pre_pick"], GRIPPER_OPEN_RAD)
                     pp = _cur_len() - 1
                     events[f"pre_pick_{cname}"] = pp
                     _move_both(_Q_H1_L_BACK, GRIPPER_OPEN_RAD, p_sol["q_grasp"], GRIPPER_OPEN_RAD, connect_l=False, connect_r=False, arm_rate=min(0.020, arm_rate_cap))
                     _dwell_here(4)
-                    for right_jaw_target in (0.620, 0.540, 0.460, 0.400, TABLETOP_CUBE_GRASP_CLOSED_RAD):
+                    for right_jaw_target in (0.620, 0.540, 0.460, 0.400, r2l_grasp_jaw_rad):
                         _move_both(
                             _Q_H1_L_BACK,
                             GRIPPER_OPEN_RAD,
@@ -1326,7 +1338,7 @@ class MulticolorCubeSortGenerator:
                         _Q_H1_L_BACK,
                         GRIPPER_OPEN_RAD,
                         p_sol["q_lift"],
-                        TABLETOP_CUBE_GRASP_CLOSED_RAD,
+                        r2l_grasp_jaw_rad,
                         r_carry=True,
                         connect_l=False,
                         connect_r=False,
@@ -1337,22 +1349,22 @@ class MulticolorCubeSortGenerator:
                         _Q_H1_L_BACK,
                         GRIPPER_OPEN_RAD,
                         _Q_H1_R_VIA,
-                        TABLETOP_CUBE_GRASP_CLOSED_RAD,
+                        r2l_grasp_jaw_rad,
                         r_carry=True,
                         arm_rate=min(0.0135, arm_rate_cap),
                     )
                     _dwell_here(24)
                     events[f"lifted_{cname}"] = _cur_len() - 1
 
-                    _move_both(_Q_H1_L_BACK, GRIPPER_OPEN_RAD, _Q_H1_R_PRE, TABLETOP_CUBE_GRASP_CLOSED_RAD, r_carry=True, connect_l=False, connect_r=False, arm_rate=min(0.024, arm_rate_cap))
-                    _move_both(_Q_H1_L_BACK, GRIPPER_OPEN_RAD, _Q_H1_R_GRASP, TABLETOP_CUBE_GRASP_CLOSED_RAD, r_carry=True, connect_l=False, connect_r=False, arm_rate=min(0.022, arm_rate_cap))
+                    _move_both(_Q_H1_L_BACK, GRIPPER_OPEN_RAD, _Q_H1_R_PRE, r2l_grasp_jaw_rad, r_carry=True, connect_l=False, connect_r=False, arm_rate=min(0.024, arm_rate_cap))
+                    _move_both(_Q_H1_L_BACK, GRIPPER_OPEN_RAD, _Q_H1_R_GRASP, r2l_grasp_jaw_rad, r_carry=True, connect_l=False, connect_r=False, arm_rate=min(0.022, arm_rate_cap))
                     _dwell_here(4)
                     ho_arr = _cur_len() - 1
                     events[f"handover_{ho_idx}_arrival"] = ho_arr
 
                     # Left approaches _Q_H1_L_BACK -> _Q_H1_L_DOWN -> _Q_H1_L_HO & closes jaw; dual overlap.
-                    _move_both(_Q_H1_L_DOWN, GRIPPER_OPEN_RAD, _Q_H1_R_GRASP, TABLETOP_CUBE_GRASP_CLOSED_RAD, r_carry=True, connect_l=False, connect_r=False, arm_rate=min(0.024, arm_rate_cap))
-                    _move_both(_Q_H1_L_HO, GRIPPER_OPEN_RAD, _Q_H1_R_GRASP, TABLETOP_CUBE_GRASP_CLOSED_RAD, r_carry=True, connect_l=False, connect_r=False, arm_rate=min(0.020, arm_rate_cap))
+                    _move_both(_Q_H1_L_DOWN, GRIPPER_OPEN_RAD, _Q_H1_R_GRASP, r2l_grasp_jaw_rad, r_carry=True, connect_l=False, connect_r=False, arm_rate=min(0.024, arm_rate_cap))
+                    _move_both(_Q_H1_L_HO, GRIPPER_OPEN_RAD, _Q_H1_R_GRASP, r2l_grasp_jaw_rad, r_carry=True, connect_l=False, connect_r=False, arm_rate=min(0.020, arm_rate_cap))
                     # Native measured N1 seed990983 failed at receiver jaw .5667
                     # (measured .5933, +6.1118rad/s rebound and 4.1379Nm guard).
                     # Settle both calibrated approach poses before jaw contact, then
@@ -1362,7 +1374,7 @@ class MulticolorCubeSortGenerator:
                     receiver_open_settled = _cur_len() - 1
                     events[f"handover_{ho_idx}_receiver_open_settled"] = receiver_open_settled
                     for left_jaw_target in (0.640, 0.600, 0.560, 0.520, 0.480, 0.440, 0.400, 0.370, LEFT_GRASP_CLOSED_RAD):
-                        _move_both(_Q_H1_L_HO, left_jaw_target, _Q_H1_R_GRASP, TABLETOP_CUBE_GRASP_CLOSED_RAD,
+                        _move_both(_Q_H1_L_HO, left_jaw_target, _Q_H1_R_GRASP, r2l_grasp_jaw_rad,
                                    l_carry=True, r_carry=True, connect_l=False, connect_r=False, jaw_rate=min(0.006, jaw_rate_cap))
                         _dwell_here(4)
                     dual_lock = _cur_len() - 1

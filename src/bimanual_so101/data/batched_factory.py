@@ -3208,6 +3208,39 @@ _MULTI_OBJECT_STAGE_TASKS: tuple[str, ...] = (
 )
 
 
+def _verify_stage2_multicolor_bin_colors(
+    cfg_bin_colors_rgb: Mapping[str, Any],
+    *,
+    supported_source_context: Mapping[str, Any] | None,
+    episode_export_bundles: Mapping[Any, Mapping[str, Any]],
+) -> None:
+    """Verify Stage 2 same-color platform RGB mapping matches certified source fail-closed."""
+    if supported_source_context is not None:
+        expected_rgb = supported_source_context["ledger"]["evaluator_summary"]["bin_colors_rgb"]
+        if cfg_bin_colors_rgb != expected_rgb:
+            raise ValueError("Stage2 same-color platform assignment changed from certified source")
+        return
+
+    if not episode_export_bundles:
+        raise ValueError("Stage2 same-color platform verification requires non-empty episode_export_bundles")
+    first_rgb: Mapping[str, Any] | None = None
+    for ekey, bundle in episode_export_bundles.items():
+        task_meta = bundle.get("task_metadata") if isinstance(bundle, Mapping) else None
+        ep_rgb = task_meta.get("bin_colors_rgb") if isinstance(task_meta, Mapping) else None
+        if not isinstance(ep_rgb, Mapping) or not ep_rgb:
+            raise ValueError(
+                f"Stage2 episode bundle {ekey!r} missing required task_metadata.bin_colors_rgb"
+            )
+        if first_rgb is None:
+            first_rgb = ep_rgb
+        elif ep_rgb != first_rgb:
+            raise ValueError(
+                f"Stage2 certified episodes disagree on bin_colors_rgb ({ekey!r}: {ep_rgb!r} != {first_rgb!r})"
+            )
+    if cfg_bin_colors_rgb != first_rgb:
+        raise ValueError("Stage2 same-color platform assignment changed from certified source")
+
+
 def _parse_task_required_objects(
     task_id: str,
     scene_overrides: Mapping[str, Any] | None = None,
@@ -4778,8 +4811,11 @@ def run_stage2_task_batched_render_and_export(
         obj_handles = {oname: scene[cfg.object_attr_map[oname]] for oname in req_objs}
         if task_id == "multicolor_cube_sort_v1":
             from bimanual_so101.sim.scene_multicolor_sort import verify_native_same_color_materials
-            if cfg.bin_colors_rgb != supported_source_context['ledger']['evaluator_summary']['bin_colors_rgb']:
-                raise ValueError("Stage2 same-color platform assignment changed from certified source")
+            _verify_stage2_multicolor_bin_colors(
+                cfg.bin_colors_rgb,
+                supported_source_context=supported_source_context,
+                episode_export_bundles=episode_export_bundles,
+            )
             verify_native_same_color_materials(sim.stage,scene.env_prim_paths,cfg.bin_colors_rgb)
         cam_objs = {cam: scene[cam] for cam in M16_CAMERA_KEYS}
         launch_setup_s = time.perf_counter() - t_total0

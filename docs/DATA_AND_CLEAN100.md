@@ -1,6 +1,6 @@
 # Dataset format and verification
 
-The intended [Clean100 causal12 review dataset](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) is a separate owner-private destination, not bundled in Git. Do not assume access or that upload is complete until its immutable revision and payload manifest are verified. Public redistribution remains subject to owner review.
+The [Clean100 causal12 dataset](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) is publicly hosted on Hugging Face (ungated, not bundled in Git). Pin an immutable revision and verify its payload manifest for exact reproduction.
 
 The [factory workflow](DATA_FACTORY.md) separates CPU expert planning, actual guarded native physics certification, and synchronized rendering of accepted measured state. The standard export is LeRobot v3.0: Parquet for joint observations and commands, metadata/stats, and synchronized H.264 video for three cameras at 20 Hz. Use the [Factory CLI](FACTORY_CLI.md) for generation and export.
 

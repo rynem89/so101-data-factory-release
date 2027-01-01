@@ -456,19 +456,33 @@ def validate_multicolor_sort_stage1_record(
 
     ho_list = ev_sum.get("verified_handovers")
     ho_count = ev_sum.get("cross_arm_handover_count")
-    if (
-        ev_sum.get("cross_arm_handover_verified") is not True
-        or not isinstance(ho_list, list)
-        or type(ho_count) is not int
-        or ho_count < 1
-        or len(ho_list) != ho_count
-    ):
-        raise ValueError(
-            f"Stage 1 record failed cross-arm handover requirement (count={ho_count!r}, list={ho_list!r})"
-        )
-    for ho in ho_list:
-        if not isinstance(ho, Mapping) or ho.get("direction") not in ("L->R", "R->L") or ho.get("cube") not in norm_c2b:
-            raise ValueError(f"Invalid verified_handovers entry: {ho!r}")
+    if ev_sum.get("route_contract") == "supported_table_relay_dynamic_retention_edge_v8":
+        if (
+            ev_sum.get("supported_cross_arm_relay_verified") is not True
+            or ev_sum.get("cross_arm_handover_verified") is not False
+        ):
+            raise ValueError(
+                "Stage 1 supported-relay record must set supported_cross_arm_relay_verified=True "
+                "and cross_arm_handover_verified=False"
+            )
+        if not isinstance(ho_list, list) or type(ho_count) is not int or len(ho_list) != ho_count:
+            raise ValueError(
+                f"Stage 1 supported-relay record has inconsistent verified_handovers (count={ho_count!r}, list={ho_list!r})"
+            )
+    else:
+        if (
+            ev_sum.get("cross_arm_handover_verified") is not True
+            or not isinstance(ho_list, list)
+            or type(ho_count) is not int
+            or ho_count < 1
+            or len(ho_list) != ho_count
+        ):
+            raise ValueError(
+                f"Stage 1 record failed cross-arm handover requirement (count={ho_count!r}, list={ho_list!r})"
+            )
+        for ho in ho_list:
+            if not isinstance(ho, Mapping) or ho.get("direction") not in ("L->R", "R->L") or ho.get("cube") not in norm_c2b:
+                raise ValueError(f"Invalid verified_handovers entry: {ho!r}")
 
     if ev_sum.get("wrong_bin_violations", 1) != 0:
         raise ValueError(f"Stage 1 record has wrong_bin_violations={ev_sum.get('wrong_bin_violations')!r}")

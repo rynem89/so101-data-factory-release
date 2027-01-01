@@ -52,15 +52,15 @@ python3 scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_RO
 python3 scripts/prepare_robot_assets.py --verify-bundle "$SO101_ASSET_ROOT"
 ```
 
-### Option B — Opt-In Verified Asset Pack Bootstrap (Pinned Private Review Repo)
-No automatic download ever occurs. `--bootstrap-hf` downloads `portable_dual_assets/` from the pinned private Hugging Face asset pack **`rynem8/so101-newton-assets@9c4c6cc3deed3986cb28858ca165901dcad7ca90`** into a fresh directory and immediately verifies all 21 dependencies against the producer-pinned digest (`046c19d7...`):
+### Option B — Opt-In Verified Asset Pack Bootstrap (Pinned Public HF Repo)
+No automatic download ever occurs. `--bootstrap-hf` downloads `portable_dual_assets/` from the pinned public Hugging Face asset pack **`rynem8/so101-newton-assets@1fb06e073937dbce5c363fd9750130aac0e85bff`** into a fresh directory and immediately verifies all 21 dependencies against the producer-pinned digest (`046c19d7...`):
 ```bash
 python3 scripts/prepare_portable_dual_assets.py \
-  --bootstrap-hf rynem8/so101-newton-assets@9c4c6cc3deed3986cb28858ca165901dcad7ca90 \
+  --bootstrap-hf rynem8/so101-newton-assets@1fb06e073937dbce5c363fd9750130aac0e85bff \
   --out-dir "$SO101_ASSET_ROOT"
 # Optional `box` task source bundle (52.48 MiB, 15 files):
 python3 scripts/prepare_portable_dual_assets.py \
-  --bootstrap-box-source rynem8/so101-newton-assets@9c4c6cc3deed3986cb28858ca165901dcad7ca90 \
+  --bootstrap-box-source rynem8/so101-newton-assets@1fb06e073937dbce5c363fd9750130aac0e85bff \
   --out-dir "$SO101_BOX_SOURCE"
 ```
 
@@ -76,9 +76,9 @@ python3 scripts/prepare_portable_dual_assets.py \
 
 The `box` task (`handled_loaded_box_source_v1`) adapts the open handled-box transfer reference (`AIRSEAI 5d69bbfb96677e5fd52b4fd60b5824c17de68ce6`). Its external bundle (`Box.usda`, `Nut.usda`, `Shelf.usda`, `asset_manifest.json`, `reset.json`, `plan.npz`, and prior verification receipts — **14 hash-pinned files**, zero bytes committed in Git) must be staged locally via `scripts/prepare_handled_box_source.py` and supplied via `--box-source` or `SO101_BOX_SOURCE` (see [Handled Box Source](HANDLED_BOX_SOURCE.md)). The other three tasks (`handover`, `stack`, `sorting`) require **only** `SO101_ASSET_ROOT` (using procedural geometry + bundled `assets/hex_prism.usda`).
 
-## Hosted on Hugging Face (Not Tracked in Git — Available to Authorized Reviewers)
+## Hosted on Hugging Face (Public & Ungated — No Token Required)
 
-Datasets and trained checkpoints are **not missing** — they are hosted on **Hugging Face** (currently private during review) to keep Git small:
+Datasets and trained checkpoints are **not missing** — they are publicly hosted on **Hugging Face** (ungated, no token required) to keep Git small:
 - `Clean100` dataset: [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - `Corrective80` dataset: [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12)
 - `Assets Pack` (`portable_dual_assets` + `handled_box_source_bundle`): [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets)
