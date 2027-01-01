@@ -176,6 +176,10 @@ def run_audit(root: Path | None = None) -> dict[str, Any]:
             "https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema",
             "https://huggingface.co/rynem8/so101-newton-act-clean100-ema",
             "https://huggingface.co/rynem8/so101-newton-act-clean100-ema/blob/main/LICENSE",
+            # Upstream provenance and public ecosystem precedent citations (ResNet-18 lineage)
+            "https://huggingface.co/timm/resnet18.tv_in1k",
+            "https://huggingface.co/lerobot/act_aloha_sim_transfer_cube_human",
+            "https://huggingface.co/armnet/busybox_push_green_button_diffusion_h16_ddim",
         }
         import re as _re
         for rel_card in (

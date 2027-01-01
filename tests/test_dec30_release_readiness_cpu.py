@@ -325,6 +325,10 @@ def test_hf_cards_manifest_and_release_audit_cli() -> None:
         "https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema",
         "https://huggingface.co/rynem8/so101-newton-act-clean100-ema",
         "https://huggingface.co/rynem8/so101-newton-act-clean100-ema/blob/main/LICENSE",
+        # Upstream provenance and public ecosystem precedent citations (ResNet-18 lineage)
+        "https://huggingface.co/timm/resnet18.tv_in1k",
+        "https://huggingface.co/lerobot/act_aloha_sim_transfer_cube_human",
+        "https://huggingface.co/armnet/busybox_push_green_button_diffusion_h16_ddim",
     }
     for rel_card in (
         "docs/hf_cards/DATASET_CARD_clean100.md",

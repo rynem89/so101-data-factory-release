@@ -78,6 +78,10 @@ pre, post = make_pre_post_processors(
 )
 ```
 
+## License & Backbone Lineage
+
+Original SO-101 contributions are **Apache-2.0** (`LICENSE`). Published checkpoints on [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) retain TorchVision's complete **BSD-3-Clause** license & copyright (`TORCHVISION_LICENSE`, [pytorch/vision LICENSE](https://github.com/pytorch/vision/blob/main/LICENSE)) and verbatim pretrained-model disclaimer ([terms](https://github.com/pytorch/vision#pre-trained-model-license)) for `resnet18-f37072fd.pth` / `ResNet18_Weights.IMAGENET1K_V1`. Hugging Face's `timm` project (`timm/resnet18.tv_in1k`, `timm/models/resnet.py`) labels this URL `bsd-3-clause` (factual ecosystem provenance, **not** direct written TorchVision authorization); precedents include `lerobot/act_aloha_sim_transfer_cube_human` and `armnet/busybox_push_green_button_diffusion_h16_ddim`. See [Assets & Licenses](../ASSETS_AND_LICENSES.md). Clean-room `--backbone` / random-init training remains supported.
+
 ## Measured `locked40` Progression (SIM Only)
 
 **Metric Definitions (SIM Only):** **`RW1650` Basket-Placement Success (Primary)** = full pickup, handover, and settled cube in basket within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`RW1650+retreat` (Retreat-Inclusive)** = same basket completion **plus** 3 s resting home dwell. **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.

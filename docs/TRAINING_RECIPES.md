@@ -78,9 +78,9 @@ For **SmolVLA**, use either `factory.py train --model smolvla` (guarded wrapper 
 - **Corrective80 dataset (separate recovery corpus):** [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12)
 - **Assets Pack (`portable_dual_assets` + `box` source):** [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) (`9c4c6cc3deed3986cb28858ca165901dcad7ca90`)
 - **Cosmos3-Edge R32 `36K` EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`420e4146671a82db1d402c58d46c829b35a8fb63`)
-- **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) (`6f29ace822e8029d1dcb0f80d2fc7752f4a998fb`)
+- **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) (`d3fd9e4a6a57a81c20b6ae7e47954001d6105f89`)
 - **SmolVLA 32K EMA:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) (`3209b13356956ea6e74f363664aed2337db1a276`)
 - **X-VLA v5 12K PowerEMA:** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) (`304d6e273d10249c47a8f150075951a9b49ee577`)
-- **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) (`152511908e684cc30f806465bdcbc8ffcd498dac`)
+- **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) (`e9a71fb7e495f60dd440040835dedd92b03d8cce`)
 
 [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Eval Studio v3](EVAL_STUDIO.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md)
