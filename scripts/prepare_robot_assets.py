@@ -85,6 +85,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--robot-usd-path", type=Path, default=None, help="Optional explicit path to local robot USD.")
     parser.add_argument(
+        "--verify-bundle",
+        type=Path,
+        default=None,
+        help="Verify all 21 portable_dual_assets dependencies against the producer-pinned manifest SHA-256.",
+    )
+    parser.add_argument(
+        "--expected-manifest-sha256",
+        default="046c19d7bc02dd9cd42b9e7db681fbdfbe3a9a225906f8e2e817195e39176d69",
+        help="Producer-pinned portable_manifest.json SHA-256 for --verify-bundle.",
+    )
+    parser.add_argument(
         "--verify-only",
         action="store_true",
         help="Exit non-zero if bundled hashes fail OR local external robot USD is missing/mismatched.",
@@ -130,6 +141,21 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(json.dumps(report, indent=2))
         return 0
+
+    if args.verify_bundle is not None:
+        import sys
+        scripts_dir = str(Path(__file__).resolve().parent)
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        from prepare_portable_dual_assets import verify_portable_bundle
+
+        try:
+            rep = verify_portable_bundle(args.verify_bundle, expected_manifest_sha256=args.expected_manifest_sha256)
+            print(json.dumps(rep, indent=2))
+            return 0
+        except (ValueError, OSError, RuntimeError) as exc:
+            print(json.dumps({"status": "HOLD_PORTABLE_BUNDLE_VERIFY", "error": str(exc), "gpu_touched": False}, indent=2))
+            return 4
 
     report = inspect_assets(args.robot_usd_path)
     print(json.dumps(report, indent=2))

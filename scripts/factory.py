@@ -693,6 +693,41 @@ def make_custom_cosmos(a: argparse.Namespace) -> dict:
 
 
 def make_train(a: argparse.Namespace) -> dict:
+    if a.model == "diffusion" and getattr(a, "profile", None) == "laptop_8gb":
+        raise SystemExit(
+            "HOLD: Diffusion H32 (293.1M params) is NOT qualified for 8 GB laptops (estimated >8 GB total VRAM with optimizer/EMA/video buffers). "
+            "Use --model act or --model smolvla with --profile laptop_8gb, or run Diffusion on >=16–24 GB VRAM."
+        )
+    if a.model == "smolvla":
+        require(a, "dataset", "out")
+        v = [
+            "--dataset-dir", path(a.dataset),
+            "--repo-id", a.repo_id,
+            "--output-dir", path(a.out),
+            "--video-backend", a.video_backend,
+            "--eff-batch", "16",
+            "--workers", str(a.workers),
+            "--seed", str(a.seed),
+            "--max-total-vram-mib", str(a.vram_cap),
+            "--max-idle-vram-mib", str(a.idle_cap),
+            "--min-admission-ram-gib", str(a.min_admission_ram_gib),
+            "--hard-min-ram-gib", str(a.hard_min_ram_gib),
+            "--wall-s", str(a.wall),
+        ]
+        opt(v, "--profile", getattr(a, "profile", None))
+        opt(v, "--max-updates", getattr(a, "max_updates", None))
+        if a.lerobot_python:
+            v += ["--lerobot-python", interpreter(a.lerobot_python)]
+        if "--phys-batch" in getattr(a, "_provided_options", set()):
+            v += ["--phys-batch", str(a.phys_batch)]
+        return plan(
+            a,
+            f"Guarded SmolVLA training for {a.task} (profile={getattr(a, 'profile', None) or 'default'}, video_backend={a.video_backend}).",
+            ("train_smolvla.py", v + ["--dry-run"]),
+            ("train_smolvla.py", v + ["--execute", "--explicit-go"]),
+            True,
+            (path(a.out),),
+        )
     if a.model == "cosmos" and a.data_profile == "fresh":
         return make_custom_cosmos(a)
     if a.data_profile in ("historical", "causal12"):
@@ -719,6 +754,8 @@ def make_train(a: argparse.Namespace) -> dict:
         need(not a.resume_config and a.start_step is None, "ACT resume uses --resume and --start-draws")
         need((a.start_draws > 0) == bool(a.resume), "ACT --resume requires positive --start-draws")
         v += ["--recipe", "adaptive_1792k", "--phys-batch", str(a.phys_batch), "--eff-batch", str(a.eff_batch), "--start-draws", str(a.start_draws), "--target-draws", str(a.target_draws), "--precision", "bf16_fp32loss", "--kernel-mode", "fast_equiv", "--video-backend", a.video_backend, "--lr-scale-mode", "sqrt", "--workers", str(a.workers), "--prefetch", "2"]
+        opt(v, "--profile", getattr(a, "profile", None))
+        opt(v, "--max-updates", getattr(a, "max_updates", None))
         opt(v, "--resume", path(a.resume) if a.resume else None)
         opt(v, "--milestone-draws", a.milestone_draws)
         script = "train_act.py"
@@ -895,7 +932,11 @@ def build_parser() -> argparse.ArgumentParser:
     global_opts(q, resources=True)
     q.add_argument("--updates", type=int)
     q.add_argument("--save-every-applied", type=int)
-    q.add_argument("--model", choices=("act", "diffusion", "cosmos"), required=True)
+    q.add_argument("--model", choices=("act", "diffusion", "cosmos", "smolvla"), required=True)
+    q.add_argument("--profile", choices=("laptop_8gb", "canonical_n1", "canonical_n16_32g"), default=None, help="Optional hardware preset (e.g., laptop_8gb caps VRAM at 7168 MiB, RAM at 12/6 GiB)")
+    q.add_argument("--max-updates", type=int, default=None, help="Optional bounded optimizer-update cap for short qualification probes (ACT/SmolVLA)")
+    q.add_argument("--repo-id", default="local/so101-custom", help="LeRobot --dataset.repo_id identifier (SmolVLA)")
+    q.add_argument("--lerobot-python", type=Path, default=None, help="Python executable inside .venv-train (SmolVLA)")
     q.add_argument("--dataset", type=Path)
     q.add_argument("--manifest", type=Path)
     q.add_argument("--manifest-sha")
@@ -977,7 +1018,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         )
         return 0
-    if a.op in ("view", "expert", "generate", "export", "evaluate") and getattr(a, "profile", None):
+    if a.op in ("view", "expert", "generate", "export", "train", "evaluate") and getattr(a, "profile", None):
         prof_path = ROOT / "configs/data_factory_profiles" / f"{a.profile}.json"
         if prof_path.is_file():
             prof = json.loads(prof_path.read_text(encoding="utf-8"))
@@ -997,6 +1038,13 @@ def main(argv: list[str] | None = None) -> int:
                     a.render_envs = int(prof["num_render_envs"])
                 if "--workers" not in provided:
                     a.workers = int(prof["cpu_workers"])
+                if "--wall" not in provided:
+                    a.wall = int(prof["wall_s"])
+            elif a.op == "train":
+                if "--workers" not in provided:
+                    a.workers = int(prof["cpu_workers"])
+                if a.profile == "laptop_8gb" and "--phys-batch" not in provided:
+                    a.phys_batch = 8
                 if "--wall" not in provided:
                     a.wall = int(prof["wall_s"])
             elif a.op == "view":

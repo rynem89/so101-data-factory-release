@@ -65,8 +65,61 @@ def prepare(source_root, physical, out, apply=False):
     rp=dst/'portable_preparation_receipt.json';rp.write_text(json.dumps(result,indent=2)+'\n');rp.chmod(0o600)
     return result
 
+PINNED_PORTABLE_MANIFEST_SHA256 = "046c19d7bc02dd9cd42b9e7db681fbdfbe3a9a225906f8e2e817195e39176d69"
+
+
+def verify_portable_bundle(bundle_dir: Path, *, expected_manifest_sha256: str = PINNED_PORTABLE_MANIFEST_SHA256) -> dict[str, object]:
+    """Verify all 21 dependencies + physical USD against the PRODUCER-PINNED manifest SHA-256."""
+    root = Path(bundle_dir).expanduser().resolve()
+    need(root.is_dir(), f"portable bundle directory missing: {root}")
+    phys = root / "source_physx_native_hulls_GEOMETRY_ONLY.usd"
+    an = root / "camera_equipped/robotstudio_camera.usda"
+    ma = root / "camera_equipped/portable_manifest.json"
+    for p, label in ((phys, "physical USD"), (an, "analytical wrapper USD"), (ma, "portable_manifest.json")):
+        need(p.is_file(), f"missing {label}: {p}")
+    actual_ma_sha = da.sha(ma)
+    need(
+        actual_ma_sha == expected_manifest_sha256,
+        f"portable_manifest.json SHA mismatch against producer-pinned digest: {actual_ma_sha} != {expected_manifest_sha256}",
+    )
+    contract = da.build_asset_contract(phys, an, ma, expected_manifest_sha256)
+    dep_rows: dict[str, str] = {}
+    for rel, expected in da.CANONICAL_PORTABLE_REL_SHA256.items():
+        fp = (root / rel).resolve()
+        need(fp.is_relative_to(root) and fp.is_file(), f"missing or escaping bundle dependency: {rel}")
+        got = da.sha(fp)
+        need(got == expected, f"bundle dependency hash mismatch for {rel}: {got} != {expected}")
+        dep_rows[rel] = got
+    return {
+        "status": "PASS_PORTABLE_BUNDLE_VERIFIED",
+        "bundle_dir": str(root),
+        "verified_dependency_count": len(dep_rows),
+        "physical_sha256": da.PHYSICAL_SHA,
+        "portable_manifest_sha256": actual_ma_sha,
+        "expected_manifest_sha256": expected_manifest_sha256,
+        "dual_asset_contract_digest": da.dual_asset_contract_digest(contract),
+        "gpu_touched": False,
+    }
+
+
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--licensed-source-root',required=True,type=Path);p.add_argument('--physical-usd',required=True,type=Path);p.add_argument('--out-dir',required=True,type=Path);p.add_argument('--prepare',action='store_true',help='Copy verified local inputs only; otherwise no-write CPU preview.');a=p.parse_args()
-    try: print(json.dumps(prepare(a.licensed_source_root,a.physical_usd,a.out_dir,a.prepare),indent=2));return 0
-    except (ValueError,OSError,RuntimeError) as exc:print(json.dumps({'status':'HOLD_PORTABLE_PREPARATION','error':str(exc),'gpu_touched':False,'physical_certification':False},indent=2));return 4
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--verify-bundle", type=Path, default=None, help="Verify all 21 dependencies in a prepared portable_dual_assets dir against the producer-pinned manifest SHA-256.")
+    p.add_argument("--expected-manifest-sha256", default=PINNED_PORTABLE_MANIFEST_SHA256, help="Producer-pinned portable_manifest.json SHA-256.")
+    p.add_argument("--licensed-source-root", type=Path, default=None)
+    p.add_argument("--physical-usd", type=Path, default=None)
+    p.add_argument("--out-dir", type=Path, default=None)
+    p.add_argument("--prepare", action="store_true", help="Copy verified local inputs only; otherwise no-write CPU preview.")
+    a = p.parse_args()
+    try:
+        if a.verify_bundle is not None:
+            print(json.dumps(verify_portable_bundle(a.verify_bundle, expected_manifest_sha256=a.expected_manifest_sha256), indent=2))
+            return 0
+        if a.licensed_source_root is None or a.physical_usd is None or a.out_dir is None:
+            p.error("Provide --verify-bundle <dir>, OR all three of --licensed-source-root, --physical-usd, and --out-dir.")
+        print(json.dumps(prepare(a.licensed_source_root, a.physical_usd, a.out_dir, a.prepare), indent=2))
+        return 0
+    except (ValueError, OSError, RuntimeError) as exc:
+        print(json.dumps({"status": "HOLD_PORTABLE_PREPARATION", "error": str(exc), "gpu_touched": False, "physical_certification": False}, indent=2))
+        return 4
 if __name__=='__main__':raise SystemExit(main())

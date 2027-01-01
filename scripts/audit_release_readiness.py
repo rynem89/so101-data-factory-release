@@ -159,6 +159,7 @@ def run_audit(root: Path | None = None) -> dict[str, Any]:
             "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",
             "https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema",
             "https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema",
+            "https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema",
             "https://huggingface.co/rynem8/so101-newton-act-clean100-ema",
         }
         import re as _re
@@ -186,10 +187,12 @@ def run_audit(root: Path | None = None) -> dict[str, Any]:
     import_ok = False
     import_err = None
     try:
+        from bimanual_so101.core.paths import build_safe_subprocess_env
+
         proc = subprocess.run(
             [sys.executable, "-c", "import bimanual_so101, pathlib; print(pathlib.Path(bimanual_so101.__file__).resolve())"],
             cwd=str(r),
-            env={"PATH": "/usr/local/bin:/usr/bin:/bin", "PYTHONPATH": str(r / "src"), "CUDA_VISIBLE_DEVICES": ""},
+            env=build_safe_subprocess_env({"PYTHONPATH": str(r / "src"), "CUDA_VISIBLE_DEVICES": ""}),
             capture_output=True,
             text=True,
             timeout=15,

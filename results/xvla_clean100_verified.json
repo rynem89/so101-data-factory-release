@@ -1,7 +1,7 @@
 {
   "schema_version": "benchmark_result_v1",
   "record_id": "xvla_clean100_verified",
-  "display_name": "X-VLA auto (clean100, v4 baseline; v5 EMA in progress)",
+  "display_name": "X-VLA auto v5 12K PowerEMA (clean100)",
   "policy_family": "xvla",
   "environment_domain": "simulation",
   "environment_profile": "m16_hybrid_legacy_overhead_v1",
@@ -29,7 +29,8 @@
     "n_obs_steps": 1,
     "chunk_size": 30,
     "execution_horizon": 8,
-    "action_mode": "auto"
+    "action_mode": "auto",
+    "ema": "PowerEMA (sigma_rel=0.1, applied-step update)"
   },
   "training": {
     "hardware": "Single workstation GPU (32 GiB class, local)",
@@ -56,8 +57,957 @@
       "strict900",
       "rw_basket"
     ],
-    "notes": "v4 baseline, v5 EMA in progress / held (no HF weights published yet). X-VLA v4 8K locked40 completed (21/40 RW [10/20 nom, 11/20 rand], 19/40 Strict1050, 0 guards, 67.11 ms mean). X-VLA v4 3K locked40 retained alongside (16/40 RW, 13/40 Strict1050).",
+    "notes": "X-VLA v5 12K PowerEMA is the verified X-VLA champion: 24/40 (60.0%) RW1650+retreat (11/20 nom, 13/20 rand), 24/40 Strict1050 (11/20 nom, 13/20 rand), 23/40 Strict900, 57.78 ms mean latency (0.14x of 400 ms H=8 budget), 192K draws. v5 16K PowerEMA (21/40 RW, 20/40 Strict1050), v4 8K (21/40 RW, 19/40 Strict1050), and v4 3K (16/40 RW) retained alongside.",
     "locked40": [
+      {
+        "checkpoint_id": "xvla_v5_12k_ema",
+        "label": "X-VLA auto v5 12K PowerEMA (192K draws, 2.33x passes)",
+        "summary_sha256": "cd46bc46445f4e30b89d187bb66539b3320732c75856a89aa4e05f89da5d305a",
+        "total_episodes": 40,
+        "execution_horizon": 8,
+        "n_obs_steps": 1,
+        "eval_semantics_version": "dual_st900_st1050_rw1650_v2",
+        "peak_total_vram_mib": 17247.0,
+        "exposure_draws": 192000,
+        "exposure_passes": 2.33,
+        "policy_telemetry": {
+          "mean_ms": 57.78,
+          "p50_ms": 57.74,
+          "chunk_budget_ms": 400.0,
+          "precision": "float32",
+          "scope": "policy_only_locked40"
+        },
+        "rw_retreat": {
+          "passed": 24,
+          "nominal": 11,
+          "random": 13
+        },
+        "rw_basket": {
+          "passed": 24,
+          "nominal": 11,
+          "random": 13
+        },
+        "strict1050": {
+          "passed": 24,
+          "nominal": 11,
+          "random": 13
+        },
+        "strict900": {
+          "passed": 23,
+          "nominal": 11,
+          "random": 12
+        },
+        "rw_stages": {
+          "pickup": 33,
+          "lift": 33,
+          "handover": 24,
+          "basket_settled": 24,
+          "retreat_bonus": 24
+        },
+        "strict_stages": {
+          "pickup": 32,
+          "handover": 24,
+          "placement": 24
+        },
+        "rw_failures": {
+          "torque_guard": 5,
+          "distractor_contact": 0,
+          "timeout": 11,
+          "other": 0
+        },
+        "strict_failures": {
+          "stable_grasp_slip": 8,
+          "torque_guard": 1,
+          "timeout": 11
+        },
+        "oob_audit": {
+          "total_scalars": 36,
+          "in_exec_h8_scalars": 4,
+          "unexecuted_tail_scalars": 32,
+          "affected_seeds": [
+            5016,
+            5102
+          ],
+          "joint": "left_joint_3",
+          "max_excess_rad": 0.011942
+        },
+        "per_seed": [
+          {
+            "seed": 5000,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 777,
+            "reason": ""
+          },
+          {
+            "seed": 5001,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 779,
+            "reason": ""
+          },
+          {
+            "seed": 5002,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 787,
+            "reason": ""
+          },
+          {
+            "seed": 5003,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 617,
+            "reason": "total_torque_guard_prestep_exceeded"
+          },
+          {
+            "seed": 5004,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 781,
+            "reason": ""
+          },
+          {
+            "seed": 5005,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5006,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 827,
+            "reason": ""
+          },
+          {
+            "seed": 5007,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 782,
+            "reason": ""
+          },
+          {
+            "seed": 5008,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 797,
+            "reason": ""
+          },
+          {
+            "seed": 5009,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 824,
+            "reason": ""
+          },
+          {
+            "seed": 5010,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 803,
+            "reason": ""
+          },
+          {
+            "seed": 5011,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 814,
+            "reason": ""
+          },
+          {
+            "seed": 5012,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 409,
+            "reason": "total_torque_guard_prestep_exceeded"
+          },
+          {
+            "seed": 5013,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 681,
+            "reason": "total_torque_guard_prestep_exceeded"
+          },
+          {
+            "seed": 5014,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 793,
+            "reason": "total_torque_guard_prestep_exceeded"
+          },
+          {
+            "seed": 5015,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5016,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 784,
+            "reason": ""
+          },
+          {
+            "seed": 5017,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5018,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5019,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5100,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5101,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 764,
+            "reason": ""
+          },
+          {
+            "seed": 5102,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5103,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5104,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5105,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 774,
+            "reason": ""
+          },
+          {
+            "seed": 5106,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 855,
+            "reason": ""
+          },
+          {
+            "seed": 5107,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5108,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 765,
+            "reason": ""
+          },
+          {
+            "seed": 5109,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 786,
+            "reason": ""
+          },
+          {
+            "seed": 5110,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1385,
+            "reason": "total_torque_guard_prestep_exceeded"
+          },
+          {
+            "seed": 5111,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5112,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 799,
+            "reason": ""
+          },
+          {
+            "seed": 5113,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 747,
+            "reason": ""
+          },
+          {
+            "seed": 5114,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 797,
+            "reason": ""
+          },
+          {
+            "seed": 5115,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 786,
+            "reason": ""
+          },
+          {
+            "seed": 5116,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 938,
+            "reason": ""
+          },
+          {
+            "seed": 5117,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 746,
+            "reason": ""
+          },
+          {
+            "seed": 5118,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 743,
+            "reason": ""
+          },
+          {
+            "seed": 5119,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 746,
+            "reason": ""
+          }
+        ]
+      },
+      {
+        "checkpoint_id": "xvla_v5_16k_ema",
+        "label": "X-VLA auto v5 16K PowerEMA (256K draws, 3.10x passes)",
+        "summary_sha256": "76267128f16e4240168c40d9480cc2539a345d7995fbebade9e98893f0347d5e",
+        "total_episodes": 40,
+        "execution_horizon": 8,
+        "n_obs_steps": 1,
+        "eval_semantics_version": "dual_st900_st1050_rw1650_v2",
+        "peak_total_vram_mib": 18466.0,
+        "exposure_draws": 256000,
+        "exposure_passes": 3.1,
+        "policy_telemetry": {
+          "mean_ms": 61.7,
+          "p50_ms": 61.22,
+          "chunk_budget_ms": 400.0,
+          "precision": "float32",
+          "scope": "policy_only_locked40"
+        },
+        "rw_retreat": {
+          "passed": 21,
+          "nominal": 11,
+          "random": 10
+        },
+        "rw_basket": {
+          "passed": 21,
+          "nominal": 11,
+          "random": 10
+        },
+        "strict1050": {
+          "passed": 20,
+          "nominal": 10,
+          "random": 10
+        },
+        "strict900": {
+          "passed": 20,
+          "nominal": 10,
+          "random": 10
+        },
+        "rw_stages": {
+          "pickup": 33,
+          "lift": 33,
+          "handover": 21,
+          "basket_settled": 21,
+          "retreat_bonus": 21
+        },
+        "strict_stages": {
+          "pickup": 32,
+          "handover": 21,
+          "placement": 20
+        },
+        "rw_failures": {
+          "torque_guard": 3,
+          "distractor_contact": 0,
+          "timeout": 16,
+          "other": 0
+        },
+        "strict_failures": {
+          "stable_grasp_slip": 10,
+          "torque_guard": 1,
+          "timeout": 16
+        },
+        "oob_audit": {
+          "total_scalars": 9,
+          "in_exec_h8_scalars": 0,
+          "unexecuted_tail_scalars": 9,
+          "affected_seeds": [
+            5102
+          ],
+          "joint": "left_joint_3",
+          "max_excess_rad": 0.006616
+        },
+        "per_seed": [
+          {
+            "seed": 5000,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 783,
+            "reason": ""
+          },
+          {
+            "seed": 5001,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 758,
+            "reason": ""
+          },
+          {
+            "seed": 5002,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 789,
+            "reason": ""
+          },
+          {
+            "seed": 5003,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 705,
+            "reason": "total_torque_guard_prestep_exceeded"
+          },
+          {
+            "seed": 5004,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 789,
+            "reason": ""
+          },
+          {
+            "seed": 5005,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5006,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 840,
+            "reason": ""
+          },
+          {
+            "seed": 5007,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 783,
+            "reason": ""
+          },
+          {
+            "seed": 5008,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 784,
+            "reason": ""
+          },
+          {
+            "seed": 5009,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 775,
+            "reason": ""
+          },
+          {
+            "seed": 5010,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5011,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 818,
+            "reason": ""
+          },
+          {
+            "seed": 5012,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 745,
+            "reason": "total_torque_guard_prestep_exceeded"
+          },
+          {
+            "seed": 5013,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5014,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 737,
+            "reason": "total_torque_guard_prestep_exceeded"
+          },
+          {
+            "seed": 5015,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 871,
+            "reason": ""
+          },
+          {
+            "seed": 5016,
+            "randomized": false,
+            "rw_retreat": true,
+            "strict1050": false,
+            "pickup": true,
+            "handover": true,
+            "steps": 1312,
+            "reason": "strict_fail"
+          },
+          {
+            "seed": 5017,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5018,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5019,
+            "randomized": false,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5100,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5101,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 763,
+            "reason": ""
+          },
+          {
+            "seed": 5102,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5103,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5104,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5105,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 775,
+            "reason": ""
+          },
+          {
+            "seed": 5106,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 832,
+            "reason": ""
+          },
+          {
+            "seed": 5107,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5108,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 761,
+            "reason": ""
+          },
+          {
+            "seed": 5109,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5110,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5111,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": false,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5112,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 783,
+            "reason": ""
+          },
+          {
+            "seed": 5113,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 752,
+            "reason": ""
+          },
+          {
+            "seed": 5114,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 799,
+            "reason": ""
+          },
+          {
+            "seed": 5115,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 786,
+            "reason": ""
+          },
+          {
+            "seed": 5116,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5117,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 763,
+            "reason": ""
+          },
+          {
+            "seed": 5118,
+            "randomized": true,
+            "rw_retreat": false,
+            "strict1050": false,
+            "pickup": true,
+            "handover": false,
+            "steps": 1650,
+            "reason": "timeout"
+          },
+          {
+            "seed": 5119,
+            "randomized": true,
+            "rw_retreat": true,
+            "strict1050": true,
+            "pickup": true,
+            "handover": true,
+            "steps": 769,
+            "reason": ""
+          }
+        ]
+      },
       {
         "checkpoint_id": "xvla_auto_008000",
         "label": "X-VLA auto 8K (128K draws, 1.55x passes)",
@@ -1049,5 +1999,6 @@
       "receipt_sha256": "a4499b8216caad324fd3f2894879500192e9b8c446a0a53085fa9025190ff7fc",
       "source_role": "locked40 summary (3K completed; 8K dev4 3/4)"
     }
-  ]
+  ],
+  "hf_repo": "https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema"
 }

@@ -26,14 +26,17 @@ EVAL_COSMOS_PY = REPO_ROOT / "scripts/eval_cosmos_portable.py"
 
 
 def _run_py(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    env = {
-        "PATH": "/usr/local/bin:/usr/bin:/bin",
-        "CUDA_VISIBLE_DEVICES": "",
-        "HF_HUB_OFFLINE": "1",
-        "TRANSFORMERS_OFFLINE": "1",
-        "PYTHONPATH": str(REPO_ROOT / "src"),
-        "PYTHONDONTWRITEBYTECODE": "1",
-    }
+    from bimanual_so101.core.paths import build_safe_subprocess_env
+
+    env = build_safe_subprocess_env(
+        {
+            "CUDA_VISIBLE_DEVICES": "",
+            "HF_HUB_OFFLINE": "1",
+            "TRANSFORMERS_OFFLINE": "1",
+            "PYTHONPATH": str(REPO_ROOT / "src"),
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+    )
     return subprocess.run(
         [sys.executable, "-B", str(script), *args],
         cwd=str(REPO_ROOT),

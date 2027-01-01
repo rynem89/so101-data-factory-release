@@ -252,43 +252,58 @@ def test_adaptive_ceiling_windows_memory_measurement_helper() -> None:
     import ctypes
     from bimanual_so101.factory.adaptive_ceiling import _read_windows_peak_rss_mib
 
-    class _FakeKernel32:
-        def __init__(self, job_peak_bytes: int = 0) -> None:
-            self._job_peak_bytes = job_peak_bytes
+    class _CallableStub:
+        def __init__(self, impl: object) -> None:
+            self._impl = impl
+            self.argtypes: object = None
+            self.restype: object = None
 
-        def GetCurrentProcess(self) -> int:
+        def __call__(self, *args: object) -> object:
+            return self._impl(*args)  # type: ignore[operator]
+
+    def _make_k32(job_peak_bytes: int = 0) -> object:
+        def _get_cur() -> int:
             return 42
 
-        def QueryInformationJobObject(self, _h: object, info_class: int, buf: object, _size: int, _ret: object) -> int:
+        def _q_job(_h: object, info_class: int, buf: object, _size: int, _ret: object) -> int:
             assert info_class == 9
-            if self._job_peak_bytes <= 0:
+            if job_peak_bytes <= 0:
                 return 0
             # PeakJobMemoryUsed is the final c_size_t field in _JOBOBJECT_EXTENDED_LIMIT_INFORMATION.
             obj = buf._obj  # type: ignore[attr-defined]
-            obj.PeakJobMemoryUsed = self._job_peak_bytes
+            obj.PeakJobMemoryUsed = job_peak_bytes
             return 1
 
-    class _FakePsapi:
-        def __init__(self, ok: bool, peak_ws_bytes: int) -> None:
-            self._ok = ok
-            self._peak_ws_bytes = peak_ws_bytes
+        class _FakeKernel32:
+            GetCurrentProcess = _CallableStub(_get_cur)
+            QueryInformationJobObject = _CallableStub(_q_job)
 
-        def GetProcessMemoryInfo(self, handle: int, buf: object, cb: int) -> int:
+        return _FakeKernel32()
+
+    def _make_ps(ok: bool, peak_ws_bytes: int) -> object:
+        def _get_mem(handle: int, buf: object, cb: int) -> int:
             assert handle == 42 and cb == ctypes.sizeof(buf._obj)  # type: ignore[attr-defined]
-            if not self._ok:
+            if not ok:
                 return 0
-            buf._obj.PeakWorkingSetSize = self._peak_ws_bytes  # type: ignore[attr-defined]
+            buf._obj.PeakWorkingSetSize = peak_ws_bytes  # type: ignore[attr-defined]
             return 1
+
+        class _FakePsapi:
+            GetProcessMemoryInfo = _CallableStub(_get_mem)
+
+        return _FakePsapi()
 
     # Self working set wins when larger than job peak (or job query returns 0).
-    mib_self = _read_windows_peak_rss_mib(kernel32=_FakeKernel32(0), psapi=_FakePsapi(True, 256 * 1024 * 1024))
+    mib_self = _read_windows_peak_rss_mib(kernel32=_make_k32(0), psapi=_make_ps(True, 256 * 1024 * 1024))
     assert mib_self == 256.0
     # Job Object peak captures child tree memory when larger than self peak.
-    mib_job = _read_windows_peak_rss_mib(kernel32=_FakeKernel32(768 * 1024 * 1024), psapi=_FakePsapi(True, 128 * 1024 * 1024))
+    mib_job = _read_windows_peak_rss_mib(
+        kernel32=_make_k32(768 * 1024 * 1024), psapi=_make_ps(True, 128 * 1024 * 1024)
+    )
     assert mib_job == 768.0
     # Fail closed (never return dummy 0.0) when GetProcessMemoryInfo fails.
     with pytest.raises(RuntimeError, match="GetProcessMemoryInfo"):
-        _read_windows_peak_rss_mib(kernel32=_FakeKernel32(0), psapi=_FakePsapi(False, 0))
+        _read_windows_peak_rss_mib(kernel32=_make_k32(0), psapi=_make_ps(False, 0))
 
 
 def test_gpu_guard_windows_shm_conflicts_and_owned_pid_reap(monkeypatch: pytest.MonkeyPatch) -> None:

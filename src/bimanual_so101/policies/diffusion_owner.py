@@ -62,6 +62,38 @@ def save_json_exclusive(path: str | Path, payload: Mapping[str, Any]) -> None:
         fh.write("\n")
 
 
+def resolve_last_checkpoint(checkpoints_dir: str | Path) -> Path:
+    """Resolve ``checkpoints/last`` symlink or Windows fallback ``last_checkpoint.txt`` pointer."""
+    root = Path(checkpoints_dir).expanduser().resolve()
+    last_link = root / "last"
+    if last_link.is_symlink() or last_link.is_dir():
+        return last_link.resolve()
+    pointer_file = root / "last_checkpoint.txt"
+    if pointer_file.is_file():
+        target_name = pointer_file.read_text(encoding="utf-8").strip()
+        if not target_name or "/" in target_name or "\\" in target_name or ".." in target_name:
+            raise ValueError(f"Invalid last_checkpoint.txt target: {target_name!r}")
+        target = (root / target_name).resolve()
+        if not target.is_relative_to(root) or not target.is_dir():
+            raise FileNotFoundError(f"last_checkpoint.txt target missing or escaping {root}: {target_name!r}")
+        return target
+    raise FileNotFoundError(f"Neither checkpoints/last nor checkpoints/last_checkpoint.txt found under {root}")
+
+
+def _write_last_checkpoint_pointer(checkpoints_dir: Path, target_name: str) -> str:
+    """Create ``checkpoints/last`` symlink, falling back to ``last_checkpoint.txt`` on WinError 1314."""
+    last_link = checkpoints_dir / "last"
+    try:
+        last_link.symlink_to(target_name)
+        return "symlink"
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314 and exc.errno not in (1, 13, 38, 95):
+            raise
+        pointer = checkpoints_dir / "last_checkpoint.txt"
+        pointer.write_text(f"{target_name}\n", encoding="utf-8")
+        return "pointer_file"
+
+
 def fork_diffusion_checkpoint_immutable(
     src_ckpt: str | Path,
     dst_run_dir: str | Path,
@@ -110,8 +142,7 @@ def fork_diffusion_checkpoint_immutable(
     if checkpoint_file_inventory(src) != src_inv:
         raise RuntimeError("Source checkpoint mutated during fork!")
 
-    last_link = dst_ckpt.parent / "last"
-    last_link.symlink_to(dst_ckpt.name)
+    last_pointer_mode = _write_last_checkpoint_pointer(dst_ckpt.parent, dst_ckpt.name)
 
     receipt = {
         "schema_version": "diffusion_immutable_fork_v1",
@@ -121,6 +152,7 @@ def fork_diffusion_checkpoint_immutable(
         "only_changed": [f"{cfg_rel}:output_dir"],
         "no_hardlinks": True,
         "source_immutable": True,
+        "last_pointer_mode": last_pointer_mode,
         "source_sha256": src_inv,
         "branch_sha256": dst_inv,
     }

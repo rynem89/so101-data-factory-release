@@ -35,8 +35,9 @@ This repository provides CPU-only OpenUSD derivation code in `src/bimanual_so101
    `scripts/prepare_robot_assets.py --bake-hulls --base-usd assets/local/robotstudio_camera.usda --hulls-manifest <manifest.json> --output assets/local/source_physx_native_hulls_GEOMETRY_ONLY.usd`
    Validates closed 2-manifold edges, outward polygon normals, and per-collider SHA-256 digests, bakes `physics:approximation="convexHull"`, and writes `<output>.audit.json` exclusively.
 4. **Stage D — Portable Bundle Assembly (CPU, implemented here):**
-   `scripts/prepare_portable_dual_assets.py --source-root <licensed_source_root> --physical-usd assets/local/source_physx_native_hulls_GEOMETRY_ONLY.usd --out <portable_dual_assets_dir>`
-   Normalizes relative USD paths and emits `camera_equipped/portable_manifest.json` with SHA-256 digests so `SO101_ASSET_ROOT` can be copied cleanly across Ubuntu and Windows 11 machines without bundling proprietary NVIDIA assets in Git.
+   `scripts/prepare_portable_dual_assets.py --licensed-source-root <licensed_source_root> --physical-usd assets/local/source_physx_native_hulls_GEOMETRY_ONLY.usd --out-dir <portable_dual_assets_dir> --prepare`
+   (Omit `--prepare` for a no-write preview.) Normalizes relative USD paths and emits `camera_equipped/portable_manifest.json` with SHA-256 digests so `SO101_ASSET_ROOT` can be copied cleanly across Ubuntu and Windows 11 machines without bundling proprietary NVIDIA assets in Git. Verify all 21 bundle dependencies against the producer-pinned manifest digest with:
+   `scripts/prepare_portable_dual_assets.py --verify-bundle <portable_dual_assets_dir>` (or `scripts/prepare_robot_assets.py --verify-bundle <portable_dual_assets_dir>`).
 
 Expected files inside `SO101_ASSET_ROOT`:
 - `source_physx_native_hulls_GEOMETRY_ONLY.usd` (`27,855,688` bytes, SHA-256 `0750e2d969d0515be9c4770a74b46ff95a10805572649f70eb4118cc8de101b9`)

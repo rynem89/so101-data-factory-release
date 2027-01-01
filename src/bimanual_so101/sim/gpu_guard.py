@@ -294,25 +294,56 @@ def _terminate_and_close_windows_job(job: Any, *, terminate: bool = True) -> Non
         k32.CloseHandle(job)
 
 
+_WINDOWS_KNOWN_GFX_ENGINES: frozenset[str] = frozenset(
+    {
+        "3d",
+        "copy",
+        "videodecode",
+        "videoencode",
+        "videoprocessing",
+        "vr",
+        "overlay",
+        "gdi",
+        "highpriority3d",
+        "legacympeg",
+        "security",
+        "graphics",
+    }
+)
+_WINDOWS_TYPED_COMPUTE_TYPES: frozenset[str] = frozenset({"C", "C+G"})
+_WIN_JOB_FALLBACK_LOCK = threading.Lock()
+
+
+def _get_win_job_lock(child: Any) -> threading.Lock:
+    lock = getattr(child, "_so101_win_job_lock", None)
+    if isinstance(lock, type(_WIN_JOB_FALLBACK_LOCK)):
+        return lock
+    return _WIN_JOB_FALLBACK_LOCK
+
+
 def close_owned_subprocess_resources(
     child: subprocess.Popen[Any] | None,
     *,
     close_handle_fn: Callable[[Any], Any] | None = None,
+    terminate_job: bool = False,
 ) -> bool:
-    """Explicitly release any attached Win32 Job Object handle even on normal exit."""
+    """Explicitly release any attached Win32 Job Object handle at most once (lock-serialized)."""
     if child is None:
         return False
-    job = getattr(child, "_so101_win_job", None)
-    if job is None:
-        return False
-    try:
-        if close_handle_fn is not None:
-            close_handle_fn(job)
-        else:
-            _terminate_and_close_windows_job(job, terminate=False)
-        return True
-    finally:
+    lock = _get_win_job_lock(child)
+    with lock:
+        if getattr(child, "_so101_win_job_closed", False):
+            return False
+        job = getattr(child, "_so101_win_job", None)
+        if job is None:
+            return False
         child._so101_win_job = None  # type: ignore[attr-defined]
+        child._so101_win_job_closed = True  # type: ignore[attr-defined]
+    if close_handle_fn is not None:
+        close_handle_fn(job)
+    else:
+        _terminate_and_close_windows_job(job, terminate=terminate_job)
+    return True
 
 
 def _build_windows_taskkill_cmd(pid: int) -> list[str]:
@@ -343,6 +374,9 @@ def spawn_owned_subprocess(
     if os.name == "nt":
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
         child = subprocess.Popen(list(cmd), **kwargs)
+        child._so101_win_job_lock = threading.Lock()  # type: ignore[attr-defined]
+        child._so101_win_job_closed = False  # type: ignore[attr-defined]
+        child._so101_win_job = None  # type: ignore[attr-defined]
         job = _create_windows_kill_on_close_job()
         if job and _assign_windows_job(job, child):
             child._so101_win_job = job  # type: ignore[attr-defined]
@@ -434,11 +468,11 @@ def _reap_windows_owned_child(
     every owned descendant are verified gone. Returns ``False`` if ownership snapshot or
     descendant exit cannot be verified.
     """
-    job = getattr(child, "_so101_win_job", None)
+    has_job = getattr(child, "_so101_win_job", None) is not None
     snap_fn = _snapshot_windows_ppid_map if ppid_snapshot_fn is None else ppid_snapshot_fn
     owned_pids: set[int] = {int(child.pid)}
     snapshot_ok = False
-    if job is None:
+    if not has_job:
         try:
             snap0 = snap_fn()
             owned_pids |= _collect_descendant_pids(int(child.pid), snap0)
@@ -451,8 +485,8 @@ def _reap_windows_owned_child(
                 child.terminate()
             with contextlib.suppress(subprocess.TimeoutExpired):
                 child.wait(timeout=float(term_seconds))
-        if job is not None:
-            _terminate_and_close_windows_job(job)
+        if has_job:
+            close_owned_subprocess_resources(child, terminate_job=True)
             with contextlib.suppress(subprocess.TimeoutExpired):
                 child.wait(timeout=float(kill_seconds))
             if child.poll() is None:
@@ -510,9 +544,7 @@ def _reap_windows_owned_child(
                     )
             time.sleep(0.05)
     finally:
-        if job is not None:
-            child._so101_win_job = None  # type: ignore[attr-defined]
-        close_owned_subprocess_resources(child)
+        close_owned_subprocess_resources(child, terminate_job=has_job)
 
 
 def reap_owned_child_group(
@@ -732,27 +764,336 @@ def _query_windows_gpu_engine_usage(
     return parsed if parsed else None
 
 
+def _parse_optional_mib(raw_text: str | None) -> float | None:
+    """Parse MiB telemetry value; return None (unknown) for N/A — NEVER coerce unknown to 0.0."""
+    if raw_text is None:
+        return None
+    text = str(raw_text).strip()
+    if not text:
+        return None
+    up = text.upper()
+    if up in ("[N/A]", "N/A", "NA", "NOT AVAILABLE", "[UNKNOWN ERROR]", "[INSUFFICIENT PERMISSIONS]", "[NOT FOUND]"):
+        return None
+    for suffix in ("MIB", "MB"):
+        if up.endswith(suffix):
+            text = text[: -len(suffix)].strip()
+            break
+    try:
+        val = float(text)
+    except ValueError:
+        return None
+    return val if (math.isfinite(val) and val >= 0.0) else None
+
+
+def _parse_nvidia_smi_xml_processes(
+    xml_text: str,
+    *,
+    my_pid: int,
+    parent_pid: int,
+) -> dict[str, Any]:
+    """Parse authoritative ``nvidia-smi -q -x`` XML keeping exact process type (C/C+G/G) & memory.
+
+    Distinguishes ``driver_total_vram_mib`` (device-level fb used) from ``per_process_vram_mib``
+    (``None`` when WDDM reports ``N/A`` — never coerced to ``0.0``). Fails closed with
+    ``RuntimeError`` on malformed XML or missing ``<gpu>`` elements.
+    """
+    import xml.etree.ElementTree as ET
+
+    if not (xml_text or "").strip():
+        raise RuntimeError("FAIL-CLOSED: empty nvidia-smi -q -x XML output")
+    try:
+        root = ET.fromstring(xml_text)
+    except ET.ParseError as exc:
+        raise RuntimeError(f"FAIL-CLOSED: malformed nvidia-smi XML: {exc}") from exc
+    gpus = root.findall("gpu")
+    if not gpus:
+        raise RuntimeError("FAIL-CLOSED: nvidia-smi XML contained no <gpu> elements")
+    entries: list[dict[str, Any]] = []
+    driver_total_vram_mib: float | None = None
+    for gpu_idx, gpu in enumerate(gpus):
+        fb_used_el = gpu.find("fb_memory_usage/used")
+        if fb_used_el is not None:
+            parsed_total = _parse_optional_mib(fb_used_el.text)
+            if parsed_total is not None:
+                driver_total_vram_mib = max(driver_total_vram_mib or 0.0, parsed_total)
+        procs_el = gpu.find("processes")
+        if procs_el is None:
+            raise RuntimeError(f"FAIL-CLOSED: nvidia-smi XML gpu[{gpu_idx}] missing <processes> section")
+        if len(procs_el) == 0:
+            ptext = (procs_el.text or "").strip().lower()
+            if ptext not in ("", "none"):
+                raise RuntimeError(
+                    f"FAIL-CLOSED: nvidia-smi XML gpu[{gpu_idx}] <processes> unsupported/unavailable: {procs_el.text!r}"
+                )
+        for pinfo in procs_el.findall("process_info"):
+            pid_el = pinfo.find("pid")
+            type_el = pinfo.find("type")
+            name_el = pinfo.find("process_name")
+            mem_el = pinfo.find("used_memory")
+            pid_text = (pid_el.text or "").strip() if pid_el is not None else ""
+            try:
+                pid = int(pid_text)
+            except ValueError:
+                entries.append(
+                    {
+                        "pid": None,
+                        "gpu_index": gpu_idx,
+                        "process_type": (type_el.text or "").strip().upper() if type_el is not None else "UNKNOWN",
+                        "process_name": (name_el.text or "").strip() if name_el is not None else "",
+                        "used_memory_mib": None,
+                        "per_process_vram_mib": None,
+                        "driver_total_vram_mib": driver_total_vram_mib,
+                        "cmd_preview": f"unknown-pid {pid_text!r}",
+                        "source": "nvidia_smi_xml",
+                    }
+                )
+                continue
+            if pid <= 0:
+                entries.append(
+                    {
+                        "pid": pid,
+                        "gpu_index": gpu_idx,
+                        "process_type": "UNKNOWN",
+                        "process_name": (name_el.text or "").strip() if name_el is not None else "",
+                        "used_memory_mib": None,
+                        "per_process_vram_mib": None,
+                        "driver_total_vram_mib": driver_total_vram_mib,
+                        "cmd_preview": f"invalid-pid {pid}",
+                        "source": "nvidia_smi_xml",
+                    }
+                )
+                continue
+            if pid in (my_pid, parent_pid):
+                continue
+            ptype = ((type_el.text or "").strip().upper() if type_el is not None else "") or "UNKNOWN"
+            pname = (name_el.text or "").strip() if name_el is not None else ""
+            mem_mib = _parse_optional_mib(mem_el.text if mem_el is not None else None)
+            mem_label = f"{mem_mib:.1f} MiB" if mem_mib is not None else "N/A (unknown)"
+            entries.append(
+                {
+                    "pid": pid,
+                    "gpu_index": gpu_idx,
+                    "process_type": ptype,
+                    "process_name": pname,
+                    "used_memory_mib": mem_mib,
+                    "per_process_vram_mib": mem_mib,
+                    "driver_total_vram_mib": driver_total_vram_mib,
+                    "cmd_preview": f"[{ptype}] {pname} ({mem_label})"[:200],
+                    "source": "nvidia_smi_xml",
+                }
+            )
+    return {
+        "driver_total_vram_mib": driver_total_vram_mib,
+        "pytorch_allocated_mib": None,
+        "pytorch_reserved_mib": None,
+        "processes": entries,
+    }
+
+
+def _query_nvml_adapter_processes(
+    *,
+    my_pid: int,
+    parent_pid: int,
+    adapter_index: int = 0,
+    nvml_dll_path: str = "nvml.dll",
+) -> list[dict[str, Any]] | None:
+    """Query authoritative Windows NVML compute + graphics running processes on one adapter.
+
+    Returns ``None`` if ``nvml.dll`` is unavailable or fails so caller falls back to
+    ``nvidia-smi -q -x`` XML (never silently returning an empty allow result on error).
+    """
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    nvml_na = 0xFFFFFFFFFFFFFFFF
+
+    class _nvmlProcessInfo_t(ctypes.Structure):
+        _fields_ = [
+            ("pid", wintypes.UINT),
+            ("usedGpuMemory", ctypes.c_ulonglong),
+            ("gpuInstanceId", wintypes.UINT),
+            ("computeInstanceId", wintypes.UINT),
+        ]
+
+    try:
+        nvml = ctypes.WinDLL(nvml_dll_path)  # type: ignore[attr-defined]
+    except OSError:
+        return None
+    try:
+        nvml.nvmlInit_v2.argtypes = []
+        nvml.nvmlInit_v2.restype = ctypes.c_int
+        nvml.nvmlShutdown.argtypes = []
+        nvml.nvmlShutdown.restype = ctypes.c_int
+        nvml.nvmlDeviceGetHandleByIndex_v2.argtypes = [wintypes.UINT, ctypes.POINTER(ctypes.c_void_p)]
+        nvml.nvmlDeviceGetHandleByIndex_v2.restype = ctypes.c_int
+        if nvml.nvmlInit_v2() != 0:
+            return None
+        try:
+            dev = ctypes.c_void_p()
+            if nvml.nvmlDeviceGetHandleByIndex_v2(wintypes.UINT(adapter_index), ctypes.byref(dev)) != 0:
+                return None
+
+            def _read_list(fn_name: str) -> dict[int, float | None] | None:
+                fn = getattr(nvml, fn_name, None)
+                if fn is None:
+                    return None
+                fn.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.UINT), ctypes.POINTER(_nvmlProcessInfo_t)]
+                fn.restype = ctypes.c_int
+                count = wintypes.UINT(64)
+                for _ in range(4):
+                    buf = (_nvmlProcessInfo_t * count.value)()
+                    rc = fn(dev, ctypes.byref(count), buf)
+                    if rc == 0:
+                        out: dict[int, float | None] = {}
+                        for i in range(int(count.value)):
+                            pid = int(buf[i].pid)
+                            raw_mem = int(buf[i].usedGpuMemory)
+                            mem_mib = None if raw_mem == nvml_na else (float(raw_mem) / (1024.0 * 1024.0))
+                            out[pid] = mem_mib
+                        return out
+                    if rc == 7:  # NVML_ERROR_INSUFFICIENT_SIZE
+                        count = wintypes.UINT(max(int(count.value) * 2, 128))
+                        continue
+                    return None
+                return None
+
+            comp = _read_list("nvmlDeviceGetComputeRunningProcesses_v3")
+            gfx = _read_list("nvmlDeviceGetGraphicsRunningProcesses_v3")
+            if comp is None or gfx is None:
+                return None
+            all_pids = sorted(set(comp) | set(gfx))
+            entries: list[dict[str, Any]] = []
+            for pid in all_pids:
+                if pid in (my_pid, parent_pid):
+                    continue
+                in_c = pid in comp
+                in_g = pid in gfx
+                ptype = "C+G" if (in_c and in_g) else ("C" if in_c else "G")
+                mem_mib = comp.get(pid) if in_c else gfx.get(pid)
+                mem_label = f"{mem_mib:.1f} MiB" if mem_mib is not None else "N/A (unknown)"
+                entries.append(
+                    {
+                        "pid": pid,
+                        "gpu_index": adapter_index,
+                        "process_type": ptype,
+                        "process_name": _query_windows_process_image_path(pid) or "",
+                        "used_memory_mib": mem_mib,
+                        "per_process_vram_mib": mem_mib,
+                        "driver_total_vram_mib": None,
+                        "cmd_preview": f"[{ptype}] pid={pid} ({mem_label})",
+                        "source": "nvml",
+                    }
+                )
+            return entries
+        finally:
+            with contextlib.suppress(Exception):
+                nvml.nvmlShutdown()
+    except Exception:
+        return None
+
+
+def _classify_windows_wddm_typed_processes(
+    entries: Sequence[Mapping[str, Any]],
+    *,
+    gpu_engines: Mapping[int, Mapping[str, float]] | None = None,
+    process_path_fn: Callable[[int], str | None] = _query_windows_process_image_path,
+) -> list[dict[str, Any]]:
+    """Strict fail-closed WDDM classifier using authoritative process type (``C``, ``C+G``, ``G``).
+
+    Rules (zero false negatives on WDDM ``[N/A]`` CUDA processes):
+    1. Unknown / missing / non-positive PID -> **BLOCK** fail-closed.
+    2. Unknown / missing process type (not in ``{"C", "C+G", "G"}``) -> **BLOCK** fail-closed.
+    3. Type ``C`` or ``C+G`` -> **BLOCK** unconditionally (even when ``per_process_vram_mib`` is
+       ``None``/``[N/A]`` and even when GPU-Engine compute utilization is ``0%`` or absent!).
+    4. Any entry whose GPU-Engine counters (when present for that PID) include any ``compute*``,
+       ``cuda*``, or unknown engine type -> **BLOCK** fail-closed.
+    5. Only unowned processes explicitly verified as ``G`` (graphics-only, absent from compute
+       list) with zero compute/CUDA/unknown engines are **ALLOWED** (device-level VRAM caps
+       still apply separately).
+    """
+    compute_pids = {
+        int(e["pid"])
+        for e in entries
+        if isinstance(e.get("pid"), int)
+        and int(e["pid"]) > 0
+        and str(e.get("process_type") or "").strip().upper() in _WINDOWS_TYPED_COMPUTE_TYPES
+    }
+    conflicts: list[dict[str, Any]] = []
+    for raw in entries:
+        entry = dict(raw)
+        pid = entry.get("pid")
+        ptype = str(entry.get("process_type") or "").strip().upper()
+        mem_mib = entry.get("per_process_vram_mib", entry.get("used_memory_mib"))
+        entry["per_process_vram_mib"] = mem_mib
+        entry["used_memory_mib"] = mem_mib
+
+        if not isinstance(pid, int) or pid <= 0:
+            entry["classification"] = "blocked_unknown_pid"
+            conflicts.append(entry)
+            continue
+        if ptype not in ("C", "C+G", "G"):
+            entry["classification"] = "blocked_unknown_process_type"
+            conflicts.append(entry)
+            continue
+        if ptype in _WINDOWS_TYPED_COMPUTE_TYPES or pid in compute_pids:
+            entry["classification"] = (
+                "blocked_compute_or_mixed_process_na_vram"
+                if mem_mib is None
+                else "blocked_compute_or_mixed_process"
+            )
+            conflicts.append(entry)
+            continue
+
+        # Strictly type == "G" and absent from compute list.
+        if gpu_engines is not None and pid in gpu_engines:
+            pid_engines = gpu_engines.get(pid, {})
+            for eng_name in pid_engines:
+                eng_low = str(eng_name).strip().lower()
+                if eng_low.startswith("compute") or eng_low.startswith("cuda"):
+                    entry["classification"] = "blocked_graphics_pid_has_compute_engine"
+                    conflicts.append(entry)
+                    break
+                if eng_low not in _WINDOWS_KNOWN_GFX_ENGINES:
+                    entry["classification"] = "blocked_unknown_engine_type"
+                    conflicts.append(entry)
+                    break
+            else:
+                continue
+            continue
+
+        # Check unreadable/protected identity only when process_type wasn't already verified G?
+        # Authoritative driver type == "G" and absent from compute list is allowed even for
+        # protected system display processes (e.g. DWM/CSRSS) under total device VRAM caps.
+        _ = process_path_fn  # kept for signature symmetry
+    return conflicts
+
+
 def _classify_windows_wddm_compute_apps(
     entries: Sequence[Mapping[str, Any]],
     *,
     gpu_engines: Mapping[int, Mapping[str, float]] | None,
     process_path_fn: Callable[[int], str | None] = _query_windows_process_image_path,
 ) -> list[dict[str, Any]]:
-    """Classify Windows WDDM ``nvidia-smi`` entries without weakening fail-closed safety.
+    """Fail-closed classifier for legacy CSV ``nvidia-smi --query-compute-apps`` entries.
 
-    - Any entry with nonzero numeric ``used_memory_mib`` -> BLOCK (conflict).
-    - Any entry with ``used_memory_mib`` ``None`` (``[N/A]``) or ``0.0``:
-      * If ``gpu_engines`` is unavailable (``None``) -> BLOCK fail-closed.
-      * If the PID uses any ``compute*`` or ``cuda*`` engine -> BLOCK (conflict).
-      * Only if verified graphics-only (zero compute/CUDA engines) AND process identity is
-        either verified via ``process_path_fn`` or explicitly protected system UI
-        (``[Insufficient Permissions]`` / ``[Unknown Error]``) -> ignore as graphics-only.
+    CSV ``compute-apps`` does not distinguish ``G`` from ``C``; therefore any explicit
+    ``C``/``C+G`` type, unknown/protected PID with absent engine data, unknown engine type,
+    or nonzero compute VRAM is **BLOCKED** fail-closed.
     """
     conflicts: list[dict[str, Any]] = []
     for raw in entries:
         entry = dict(raw)
         pid = int(entry["pid"])
-        mem_mib = entry.get("used_memory_mib")
+        ptype = str(entry.get("process_type") or "").strip().upper()
+        mem_mib = entry.get("per_process_vram_mib", entry.get("used_memory_mib"))
+        entry["per_process_vram_mib"] = mem_mib
+        entry["used_memory_mib"] = mem_mib
+        if ptype in _WINDOWS_TYPED_COMPUTE_TYPES:
+            entry["classification"] = "blocked_compute_or_mixed_process"
+            conflicts.append(entry)
+            continue
         if isinstance(mem_mib, (int, float)) and float(mem_mib) > 0.0:
             entry["classification"] = "nonzero_compute_vram"
             conflicts.append(entry)
@@ -762,12 +1103,21 @@ def _classify_windows_wddm_compute_apps(
             conflicts.append(entry)
             continue
         pid_engines = gpu_engines.get(pid, {})
+        if not pid_engines:
+            entry["classification"] = "unverified_na_absent_engine_data"
+            conflicts.append(entry)
+            continue
         has_compute = any(
             eng.startswith("compute") or eng.startswith("cuda")
             for eng in pid_engines
         )
         if has_compute:
             entry["classification"] = "active_compute_or_cuda_engine"
+            conflicts.append(entry)
+            continue
+        has_unknown = any(str(eng).lower() not in _WINDOWS_KNOWN_GFX_ENGINES for eng in pid_engines)
+        if has_unknown:
+            entry["classification"] = "blocked_unknown_engine_type"
             conflicts.append(entry)
             continue
         proc_name = str(entry.get("process_name", ""))
@@ -777,11 +1127,11 @@ def _classify_windows_wddm_compute_apps(
             "[not found]",
         )
         img_path = None if is_protected_ui else process_path_fn(pid)
-        if not is_protected_ui and not img_path and not pid_engines:
-            entry["classification"] = "unverified_na_no_identity_or_engine"
+        if not is_protected_ui and not img_path:
+            entry["classification"] = "unverified_na_no_identity"
             conflicts.append(entry)
             continue
-        # Verified zero compute/CUDA engines (graphics/display/copy only) -> safe to skip.
+        # Verified nonzero graphics-only engine footprint and zero compute/CUDA/unknown engines.
     return conflicts
 
 
@@ -792,45 +1142,48 @@ def _query_windows_gpu_conflicts(
     parent_pid: int | None = None,
     gpu_engine_fn: Callable[[], Mapping[int, Mapping[str, float]] | None] | None = None,
     process_path_fn: Callable[[int], str | None] = _query_windows_process_image_path,
+    nvml_processes_fn: Callable[[], Sequence[Mapping[str, Any]] | None] | None = None,
 ) -> list[dict[str, Any]]:
-    """Fail-closed Windows GPU conflict scan using ``nvidia-smi`` + WDDM GPU-Engine counters."""
-    try:
-        proc = ps_runner(
-            [
-                "nvidia-smi",
-                "--query-compute-apps=pid,process_name,used_memory",
-                "--format=csv,noheader,nounits",
-            ],
-            capture_output=True,
-            text=True,
-            timeout=5.0,
-        )
-    except (FileNotFoundError, subprocess.TimeoutExpired, OSError) as exc:
-        raise RuntimeError(f"FAIL-CLOSED: nvidia-smi compute-apps telemetry failed: {type(exc).__name__}: {exc}") from exc
-    if proc.returncode != 0:
-        tail = (proc.stderr or proc.stdout or "").strip()[-240:]
-        raise RuntimeError(f"FAIL-CLOSED: nvidia-smi compute-apps exited {proc.returncode}: {tail}")
-    raw_entries = _parse_nvidia_smi_compute_apps(
-        proc.stdout,
-        my_pid=os.getpid() if my_pid is None else int(my_pid),
-        parent_pid=os.getppid() if parent_pid is None else int(parent_pid),
-    )
-    if not raw_entries:
+    """Fail-closed Windows GPU conflict scan using authoritative typed NVML / ``nvidia-smi -q -x``."""
+    me = os.getpid() if my_pid is None else int(my_pid)
+    pp = os.getppid() if parent_pid is None else int(parent_pid)
+
+    # 1. Try authoritative NVML compute+graphics running processes first (real Windows hosts).
+    typed_entries: list[dict[str, Any]] | None = None
+    if nvml_processes_fn is not None:
+        nvml_res = nvml_processes_fn()
+        typed_entries = [dict(x) for x in nvml_res] if nvml_res is not None else None
+    elif ps_runner is subprocess.run:
+        typed_entries = _query_nvml_adapter_processes(my_pid=me, parent_pid=pp)
+
+    if typed_entries is None:
+        # 2. Authoritative nvidia-smi full XML query (exact <type> C / C+G / G + <used_memory>).
+        try:
+            proc = ps_runner(
+                ["nvidia-smi", "-q", "-x"],
+                capture_output=True,
+                text=True,
+                timeout=8.0,
+            )
+        except (FileNotFoundError, subprocess.TimeoutExpired, OSError) as exc:
+            raise RuntimeError(
+                f"FAIL-CLOSED: nvidia-smi -q -x telemetry failed: {type(exc).__name__}: {exc}"
+            ) from exc
+        if proc.returncode != 0:
+            tail = (proc.stderr or proc.stdout or "").strip()[-240:]
+            raise RuntimeError(f"FAIL-CLOSED: nvidia-smi -q -x exited {proc.returncode}: {tail}")
+        parsed_xml = _parse_nvidia_smi_xml_processes(proc.stdout, my_pid=me, parent_pid=pp)
+        typed_entries = list(parsed_xml["processes"])
+
+    if not typed_entries:
         return []
-    # Only query GPU Engine counters when there are [N/A] or 0 MiB entries needing WDDM classification.
-    needs_wddm = any(
-        e.get("used_memory_mib") is None or float(e.get("used_memory_mib") or 0.0) <= 0.0
-        for e in raw_entries
-    )
-    if not needs_wddm:
-        return raw_entries
-    eng_data = (
-        _query_windows_gpu_engine_usage(runner=ps_runner)
-        if gpu_engine_fn is None
-        else gpu_engine_fn()
-    )
-    return _classify_windows_wddm_compute_apps(
-        raw_entries,
+
+    # Optional supplemental GPU-Engine check for G-only entries (never downgrades C or C+G).
+    eng_data: Mapping[int, Mapping[str, float]] | None = None
+    if gpu_engine_fn is not None:
+        eng_data = gpu_engine_fn()
+    return _classify_windows_wddm_typed_processes(
+        typed_entries,
         gpu_engines=eng_data,
         process_path_fn=process_path_fn,
     )

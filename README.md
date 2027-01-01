@@ -77,10 +77,10 @@ Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
 
 | Task | `view` | `expert` | `generate` | `export` (LeRobot v3) | `train` (`fresh`) | `evaluate` (built-in) | `studio` |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **`handover`** *(flagship)* | Yes | Yes | Clean + corrective | Yes | CLI: ACT/Diff/Cosmos · Recipes: SmolVLA/X-VLA | **Yes** (`dev4`/`dev8`/`locked40`) | **Yes** |
-| **`stack`** | Yes | Yes | Clean* (`CPU fixed; GPU rerun pending`) | Yes | CLI: ACT/Diff/Cosmos · Recipes: SmolVLA/X-VLA | Wire task evaluator* | Via custom receipt |
-| **`sorting`** | Yes | Yes | Clean* (`CPU fixed; GPU rerun pending`) | Yes | CLI: ACT/Diff/Cosmos · Recipes: SmolVLA/X-VLA | Wire task evaluator* | Via custom receipt |
-| **`box`** | Yes | Yes | Clean* (`FK fixed; GPU rerun pending`) | Yes | CLI: ACT/Diff/Cosmos · Recipes: SmolVLA/X-VLA | Wire task evaluator* | Via custom receipt |
+| **`handover`** *(flagship)* | Yes | Yes | Clean + corrective | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | **Yes** (`dev4`/`dev8`/`locked40`) | **Yes** |
+| **`stack`** | Yes | Yes | Clean* (`CPU fixed; 10-demo live GPU rerun pending`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
+| **`sorting`** | Yes | Yes | Clean* (`CPU fixed; 10-demo live GPU rerun pending`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
+| **`box`** | Yes | Yes | Clean* (`FK fixed; 10-demo live GPU rerun pending`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
 
 *\*Built-in learned-policy closed-loop evaluation currently targets `handover` (`cube_handover_v1`). See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#evaluating-stack-sorting-box-or-custom-tasks-closed-loop) to wire `stack`, `sorting`, `box`, or custom evaluators.*
 
@@ -89,12 +89,12 @@ Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
 | Platform | Status | Scope |
 |---|---|---|
 | **Ubuntu Linux** | **Verified** (`RTX 5090 32 GB`) | Full Stage 0/1/2 generation, LeRobot v3 export, training, `locked40` eval, Eval Studio |
-| **Native Windows 11** | **Pending live laptop qualification** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; physical sim & 8 GB training qualification in progress |
+| **Native Windows 11** | **HOLD — awaiting post-P0 laptop retest** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; P0 WDDM guard, watchdog FD, Diffusion pointer, and asset verifier fixes ready for laptop retest |
 | **WSL2** | **CUDA-only** | Local `OVRTX` camera rendering is **not supported** under WSL2 |
 
 | GPU VRAM Tier | Profile | Generation (`480×480` OVRTX) | Training (`ACT` / `SmolVLA` / `Diffusion` / `Cosmos` / `X-VLA`) | Evaluation (`evaluate`) |
 |---|---|---|---|---|
-| **8 GB** *(RTX 4070 Laptop)* | `laptop_8gb` (`N=1`, `7,168 MiB`, `12/6 GiB` RAM) | *Candidate — awaiting physical test* | ACT `B8×12` & SmolVLA `B8×2` *Candidate — awaiting physical test*; Diffusion tight (`~5.86 GiB` static) | `N=1` sequential *Candidate* |
+| **8 GB** *(RTX 4070 Laptop)* | `laptop_8gb` (`N=1`, `7,168 MiB`, `12/6 GiB` RAM) | *HOLD — awaiting post-P0 laptop retest* | ACT `B8×12` & SmolVLA `B8×2` (`--max-updates`); **Diffusion `HOLD`** (`~5.86 GiB` static) | `N=1` sequential *Candidate* |
 | **12–16 GB** | `canonical_n1` | *Candidate* | ACT / SmolVLA / Diffusion `B16×4` *Candidate* | `N=1` *Candidate* |
 | **24 GB** *(RTX 3090 / 4090)* | `canonical_n1` → `N=4–8` | *Candidate* | ACT / SmolVLA / Diffusion *Candidate*; Cosmos/X-VLA tight | `N=1–8` *Candidate* |
 | **32 GB** *(RTX 5090)* | `canonical_n16_32g` (`N=16`) | **Verified** | **Verified** (all 5 policies) | **Verified** (`N=16` `locked40`) |
@@ -164,15 +164,23 @@ Exact prompts written to `meta/tasks.parquet`:
 - **`box`:** `"Both arms lift the open handled box together, move it straight forward onto the centered green shelf without spilling any contents, release and return home."`
 
 ### Step 5 — Train Policies (`factory.py train`)
-Train **ACT**, **Diffusion**, or **Cosmos3-Edge** fresh on any of the 4 tasks. Baseline models train on **Clean100** (handover recovery data is separate: **[Corrective Demonstrations](docs/CORRECTIVE_DEMONSTRATIONS.md)**).
+Train **ACT**, **SmolVLA**, **Diffusion**, or **Cosmos3-Edge** fresh on any of the 4 tasks (pass `--profile laptop_8gb --max-updates 50` on 8 GB GPUs for bounded ACT/SmolVLA probes; Diffusion is `HOLD` on `laptop_8gb`). Baseline models train on **Clean100** (handover recovery data is separate: **[Corrective Demonstrations](docs/CORRECTIVE_DEMONSTRATIONS.md)**).
 → Deep-dives: **[Training Recipes (What Worked & What Breaks)](docs/TRAINING_RECIPES.md)** · **[Cosmos3-Edge Rank32](docs/COSMOS3_EDGE_RANK32.md)** · **[Cloud Training](docs/CLOUD_TRAINING.md)**
 
 ```bash
+# Ubuntu RTX 5090 — Cosmos3-Edge R32 LoRA
 python scripts/factory.py train --task handover --model cosmos --data-profile fresh \
   --dataset outputs/handover_10/dataset/lerobot_v3_dataset \
   --manifest outputs/handover_10/dataset/sha256_manifest.json \
   --manifest-sha <MANIFEST_SHA> --hub-cache /path/to/hf/hub \
   --updates 1000 --save-every-applied 500 --out outputs/cosmos_handover --check
+
+# Native Windows 11 RTX 4070 8 GB — guarded SmolVLA probe (B8x2, eff=16, PyAV fallback)
+.\.venv-cpu\Scripts\python.exe scripts\factory.py train --task handover --model smolvla `
+  --profile laptop_8gb --max-updates 50 --video-backend pyav `
+  --lerobot-python .\.venv-train\Scripts\python.exe `
+  --dataset outputs\handover_5\dataset\lerobot_v3_dataset --repo-id local/so101-handover `
+  --out outputs\win_smolvla_probe --check
 ```
 
 | GPU Class | VRAM | ACT (`phys × accum`) | Diffusion (`batch`) | Cosmos3-Edge (`phys × accum`) | Key Knobs |
@@ -182,7 +190,7 @@ python scripts/factory.py train --task handover --model cosmos --data-profile fr
 | **RTX 5090** | 32 GB | **`24 × 4`** (`~9.1 GiB`) | **`64 × 1`** (`~18.5 GiB`) | **`4 × 2`** (**reference**) | BF16 (+ FP32 loss for ACT), LoRA r32 / PowerEMA |
 | **A100 40–80 GB** | 40–80 GB | `32 × 3` / `48 × 2` | `64 × 1`+ | `4 × 2` / `8 × 1` | BF16 (+ FP32 loss for ACT), LoRA r32 / PowerEMA |
 
-> **VLAs (GR00T N1.7, π0.5, X-VLA):** Consume the **exact same LeRobot v3 export** above. Adapter recipes and benchmark results are **actively in progress** — see **[VLA/WAM Adapters](docs/VLA_WAM_ADAPTERS.md)**.
+> **VLAs (GR00T N1.7, π0.5, X-VLA):** Consume the **exact same LeRobot v3 export** above. **X-VLA v5 12K PowerEMA** is complete (`24/40` RW & `24/40` Strict1050, `57.78 ms` mean); GR00T N1.7 and π0.5 adapters remain in progress — see **[VLA/WAM Adapters](docs/VLA_WAM_ADAPTERS.md)** and **[X-VLA Recipe](docs/recipes/xvla.md)**.
 
 ### Step 6 — Evaluate (`factory.py evaluate`) & Published Benchmarks
 Evaluate closed-loop on `dev4`, `dev8`, or the 40-seed **`locked40`** cohort (`20` nominal `5000..5019` + `20` randomized `5100..5119`).
@@ -200,16 +208,16 @@ python scripts/factory.py evaluate --task handover --model cosmos --split locked
 
 | Policy (Frozen EMA) | `RW1650 + retreat` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | Training Exposure (Sample Efficiency) | Policy Latency (`mean / p95`, vs `400 ms`) |
 |---|---:|---:|---:|---:|
-| **[Cosmos3-Edge R32 EMA](docs/recipes/cosmos3_edge.md)** | **29/40 (72.5%)** (17/12) | **28/40 (70.0%)** (17/11) | **`~256K` draws (`3.37` passes)** | `648.97 / 776.32 ms` (`1.62×`) |
+| **[Cosmos3-Edge R32 EMA](docs/recipes/cosmos3_edge.md)** | **29/40 (72.5%)** (17/12) | **28/40 (70.0%)** (17/11) | **`~256K` draws (`3.37` passes)** | `648.97 / 776.32 ms` (`1.62×` — > `400 ms` budget) |
 | **[Diffusion 28K EMA](docs/recipes/diffusion.md)** | **28/40 (70.0%)** (17/11) | **28/40 (70.0%)** (17/11) | **`1.792M` draws (`~22` passes)** | **`56.51 / 63.60 ms`** (**`0.14×` RT**) |
 | **[SmolVLA 32K EMA](docs/recipes/smolvla.md)** | **26/40 (65.0%)** (16/10) | **25/40 (62.5%)** (16/9) | **`512K` draws (`6.20` passes)** | **`89.89 ms` (`98.52 ms` p95 · `0.22×` RT)** |
+| **[X-VLA v5 12K PowerEMA](docs/recipes/xvla.md)** | **24/40 (60.0%)** (11/13) | **24/40 (60.0%)** (11/13) | **`192K` draws (`2.33` passes)** | **`57.78 ms` mean (`0.14×` RT)** |
 | **[ACT Adaptive v2 EMA](docs/recipes/act.md)** | **20/40 (50.0%)** (8/12) | **18/40 (45.0%)** (7/11) | **`1.792M` draws (`~22.5` passes)** | **`21.50 / 22.03 ms`** (**`0.05×` RT**) |
-| **[X-VLA (`auto`)](docs/recipes/xvla.md)** | `v4 8K`: **21/40 (52.5%)** (10/11) · *v5 PowerEMA 12K (`24/40` RW/Strict) & 16K in progress / held* | `v4 8K`: **19/40 (47.5%)** | `128K` (`v4 8K`) | **`67.11 ms` mean** (`0.17×` RT) |
 
 *Simulation only — not a physical-robot benchmark. Training exposure and checkpoint selection differ across policies. Policy-only latency measured on RTX 5090 at `H=8` (`400 ms` chunk budget); see [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#policy-only-latency--smoothness-rtx-5090-4-shared-seeds) and [Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md) for smoothness/jerk and exact recovered train/eval VRAM.*
 
 ### Step 7 — Inspect & Compare in Eval Studio v3.1 (`factory.py studio`)
-Launch the wide, zero-Node.js, strictly read-only web dashboard to filter `locked40` runs, click per-seed outcome chips, inspect **Policy & Training Recipe** cards, compare 2–4 models side by side, scrub `--record-videos failed` MP4s, and export a standalone HTML snapshot. Ships preloaded with **12** verified [`results/`](results/) `locked40` records (**8 of 12** with both full 40-seed chips and recipe cards; **4** historical Diffusion/legacy ACT records are summary-only/partial).
+Launch the wide, zero-Node.js, strictly read-only web dashboard to filter `locked40` runs, click per-seed outcome chips, inspect **Policy & Training Recipe** cards, compare 2–4 models side by side, scrub `--record-videos failed` MP4s, and export a standalone HTML snapshot. Ships preloaded with **14** verified [`results/`](results/) `locked40` records (**11 of 14** with full 40-seed chips; **13 of 14** with recipe cards; **3** historical Diffusion runs are summary-only).
 → Deep-dive: **[Eval Studio v3.1 Guide](docs/EVAL_STUDIO.md)**
 
 ```bash

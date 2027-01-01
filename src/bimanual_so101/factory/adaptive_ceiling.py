@@ -274,11 +274,10 @@ def _read_proc_meminfo_mib() -> tuple[float | None, float | None]:
 def _configure_win32_memory_apis(k32: Any, ps: Any, pmc_cls: type[Any]) -> None:
     """Apply explicit 64-bit Win32 ctypes argtypes/restype so HANDLEs are never truncated."""
     import ctypes
-    import types
     from ctypes import wintypes
 
     def _bind(fn: Any, argtypes: list[Any], restype: Any) -> None:
-        if fn is None or (os.name != "nt" and isinstance(fn, types.MethodType)):
+        if fn is None:
             return
         fn.argtypes = argtypes
         fn.restype = restype

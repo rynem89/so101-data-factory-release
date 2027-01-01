@@ -9,7 +9,7 @@
 - **Base model:** [`lerobot/xvla-base`](https://huggingface.co/lerobot/xvla-base) + pinned BART tokenizer
 - **Dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - **Training environment:** [LeRobot v0.7.1 setup](../TRAINING_RECIPES.md#lerobot-v071-training-environment-setup) (`lerobot==0.7.1`, separate `.venv-train`)
-- **Current status:** **`v4 8K` baseline `locked40` complete (`21/40` RW / `19/40` Strict1050, `0` guards, `67.11 ms`)** · **Held / in progress pending `v5 EMA` `8K/12K` evaluation** (HF weights not published yet)
+- **Current status:** **`v5 12K PowerEMA` `locked40` complete: `24/40` (60.0%) RW1650+retreat (`11/20` nom, `13/20` rand) / `24/40` Strict1050 (`57.78 ms` mean, `0.14×` of `400 ms` `H=8` budget)** · HF destination: [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) *(weights staged separately by owner)*
 
 ## Key Recipe Settings
 
@@ -71,6 +71,7 @@ lerobot-train \
 | `dev4` (`stage16k`) | `256K` draws | `1/4` | `1/4` | Verified development gate |
 | **`locked40` (`v4 stage3k`)** | **`48K` draws** | **`16/40` (`10/20 · 6/20`)** | **`13/40`** | Verified baseline (`57.64 ms` mean, `17,347 MiB` eval VRAM) |
 | **`locked40` (`v4 stage8k`)** | **`128K` draws** | **`21/40` (`10/20 · 11/20`)** | **`19/40` (`9/20 · 10/20`)** | **`v4` baseline (`0` guards, `67.11 ms` mean, `17,698 MiB` eval VRAM; `17` OOB scalars: `4` in `H=8`, `13` tail on `left_joint_3`)** |
-| **`v5 PowerEMA` (`12K` / `16K`)** | `192K–256K` draws | `12K`: `24/40` *(in progress / held)* | `12K`: `24/40` *(in progress / held)* | *`v5 PowerEMA` `12K` (`24/40` RW/Strict) & `16K` in progress; weights held pending final eval* |
+| **`locked40` (`v5 16K PowerEMA`)** | **`256K` draws (`3.10×`)** | **`21/40` (`11/20 · 10/20`)** | **`20/40` (`10/20 · 10/20`)** | `3` guards, `61.70 ms` mean, `18,466 MiB` eval VRAM (`9` OOB scalars, `0` in `H=8`) |
+| **`locked40` (`v5 12K PowerEMA`, Champion)** | **`192K` draws (`2.33×`)** | **`24/40` (`11/20 · 13/20`)** | **`24/40` (`11/20 · 13/20`)** | **`23/40` Strict900, `57.78 ms` mean (`0.14×` RT), `17,247 MiB` eval VRAM, `5` guards, `11` timeouts (`36` OOB scalars: `4` in `H=8`, `32` tail on `left_joint_3`); top passing seeds `5001, 5002` (nom) + `5101, 5105` (rand)** |
 
 > ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →

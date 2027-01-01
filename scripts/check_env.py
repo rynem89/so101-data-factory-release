@@ -182,7 +182,7 @@ def _check_ffmpeg_and_video_io() -> dict[str, Any]:
         "decode_ffmpeg_ok": False,
         "decode_pyav_ok": None,
         "decode_torchcodec_ok": None,
-        "recommended_video_backend": "pyav",
+        "recommended_video_backend": None,
     }
     if not ffmpeg_bin:
         out["note"] = "ffmpeg not found on PATH."
@@ -259,6 +259,12 @@ def _check_ffmpeg_and_video_io() -> dict[str, Any]:
         out["recommended_video_backend"] = "torchcodec"
     elif out["decode_pyav_ok"] is True:
         out["recommended_video_backend"] = "pyav"
+    else:
+        out["recommended_video_backend"] = None
+        out["decoder_note"] = (
+            "Neither torchcodec nor PyAV is installed in this Python environment "
+            "(expected in CPU-only .venv-cpu; install video decoders inside .venv-train)."
+        )
     return out
 
 

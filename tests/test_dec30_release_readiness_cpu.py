@@ -320,6 +320,7 @@ def test_hf_cards_manifest_and_release_audit_cli() -> None:
         "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",
         "https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema",
         "https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema",
+        "https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema",
         "https://huggingface.co/rynem8/so101-newton-act-clean100-ema",
     }
     for rel_card in (

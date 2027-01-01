@@ -19,6 +19,7 @@ SRC_DIR = REPO_ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+from bimanual_so101.core.paths import build_safe_subprocess_env
 from bimanual_so101.data.lerobot_v3_exporter import StreamingMP4Writer
 from bimanual_so101.factory import (
     ADAPTIVE_CEILING_RECEIPT_SCHEMA,
@@ -283,7 +284,7 @@ def test_ledger_entry_math_and_negative_probes(tmp_path: Path) -> None:
         ],
         capture_output=True,
         text=True,
-        env={"PATH": "/usr/local/bin:/usr/bin:/bin", "PYTHONPATH": str(SRC_DIR), "CUDA_VISIBLE_DEVICES": ""},
+        env=build_safe_subprocess_env({"PYTHONPATH": str(SRC_DIR), "CUDA_VISIBLE_DEVICES": ""}),
         check=False,
     )
     assert p_dup_json.returncode == 4
@@ -547,15 +548,16 @@ def test_lower_cost_profiles_and_example_yaml_configs() -> None:
             ],
             capture_output=True,
             text=True,
-            env={
-                "PATH": "/usr/local/bin:/usr/bin:/bin",
-                "PYTHONPATH": str(SRC_DIR),
-                "CUDA_VISIBLE_DEVICES": "",
-                "HF_HUB_OFFLINE": "1",
-                "TRANSFORMERS_OFFLINE": "1",
-                "OMP_NUM_THREADS": "2",
-                "OPENBLAS_NUM_THREADS": "1",
-            },
+            env=build_safe_subprocess_env(
+                {
+                    "PYTHONPATH": str(SRC_DIR),
+                    "CUDA_VISIBLE_DEVICES": "",
+                    "HF_HUB_OFFLINE": "1",
+                    "TRANSFORMERS_OFFLINE": "1",
+                    "OMP_NUM_THREADS": "2",
+                    "OPENBLAS_NUM_THREADS": "1",
+                }
+            ),
             check=False,
         )
         assert proc.returncode == 0, proc.stderr + proc.stdout
@@ -588,15 +590,16 @@ def test_workflow_profile_and_cli_forwarding_and_no_top_level_heavy_imports(tmp_
     with pytest.raises(FileExistsError):
         run_cpu_workflow_profile(out_dir=out_dir)
 
-    env = {
-        "PATH": "/usr/local/bin:/usr/bin:/bin",
-        "PYTHONPATH": str(SRC_DIR),
-        "CUDA_VISIBLE_DEVICES": "",
-        "HF_HUB_OFFLINE": "1",
-        "TRANSFORMERS_OFFLINE": "1",
-        "OMP_NUM_THREADS": "2",
-        "OPENBLAS_NUM_THREADS": "1",
-    }
+    env = build_safe_subprocess_env(
+        {
+            "PYTHONPATH": str(SRC_DIR),
+            "CUDA_VISIBLE_DEVICES": "",
+            "HF_HUB_OFFLINE": "1",
+            "TRANSFORMERS_OFFLINE": "1",
+            "OMP_NUM_THREADS": "2",
+            "OPENBLAS_NUM_THREADS": "1",
+        }
+    )
     ledger_p = tmp_path / "cli_ledger.jsonl"
     p_init = subprocess.run(
         [sys.executable, str(REPO_ROOT / "scripts" / "so101_factory.py"), "ledger", "init-from-results", "--ledger", str(ledger_p), "--json"],

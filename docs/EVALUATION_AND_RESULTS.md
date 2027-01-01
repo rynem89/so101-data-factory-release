@@ -146,6 +146,7 @@ Measured across shared `locked40` seeds (`5001, 5002, 5100, 5101`) at `20 Hz` co
 | **Diffusion H32** | `bfloat16` | **`56.51 / 52.11 / 63.60`** | **`0.14× / 0.13× / 0.16×`** (RT) | `5.85 / 12.88` | `205.30 / 425.98` | `0.0375 / 0.0301` (`1.246×`) |
 | **SmolVLA 32K EMA** | `bfloat16` | **`94.28 / 92.51 / 98.52`** | **`0.24× / 0.23× / 0.25×`** (RT) | `13.11 / 23.08` | `473.20 / 814.92` | `0.0450 / 0.0371` (`1.213×`) |
 | **ACT Adaptive v2** | `float32` | **`21.50 / 20.66 / 22.03`** | **`0.05× / 0.05× / 0.06×`** (RT) | `5.45 / 25.10` | `195.82 / 897.72` | `0.0490 / 0.0261` (`1.877×`) |
+| **X-VLA v5 12K PowerEMA** *(40-seed locked40)* | `float32` | **`57.78 / 57.74 / —`** | **`0.14× / 0.14× / —`** (RT) | — | — | — |
 
 ### Verified Passing Eval Previews (`Strict` + `RW+retreat`)
 
@@ -172,6 +173,7 @@ Measured across shared `locked40` seeds (`5001, 5002, 5100, 5101`) at `20 Hz` co
 | **Cosmos3-Edge R32 EMA** (`29/40` RW, `28/40` Strict1050) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](COSMOS3_EDGE_RANK32.md) | Adapter only (no base weights) |
 | **Diffusion H32 EMA** (`28/40` RW, `28/40` Strict1050) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](hf_cards/MODEL_CARD_diffusion_28k_ema.md) | Frozen 28K EMA weights |
 | **SmolVLA 32K EMA** (`26/40` RW, `25/40` Strict1050) | [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) | [SmolVLA Recipe](recipes/smolvla.md) | Frozen 32K PowerEMA weights |
+| **X-VLA v5 12K PowerEMA** (`24/40` RW, `24/40` Strict1050) | [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) | [X-VLA Recipe](recipes/xvla.md) | Frozen 12K PowerEMA weights |
 | **ACT Adaptive v2 EMA** (`20/40` RW, `18/40` Strict1050) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) | Frozen 1.792M EMA weights |
 
 *Verify publication visibility and immutable revisions on Hugging Face before automated download.*

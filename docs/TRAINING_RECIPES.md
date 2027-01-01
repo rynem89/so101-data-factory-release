@@ -36,11 +36,11 @@ Click any recipe link to open its dedicated architecture diagram, exact command,
 
 | Model & Dedicated Recipe | Architecture | Trainable | Chunk / Exec | Exposure | `RW1650+retreat` | `Strict1050` | Latency (`mean`) | Train VRAM (PyTorch / Total) | Eval VRAM (w/ Sim) |
 |---|---|---:|---|---:|---:|---:|---:|---|---|
-| **[Cosmos3-Edge R32](recipes/cosmos3_edge.md)** | 4.6B WAM + LoRA `r=32` + 5 action tensors | `21.3M` | `H=16` / `H=8` | **`~256K` (`3.37×`)** | **`29/40` (72.5%)** | **`28/40` (70.0%)** | `648.97 ms` | `19.72 GiB` / *Not rec.* | `24.0 GiB` |
-| **[Diffusion H32 EMA](recipes/diffusion.md)** | 3× ResNet-18 + 1D U-Net (DDIM `100→10`) | `293.1M` | `H=32` / `H=8` | `1.792M` (`21.9×`) | **`28/40` (70.0%)** | **`28/40` (70.0%)** | **`56.51 ms`** | *Not rec.* / `18.1 GiB` | `15.3 GiB` |
-| **[SmolVLA 32K EMA](recipes/smolvla.md)** | SmolVLM2-500M + Flow-Matching Expert | `~100M` | `H=50` / `H=8` | `512K` (`6.20×`) | **`26/40` (65.0%)** | **`25/40` (62.5%)** | **`89.89 ms`** | **`5.98 GiB`** / *Not rec.* | **`14.15 GiB`** |
-| **[ACT Adaptive v2 EMA](recipes/act.md)** | Shared ResNet-18 + CVAE Transformer | `51.6M` | `H=30` / `H=8` | `1.792M` (`22.5×`) | **`20/40` (50.0%)** | **`18/40` (45.0%)** | **`21.50 ms`** | **`8.89 GiB`** / `11.8 GiB` | `14.6 GiB` |
-| **[X-VLA (`auto`)](recipes/xvla.md)** | 880M Soft-Prompted VLA (`12→20→12`) | `880M` | `H=30` / `H=8` | `128K` (`v4 8K`) | `v4 8K`: **`21/40`** *(v5 EMA in progress / held)* | `v4 8K`: **`19/40`** | **`67.11 ms`** (`v4 8K`) | `21.6 GiB` / `25.1 GiB` | `17.3 GiB` |
+| **[Cosmos3-Edge R32](recipes/cosmos3_edge.md)** | 4.6B WAM + LoRA `r=32` + 5 action tensors | `21.3M` | `H=16` / `H=8` | **`~256K` (`3.37×`)** | **`29/40` (72.5%)** | **`28/40` (70.0%)** | `648.97 ms` (> `400 ms`) | `19.72 GiB` / *Not rec.* | `24.0 GiB` |
+| **[Diffusion H32 EMA](recipes/diffusion.md)** | 3× ResNet-18 + 1D U-Net (DDIM `100→10`) | `293.1M` | `H=32` / `H=8` | `1.792M` (`21.9×`) | **`28/40` (70.0%)** | **`28/40` (70.0%)** | **`56.51 ms`** (`0.14×`) | *Not rec.* / `18.1 GiB` | `15.3 GiB` |
+| **[SmolVLA 32K EMA](recipes/smolvla.md)** | SmolVLM2-500M + Flow-Matching Expert | `~100M` | `H=50` / `H=8` | `512K` (`6.20×`) | **`26/40` (65.0%)** | **`25/40` (62.5%)** | **`89.89 ms`** (`0.22×`) | **`5.98 GiB`** / *Not rec.* | **`14.15 GiB`** |
+| **[X-VLA v5 12K PowerEMA](recipes/xvla.md)** | 880M Soft-Prompted VLA (`12→20→12`) | `880M` | `H=30` / `H=8` | **`192K` (`2.33×`)** | **`24/40` (60.0%)** | **`24/40` (60.0%)** | **`57.78 ms`** (`0.14×`) | `21.6 GiB` / `25.1 GiB` | `17.2 GiB` |
+| **[ACT Adaptive v2 EMA](recipes/act.md)** | Shared ResNet-18 + CVAE Transformer | `51.6M` | `H=30` / `H=8` | `1.792M` (`22.5×`) | **`20/40` (50.0%)** | **`18/40` (45.0%)** | **`21.50 ms`** (`0.05×`) | **`8.89 GiB`** / `11.8 GiB` | `14.6 GiB` |
 
 *Simulation only — policy-only latency measured on RTX 5090 at `H=8` (`400 ms` budget). Zero simulator FPS benchmarks. For **8 GB laptop recipes** (SmolVLA `B8×2`, ACT `B8×12`, honest Diffusion H32 audit), see [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) and [Windows 11 Laptop Guide](WINDOWS11_LAPTOP_QUALIFICATION.md).*
 
@@ -68,7 +68,7 @@ python scripts/factory.py train --task sorting --model cosmos --data-profile fre
   --cpu-receipt outputs/cosmos_cpu.json --out outputs/cosmos_run --check
 ```
 
-For **SmolVLA** and **X-VLA** direct `lerobot-train` commands (including `camera1/2/3` rename mapping and `action_mode=auto`), open [docs/recipes/smolvla.md](recipes/smolvla.md) and [docs/recipes/xvla.md](recipes/xvla.md).
+For **SmolVLA**, use either `factory.py train --model smolvla` (guarded wrapper in `scripts/train_smolvla.py`, supporting `--profile laptop_8gb --max-updates 50 --video-backend pyav`) or the standalone command in [docs/recipes/smolvla.md](recipes/smolvla.md). For **X-VLA** (`action_mode=auto`), open [docs/recipes/xvla.md](recipes/xvla.md). On `--profile laptop_8gb`, **Diffusion H32** is explicitly `HOLD` due to its `293.1M`-param static memory footprint.
 
 ## Private Hugging Face Datasets & Models
 
@@ -77,6 +77,7 @@ For **SmolVLA** and **X-VLA** direct `lerobot-train` commands (including `camera
 - **Cosmos3-Edge R32 EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema)
 - **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
 - **SmolVLA 32K EMA:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)
+- **X-VLA v5 12K PowerEMA:** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema)
 - **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
 
 [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Eval Studio v3](EVAL_STUDIO.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md)

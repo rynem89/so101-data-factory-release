@@ -323,9 +323,10 @@ def test_both_retained_rigid_tasks_validate_plan_bridge_pipeline_cpu(
 
     # Zero extra USD files materialized inside assets/
     usd_files = sorted(
-        str(p.relative_to(REPO_ROOT))
+        p.relative_to(REPO_ROOT).as_posix()
         for p in (REPO_ROOT / "assets").rglob("*")
         if p.is_file() and p.suffix in (".usd", ".usda", ".usdc")
+        and not any(part.startswith(".venv") or part in ("outputs", "__pycache__") for part in p.relative_to(REPO_ROOT).parts)
     )
     assert usd_files == ["assets/hex_prism.usda"]
 

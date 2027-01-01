@@ -158,6 +158,40 @@ def resolve_robot_usd_path(cli_override: str | Path | None = None, *, must_exist
     return candidate
 
 
+_WINDOWS_CORE_ENV_KEYS: tuple[str, ...] = (
+    "SystemRoot",
+    "SYSTEMROOT",
+    "WINDIR",
+    "COMSPEC",
+    "PATHEXT",
+    "TEMP",
+    "TMP",
+    "LOCALAPPDATA",
+    "APPDATA",
+    "USERPROFILE",
+    "PATH",
+)
+
+
+def build_safe_subprocess_env(overrides: dict[str, str] | None = None) -> dict[str, str]:
+    """Build a minimal cross-platform subprocess env preserving Windows Winsock/DLL keys.
+
+    Stripping ``SystemRoot`` / ``WINDIR`` / ``PATH`` on Windows triggers ``WinError 10106``
+    during socket/DLL initialization.
+    """
+    env: dict[str, str] = {}
+    if os.name == "nt":
+        for key in _WINDOWS_CORE_ENV_KEYS:
+            if key in os.environ:
+                env[key] = os.environ[key]
+    else:
+        env["PATH"] = os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin")
+    if overrides:
+        for k, v in overrides.items():
+            env[str(k)] = str(v)
+    return env
+
+
 def resolve_lerobot_python(cli_override: str | Path | None = None) -> str:
     """Resolve the Python interpreter for the isolated LeRobot v0.7.1 environment."""
     if cli_override is not None and str(cli_override).strip():
@@ -189,6 +223,7 @@ __all__ = [
     "ROBOT_USD_ENV_VAR",
     "SEED_PARQUET_ENV_VAR",
     "SEED_SPLITS_JSON_PATH",
+    "build_safe_subprocess_env",
     "resolve_lerobot_python",
     "resolve_robot_usd_path",
     "resolve_safe_manifest_path",

@@ -196,7 +196,9 @@ def test_p02_check_env_windows_dll_detection_and_synthetic_probe(tmp_path: Path)
         vio = check_env._check_ffmpeg_and_video_io()
         assert vio["encode_ok"] is True
         assert vio["decode_ffmpeg_ok"] is True
-        assert vio["recommended_video_backend"] in ("torchcodec", "pyav")
+        assert vio["recommended_video_backend"] in ("torchcodec", "pyav", None)
+        if vio["recommended_video_backend"] is None:
+            assert "decoder_note" in vio
 
 
 # --- P0-3: Fail-closed Windows process-tree cleanup & GPU conflict telemetry ---

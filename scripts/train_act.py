@@ -123,6 +123,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--eff-batch", type=int, choices=ACT_ADAPTIVE_VALID_EFF_BATCHES, default=96, help="Adaptive ACT effective batch size.")
     p.add_argument("--start-draws", type=int, default=0, help="Adaptive ACT resume draw cursor (0 for fresh run).")
     p.add_argument("--target-draws", type=int, default=ACT_ADAPTIVE_TARGET_DRAWS_DEFAULT, help="Adaptive ACT cumulative target draws.")
+    p.add_argument(
+        "--max-updates",
+        type=int,
+        default=None,
+        help="Optional bounded optimizer-update cap for qualification probes (sets target_draws = start_draws + max_updates * eff_batch).",
+    )
+    p.add_argument(
+        "--profile",
+        choices=("laptop_8gb", "canonical_n1", "canonical_n16_32g"),
+        default=None,
+        help="Optional hardware preset (laptop_8gb enforces 7168 MiB VRAM cap, 2048 MiB idle cap, 12/6 GiB host RAM).",
+    )
     p.add_argument("--milestone-draws", default=None, help="Comma-separated adaptive ACT draw milestones (e.g. 1536000,1792000).")
     p.add_argument("--precision", choices=ACT_ADAPTIVE_VALID_PRECISIONS, default="bf16_fp32loss")
     p.add_argument("--kernel-mode", choices=ACT_ADAPTIVE_VALID_KERNEL_MODES, default="fast_equiv")
@@ -202,7 +214,34 @@ def _run_cpu_proof_adaptive_wsd() -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    args = build_parser().parse_args(raw_argv)
+    provided = {tok.split("=", 1)[0] for tok in raw_argv if tok.startswith("--")}
+    if args.profile:
+        from bimanual_so101.core.paths import REPO_ROOT as _REPO_ROOT
+
+        prof_fp = _REPO_ROOT / "configs/data_factory_profiles" / f"{args.profile}.json"
+        if prof_fp.is_file():
+            prof = json.loads(prof_fp.read_text(encoding="utf-8"))
+            if "--max-total-vram-mib" not in provided:
+                args.max_total_vram_mib = float(prof["max_total_vram_mib"])
+            if "--max-idle-vram-mib" not in provided:
+                args.max_idle_vram_mib = float(prof["max_idle_vram_mib"])
+            if "--min-admission-ram-gib" not in provided:
+                args.min_admission_ram_gib = float(prof["min_admission_ram_gib"])
+            if "--hard-min-ram-gib" not in provided:
+                args.hard_min_ram_gib = float(prof["hard_min_ram_gib"])
+            if args.profile == "laptop_8gb" and "--phys-batch" not in provided and args.recipe == "adaptive_1792k":
+                args.phys_batch = 8
+            if args.profile == "laptop_8gb" and "--workers" not in provided:
+                args.workers = 2
+    if args.max_updates is not None:
+        if int(args.max_updates) <= 0:
+            raise SystemExit("--max-updates must be positive.")
+        if args.recipe == "adaptive_1792k":
+            args.target_draws = int(args.start_draws) + int(args.max_updates) * int(args.eff_batch)
+        else:
+            args.target = int(args.start) + int(args.max_updates)
     if args.cpu_proof_adaptive_wsd:
         print(json.dumps(_run_cpu_proof_adaptive_wsd(), indent=2))
         return 0

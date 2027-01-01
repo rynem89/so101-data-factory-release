@@ -325,10 +325,40 @@ def configure_viewer_controls(viewer, show_controls=False):
          "Native viewer controls preference did not take effect")
 
 
+def _verify_win32_window_visible(hwnd, user32=None):
+    """Fail-closed typed Win32 HWND validity, visibility, and non-empty rect check."""
+    import ctypes
+    from ctypes import wintypes
+
+    hwnd_val = int(hwnd or 0)
+    need(hwnd_val > 0, "Win32 window handle (HWND) must be positive")
+    u32 = user32 if user32 is not None else ctypes.windll.user32
+    u32.IsWindow.argtypes = [wintypes.HWND]
+    u32.IsWindow.restype = wintypes.BOOL
+    u32.IsWindowVisible.argtypes = [wintypes.HWND]
+    u32.IsWindowVisible.restype = wintypes.BOOL
+    u32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    u32.GetWindowRect.restype = wintypes.BOOL
+
+    h = wintypes.HWND(hwnd_val)
+    need(bool(u32.IsWindow(h)), f"Invalid Win32 HWND: {hwnd_val}")
+    need(bool(u32.IsWindowVisible(h)), f"Win32 HWND {hwnd_val} is not visible/mapped")
+    rect = wintypes.RECT()
+    need(bool(u32.GetWindowRect(h, ctypes.byref(rect))), f"GetWindowRect failed for Win32 HWND {hwnd_val}")
+    need(rect.right > rect.left and rect.bottom > rect.top, f"Win32 HWND {hwnd_val} has empty window rect")
+    return {
+        "hwnd": hwnd_val,
+        "left": int(rect.left),
+        "top": int(rect.top),
+        "right": int(rect.right),
+        "bottom": int(rect.bottom),
+    }
+
+
 def live_window_evidence(sim, viz, start_frame, show_controls=False):
-    """Prove real initialized, visible X11 Newton GL window and rendered native frame.
+    """Prove real initialized, visible X11 or Win32 Newton GL window and rendered native frame.
     Installed Lab3.1 SimulationContext.has_gui caches the Kit setting; it is not
-    the standalone window state. Use the actual active visualizer and pyglet/X11.
+    the standalone window state. Use the actual active visualizer and pyglet/X11 or Win32.
     """
     import numpy as np
     need(viz in sim.visualizers and type(viz).__name__=="NewtonGLVisualizer"
@@ -341,12 +371,10 @@ def live_window_evidence(sim, viz, start_frame, show_controls=False):
          "Visible window and completed native frame required")
     xid=int(getattr(window,"_hwnd",0) or getattr(window,"_window",0) or 0)
     win_backend="x11"
+    win_rect=None
     if os.name=="nt":
         win_backend="win32"
-        if xid>0:
-            with contextlib.suppress(Exception):
-                import ctypes
-                need(bool(ctypes.windll.user32.IsWindowVisible(xid)),"Win32 window is not visible")
+        win_rect=_verify_win32_window_visible(xid)
     else:
         need(xid>0 and os.environ.get("DISPLAY"),"Actual X11 window identity required")
         info=subprocess.run(["xwininfo","-id",str(xid)],capture_output=True,text=True,check=True,timeout=5).stdout
@@ -361,6 +389,7 @@ def live_window_evidence(sim, viz, start_frame, show_controls=False):
          "Actual nonblank displayed native framebuffer required")
     framing=initial_camera_evidence(viewer.camera)
     proof={"backend":type(viz).__name__,"window_backend":win_backend,"x11_window_id":xid,"x11_mapped":True,
+           "win32_rect":win_rect,
            "window_caption":str(window.caption),"window_frame_count":int(viewer._frame_count),
            "frame_count_before_updates":int(start_frame),"framebuffer_hw":list(rgb.shape[:2]),
            "framebuffer_mean":float(rgb.mean()),"framebuffer_std":float(rgb.std()),

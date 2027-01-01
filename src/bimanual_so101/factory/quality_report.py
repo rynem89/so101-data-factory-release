@@ -85,10 +85,21 @@ def scan_decoded_rgb(path: Path, width: int, height: int, expected_frames: int, 
     ]
     proc = spawn_owned_subprocess(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     timed_out = threading.Event()
+    reap_lock = threading.Lock()
+    reaped = False
+
+    def _reap_once() -> None:
+        nonlocal reaped
+        with reap_lock:
+            if reaped:
+                return
+            reaped = True
+        reap_owned_child_group(proc, term_seconds=1.5, kill_seconds=1.5)
+        close_owned_subprocess_resources(proc)
 
     def _on_timeout() -> None:
         timed_out.set()
-        reap_owned_child_group(proc, term_seconds=1.5, kill_seconds=1.5)
+        _reap_once()
 
     timer = threading.Timer(float(timeout_s), _on_timeout)
     timer.daemon = True
@@ -98,7 +109,12 @@ def scan_decoded_rgb(path: Path, width: int, height: int, expected_frames: int, 
         assert proc.stdout is not None
         size = width * height * 3
         while True:
-            raw = proc.stdout.read(size)
+            try:
+                raw = proc.stdout.read(size)
+            except (OSError, ValueError):
+                if timed_out.is_set():
+                    raise ValueError('CPU ffmpeg decode timed out')
+                raise
             if timed_out.is_set():
                 raise ValueError('CPU ffmpeg decode timed out')
             if not raw:
@@ -114,19 +130,31 @@ def scan_decoded_rgb(path: Path, width: int, height: int, expected_frames: int, 
             rc = proc.wait(timeout=5.0)
         except subprocess.TimeoutExpired as exc:
             timed_out.set()
-            reap_owned_child_group(proc, term_seconds=1.5, kill_seconds=1.5)
+            _reap_once()
             raise ValueError('CPU ffmpeg decode timed out') from exc
         if timed_out.is_set():
             raise ValueError('CPU ffmpeg decode timed out')
         require(rc == 0, 'CPU ffmpeg decode failed')
         require(frames == expected_frames, 'decoded frame count mismatch')
     finally:
+        import sys as _sys
         timer.cancel()
-        if proc.stdout is not None:
-            proc.stdout.close()
-        if proc.poll() is None:
+        # Wait for any in-flight watchdog callback to finish before closing child pipes/handles.
+        timer.join(timeout=3.0)
+        with reap_lock:
+            needs_reap = (not reaped) and (proc.poll() is None)
+            if needs_reap:
+                reaped = True
+        if needs_reap:
             reap_owned_child_group(proc, term_seconds=1.5, kill_seconds=1.5)
         close_owned_subprocess_resources(proc)
+        child_stdout = proc.stdout
+        if child_stdout is not None and child_stdout is not _sys.stdout and child_stdout is not _sys.stderr:
+            try:
+                if not child_stdout.closed:
+                    child_stdout.close()
+            except (OSError, ValueError):
+                pass
     return {'frames': frames, 'black_frames': black, 'min_rgb_mean': min_mean, 'longest_bitwise_equal_frames': longest, 'longest_bitwise_equal_seconds': max(0, longest - 1) / fps, 'frozen_ge_1s': longest - 1 >= fps, 'max_pts_err_s': pts['max_pts_err_s']}
 
 

@@ -141,36 +141,28 @@ Replace `--check` with `--execute --explicit-go` after reviewing the preflight J
 
 ---
 
-## 6. 8 GB Training Candidates (Unqualified — Awaiting Physical RTX 4070 Test)
+## 6. Guarded 8 GB Training Candidates (**HOLD — Awaiting Post-P0 Laptop Retest**)
 
-Use gradient accumulation to preserve full effective batch & optimizer updates:
+Use the guarded `factory.py train --profile laptop_8gb` wrapper with `--max-updates 50` for bounded qualification probes before committing to full runs (keeping full effective batch & optimizer updates):
 - **SmolVLA (`5.98 GiB` PyTorch `mem_gb` @ `B16` on 5090 → *Candidate* on 8 GB via `B8×2` or `B4×4`):**
   ```powershell
-  .\.venv-train\Scripts\lerobot-train.exe `
-    --policy.path=C:\path\to\smolvla_base `
-    --policy.push_to_hub=false `
-    --policy.n_action_steps=8 --policy.chunk_size=50 `
-    --policy.optimizer_lr=1e-4 --policy.scheduler_warmup_steps=1000 `
-    --policy.scheduler_decay_steps=32000 --policy.scheduler_decay_lr=2.5e-6 `
-    --dataset.repo_id="local/so101_clean100" `
-    --dataset.root=outputs\win_handover_5\dataset\lerobot_v3_dataset `
-    --dataset.video_backend=pyav `
-    --rename_map='{"observation.images.overview":"observation.images.camera1","observation.images.left_wrist":"observation.images.camera2","observation.images.right_wrist":"observation.images.camera3"}' `
-    --batch_size=8 --accelerator.gradient_accumulation.steps=2 `
-    --steps=32000 --accelerator.mixed_precision=bf16 `
-    --ema.type=power --ema.sigma_rel=0.1 --trackio.enable=false `
-    --output_dir=outputs\win_smolvla_32k
+  .\.venv-cpu\Scripts\python.exe scripts\factory.py train --task handover --model smolvla `
+    --profile laptop_8gb --max-updates 50 --video-backend pyav `
+    --lerobot-python .\.venv-train\Scripts\python.exe `
+    --dataset outputs\win_handover_5\dataset\lerobot_v3_dataset --repo-id local/so101_clean100 `
+    --out outputs\win_smolvla_probe --check
   ```
-- **ACT Adaptive v2 (`8.89 GiB` reserved / `12,104 MiB` total @ `B24×4` on 5090 → *Candidate* on 8 GB via `B8×12` or `B12×8`):**
+- **ACT Adaptive v2 (`8.89 GiB` reserved / `12,104 MiB` total @ `B24×4` on 5090 → *Candidate* on 8 GB via `B12×8` or `B8×12`):**
   ```powershell
   .\.venv-cpu\Scripts\python.exe scripts\factory.py train --task handover --model act --data-profile fresh `
+    --profile laptop_8gb --max-updates 50 `
     --python .\.venv-train\Scripts\python.exe `
     --dataset outputs\win_handover_5\dataset\lerobot_v3_dataset `
     --manifest outputs\win_handover_5\dataset\sha256_manifest.json --manifest-sha <SHA> `
     --backbone C:\path\to\resnet18-f37072fd.pth `
-    --video-backend pyav --phys-batch 8 --eff-batch 96 --workers 4 --out outputs\win_act_8gb --check
+    --video-backend pyav --phys-batch 8 --eff-batch 96 --out outputs\win_act_probe --check
   ```
-- **Diffusion H32 (`293.1M` params):** `~5.86 GiB` static FP32/Adam/EMA before activations — recommended for `12–16 GB+`.
+- **Diffusion H32 (`293.1M` params):** **`HOLD` on `laptop_8gb`** (`~5.86 GiB` static FP32/Adam/EMA before activations — CLI fails closed with `--profile laptop_8gb`; run on `12–16 GB+`).
 - **Cosmos3-Edge R32 (`19.72 GiB` PyTorch) & X-VLA (`21.63 GiB` PyTorch / `25.1 GiB` total):** require `24–32 GB` workstation or cloud A100/G4.
 
 ---
@@ -197,7 +189,7 @@ $env:PYTHONPATH="src"; .\.venv-cpu\Scripts\python.exe scripts\factory.py studio 
 3. [ ] Install `.venv-cpu`, `.venv-sim` (`cu130`), and `.venv-train` (`cu132`) with `uv --no-config` and pass `torch.ones(2, device='cuda') * 2` in both GPU venvs.
 4. [ ] Run full CPU `pytest` suite (expect unprivileged symlink tests skipped cleanly; zero security/profile failures).
 5. [ ] Launch Eval Studio natively (`http://127.0.0.1:8420`) and confirm all preloaded `locked40` runs + video previews render.
-6. [ ] Copy local `portable_dual_assets`, set `$env:SO101_ASSET_ROOT`, and pass `factory.py view --profile laptop_8gb --check` → `--execute --explicit-go` (noting cold OVRTX shader-cache RAM).
+6. [ ] Copy local `portable_dual_assets`, set `$env:SO101_ASSET_ROOT`, verify all 21 bundle dependencies against the producer-pinned digest via `scripts\prepare_portable_dual_assets.py --verify-bundle $env:SO101_ASSET_ROOT`, and pass `factory.py view --profile laptop_8gb --check` → `--execute --explicit-go` (noting cold OVRTX shader-cache RAM).
 7. [ ] Run `factory.py expert` & `factory.py generate --profile laptop_8gb --count 5 --render` + `export --format verify`.
 8. [ ] Qualify 8 GB training (`SmolVLA B8×2`/`B4×4` & `ACT B8×12`/`B12×8`) and `factory.py evaluate --profile laptop_8gb --record-videos failed`.
 
