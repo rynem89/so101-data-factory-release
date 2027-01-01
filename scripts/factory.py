@@ -745,6 +745,7 @@ def make_train(a: argparse.Namespace) -> dict:
         ]
         opt(v, "--profile", getattr(a, "profile", None))
         opt(v, "--max-updates", getattr(a, "max_updates", None))
+        opt(v, "--pretrained-path", getattr(a, "pretrained_path", None))
         if a.lerobot_python:
             v += ["--lerobot-python", interpreter(a.lerobot_python)]
         if "--phys-batch" in getattr(a, "_provided_options", set()):
@@ -785,6 +786,7 @@ def make_train(a: argparse.Namespace) -> dict:
         v += ["--recipe", "adaptive_1792k", "--phys-batch", str(a.phys_batch), "--eff-batch", str(a.eff_batch), "--start-draws", str(a.start_draws), "--target-draws", str(a.target_draws), "--precision", "bf16_fp32loss", "--kernel-mode", "fast_equiv", "--video-backend", a.video_backend, "--lr-scale-mode", "sqrt", "--workers", str(a.workers), "--prefetch", "2"]
         opt(v, "--profile", getattr(a, "profile", None))
         opt(v, "--max-updates", getattr(a, "max_updates", None))
+        opt(v, "--pretrained-path", getattr(a, "pretrained_path", None))
         opt(v, "--resume", path(a.resume) if a.resume else None)
         opt(v, "--milestone-draws", a.milestone_draws)
         script = "train_act.py"
@@ -966,6 +968,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--profile", choices=("laptop_8gb", "canonical_n1", "canonical_n16_32g"), default=None, help="Optional hardware preset (e.g., laptop_8gb caps VRAM at 7168 MiB, RAM at 12/6 GiB)")
     q.add_argument("--max-updates", type=int, default=None, help="Optional bounded optimizer-update cap for short qualification probes (ACT/SmolVLA)")
     q.add_argument("--repo-id", default="local/so101-custom", help="LeRobot --dataset.repo_id identifier (SmolVLA)")
+    q.add_argument("--pretrained-path", default=None, help="Base model ID or local snapshot directory (SmolVLA, e.g. local lerobot/smolvla_base snapshot)")
     q.add_argument("--lerobot-python", type=Path, default=None, help="Python executable inside .venv-train (SmolVLA)")
     q.add_argument("--dataset", type=Path)
     q.add_argument("--manifest", type=Path)

@@ -2,7 +2,7 @@
 
 > [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) · [Assets & Licenses](ASSETS_AND_LICENSES.md) · [Training Recipes](TRAINING_RECIPES.md) · [Eval Studio v3.1](EVAL_STUDIO.md)
 >
-> **Status:** **CPU tools & Stage-1 handover physics Verified** on RTX 4070 Laptop (`8 GB` VRAM, `5,185 MiB` peak, `32 GB` RAM). **Full 3-camera `OVRTX` rendering (`view` / Stage 2) is Proposed / Experimental** (`12 GB` VRAM, `48 GB` RAM recommended / `64 GB` preferred — `32 GB` Windows hit the `6 GiB` free host-RAM guard despite `< 6 GiB` VRAM). Copy-paste **PowerShell** commands for **native Windows 11** (Python 3.12 + `uv`). Note: **WSL2 is CUDA-only** (local `OVRTX` camera rendering is not supported under WSL2).
+> **Status:** **Native Windows 11 (`RTX 4070 8 GB`): CPU tools, Eval Studio, Stage 1 handover physics (`5,185 MiB`), and bounded 8 GB ACT/SmolVLA training verified; Stage 2 full 3-camera rendering experimental (not yet qualified on 32 GB RAM).** Copy-paste **PowerShell** commands for **native Windows 11** (Python 3.12 + `uv`). Note: **WSL2 is CUDA-only** (local `OVRTX` camera rendering is not supported under WSL2).
 
 ---
 
@@ -145,18 +145,20 @@ Replace `--check` with `--execute --explicit-go` after reviewing the preflight J
 
 ---
 
-## 6. Guarded 8 GB Training Candidates (**HOLD — Awaiting Post-P0 Laptop Retest**)
+## 6. Verified Bounded 8 GB Training Probes (`c74a2c3`, PyAV, `Clean100`, `7,168 MiB` Cap Intact)
 
-Use the guarded `factory.py train --profile laptop_8gb` wrapper with `--max-updates 50` for bounded qualification probes before committing to full runs (keeping full effective batch & optimizer updates):
-- **SmolVLA (`5.98 GiB` PyTorch `mem_gb` @ `B16` on 5090 → *Candidate* on 8 GB via `B8×2` or `B4×4`):**
+- **SmolVLA (`B8×2=16`, 50 updates, local snapshot):** **`PASS`** — `5,137 MiB` peak driver GPU (`PyTorch alloc/res N/M`), `13.25 GiB` min free host RAM, `65.99 s` (`1.16 steps/s` avg / `~2.1` steady-state), real EMA checkpoint saved. Offline `SmolVLMProcessor` (`num2words 0.5.14`): **`PASS`**.
   ```powershell
+  # Pre-download pinned base snapshots once (train_smolvla.py auto-resolves local HF cache on Windows)
+  hf download lerobot/smolvla_base --revision 5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6
+  hf download HuggingFaceTB/SmolVLM2-500M-Video-Instruct --revision 4cde9d208e19519c36917aa170fffc7e381aa0ad
   .\.venv-cpu\Scripts\python.exe scripts\factory.py train --task handover --model smolvla `
     --profile laptop_8gb --max-updates 50 --video-backend pyav `
     --lerobot-python .\.venv-train\Scripts\python.exe `
     --dataset outputs\win_handover_5\dataset\lerobot_v3_dataset --repo-id local/so101_clean100 `
     --out outputs\win_smolvla_probe --check
   ```
-- **ACT Adaptive v2 (`8.89 GiB` reserved / `12,104 MiB` total @ `B24×4` on 5090 → *Candidate* on 8 GB via `B8×12`):**
+- **ACT Adaptive v2 (`B8×12=96`, 50 updates / 4,800 draws):** **`PASS`** — `3,624 MiB` PyTorch reserved, `4,558 MiB` peak driver GPU, `13.79 GiB` min free host RAM, `152.57 s` (`0.384 updates/s` during train), real EMA checkpoint saved.
   ```powershell
   $env:BACKBONE = "$PWD\assets\local\resnet18-f37072fd.pth"
   New-Item -ItemType Directory -Force -Path (Split-Path $env:BACKBONE) | Out-Null

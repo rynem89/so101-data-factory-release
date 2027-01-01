@@ -6,9 +6,9 @@ All results are **simulation only** on **Isaac Lab 3.1.0 + Newton 1.9.0** (`OVPh
 
 | Task | Status | Notes |
 |---|---|---|
-| **`handover`** (`cube_handover_v1`) | **Flagship benchmark** | Clean cohorts + optional handover-only corrective cohorts, LeRobot v3 export, static/moving GUI, and `locked40` closed-loop evaluation across ACT, Diffusion, and Cosmos3-Edge. |
+| **`handover`** (`cube_handover_v1`) | **Verified end-to-end (flagship)** | Clean cohorts + optional handover-only corrective cohorts, LeRobot v3 export, static/moving GUI, and `locked40` closed-loop evaluation across ACT, Diffusion, and Cosmos3-Edge. |
 | **`stack`** (`cooperative_stack_bimanual_v1`) | **10-demo live GPU run: `5/10` accepted & exported** | Verified in `factory_verify10_20270101` (`seeds 992000, 992002, 992004, 992006, 992008`); Stage 1/2 certification, LeRobot v3 export, fresh training, and static camera inspection. |
-| **`sorting`** (`multicolor_cube_sort_v1`) | **Stage-1 physics cert `0/10` on live rerun — under diagnosis** | `Green R->L` seed sampler fixed; live `factory_verify10_20270101_sorting_v2` rejected 10/10 (`5×` jaw `qd 1.5328 > 0.969 rad/s`, `4×` `max(abs(q - prev)) = 1.060° > 1.0°` boundary, `1×` seed `997302` physically succeeded all placements/guards but evaluator `cross_arm_handover_verified` remained `False`). |
+| **`sorting`** (`multicolor_cube_sort_v1`) | **`0/10` on live Stage-1 `v3` rerun — under diagnosis** | `Green R->L` seed sampler fixed; live `sorting` Stage-1 `v3` rerun rejected `10/10` (`5` FAR `source edge-contact IK failed strict geometry` + `5` NEAR `r_qd[5]=1.52..1.639 > 0.969 rad/s`, following prior `v2` `0/10`). |
 | **`box`** (`handled_loaded_box_source_v1`) | **10-demo live GPU run: `6/10` accepted & exported** | Verified in `factory_verify10_20270101` (4 rejected by strict guards); per-tick rigid-body Cartesian IK keeps handle span error `<0.001 mm`. |
 
 ## Private Hugging Face Repositories
@@ -24,7 +24,7 @@ All results are **simulation only** on **Isaac Lab 3.1.0 + Newton 1.9.0** (`OVPh
 
 ## Platform Status
 - **Ubuntu Linux (RTX 5090 32 GB):** Verified baseline.
-- **Native Windows 11 (RTX 4070 8 GB):** **HOLD — awaiting live laptop retest on latest commit** — live WDDM `C+G` Toolhelp32/`%SystemRoot%`/LUID-counter guard, watchdog FD race lock, Diffusion `last_checkpoint.txt` pointer, typed Win32 `HWND` proof, pinned HF asset bootstrap, and guarded `laptop_8gb` ACT/SmolVLA train CLIs landed ([Windows 11 Laptop Qualification Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md)).
+- **Native Windows 11 (RTX 4070 8 GB):** CPU tools, Eval Studio, Stage 1 handover physics (`5,185 MiB`), and bounded 8 GB ACT/SmolVLA training verified; Stage 2 full 3-camera rendering experimental (not yet qualified on 32 GB RAM). Measured `c74a2c3` probes (`PyAV`, `Clean100`, `7,168 MiB` cap intact): **ACT `B8×12=96`, 50 updates** `PASS` (`3,624 MiB` PyTorch res., `4,558 MiB` peak driver GPU, `13.79 GiB` min free RAM, `152.57 s`, `0.384 updates/s`); **SmolVLA `B8×2=16`, 50 updates** `PASS` (`5,137 MiB` peak driver GPU, `13.25 GiB` min free RAM, `65.99 s`, `1.16 steps/s` avg / `~2.1` steady-state); **offline `SmolVLMProcessor`** `PASS` (`num2words 0.5.14`). See [Windows 11 Laptop Qualification Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md).
 - **WSL2:** CUDA-only (local `OVRTX` camera rendering not supported).
 
 See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md), [Reproducibility](docs/REPRODUCIBILITY.md), [Assets & Licenses](docs/ASSETS_AND_LICENSES.md), and [Publication Checklist](PUBLICATION_CHECKLIST.md).

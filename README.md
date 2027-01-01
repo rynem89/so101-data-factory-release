@@ -1,10 +1,10 @@
 # SO-101 Data Factory
 
-Generate physics-verified demonstrations for **two SO-101 robot arms** across **four rigid bimanual manipulation tasks** — **no teleoperation required**.
+Generate physics-verified demonstrations for **two SO-101 robot arms** across **four implemented bimanual tasks with distinct qualification status** — **no teleoperation required**.
 
 **Stack:** [NVIDIA Isaac Sim](https://github.com/isaac-sim/IsaacSim) · [Isaac Lab 3.1](https://github.com/isaac-sim/IsaacLab) · [Newton 1.9](https://github.com/newton-physics/newton) · [LeRobot v0.7.1](https://github.com/huggingface/lerobot) · **Deep-Dives:** [Environment & 480×480 Cameras](docs/ENVIRONMENT.md) · [SO-101 Calibration](docs/SO101_HARDWARE_AND_SIM_CALIBRATION.md) · [Assets & Licenses](docs/ASSETS_AND_LICENSES.md)
 
-> **Simulation only.** Original code, configs, and docs are [Apache 2.0](LICENSE) ([review status](REVIEW_STATUS.md)). Ubuntu Linux (`RTX 5090 32 GiB`) is our verified baseline; native Windows 11 (`RTX 4070 8 GB`) is **HOLD — awaiting live laptop retest on latest commit**.
+> **Simulation only.** Original code, configs, and docs are [Apache 2.0](LICENSE) ([review status](REVIEW_STATUS.md)). Ubuntu Linux (`RTX 5090 32 GiB`, `64 GB` RAM) is the verified reference baseline. **Native Windows 11 (`RTX 4070 8 GB`): CPU tools, Eval Studio, Stage 1 handover physics (`5,185 MiB`), and bounded 8 GB ACT/SmolVLA training verified; Stage 2 full 3-camera rendering experimental (not yet qualified on 32 GB RAM).**
 
 ---
 
@@ -24,7 +24,7 @@ Open **`http://127.0.0.1:8420`** to browse all **16** preloaded `locked40` bench
 
 ### Track B — Native Simulation (Generate Data or Evaluate)
 - **Ubuntu Linux (Verified — RTX 5090 32 GiB):** see the self-contained **[Ubuntu End-to-End `handover` Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-ubuntu-linux)**.
-- **Windows 11 Native (HOLD — awaiting live laptop retest on latest commit, RTX 4070 8 GB):** see the **[Windows 11 PowerShell Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-windows-11-powershell)** and **[Windows 11 Laptop Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md)**.
+- **Native Windows 11 (`RTX 4070 8 GB`):** CPU tools, Eval Studio, Stage 1 handover physics (`5,185 MiB`), and bounded 8 GB ACT/SmolVLA training verified; Stage 2 full 3-camera rendering experimental (not yet qualified on 32 GB RAM) — see **[Windows 11 PowerShell Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-windows-11-powershell)** and **[Windows 11 Laptop Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md)**.
 - **External robot bundle (`portable_dual_assets`, `75.41 MiB`, 21 deps):** Excluded from Git to stay under `< 1 MiB`/file — the 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** (with `17` `OmniPBR` prim references and **zero `.mdl` shader bytes**). Verify an existing bundle with `scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"` or opt-in `--bootstrap-hf rynem8/so101-newton-assets@9c4c6cc3deed3986cb28858ca165901dcad7ca90 --out-dir "$SO101_ASSET_ROOT"` (see [Assets & Licenses](docs/ASSETS_AND_LICENSES.md)).
 
 ### Track C — Training-Only (Local GPU or Cloud, No Isaac Sim Required)
@@ -56,7 +56,7 @@ unset CUDA_VISIBLE_DEVICES
 
 ---
 
-## Four Rigid Bimanual Tasks
+## Four Implemented Bimanual Tasks (Distinct Qualification Status)
 
 Click any task name to open its deep-dive (scene script, layout, parameters, Python modules, exact prompt, and known limits).
 
@@ -82,9 +82,9 @@ Click any task name to open its deep-dive (scene script, layout, parameters, Pyt
 
 | Task | `view` | `expert` | `generate` | `export` (LeRobot v3) | `train` (`fresh`) | `evaluate` (built-in) | `studio` |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **`handover`** *(flagship)* | Yes | Yes | Clean + corrective | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | **Yes** (`act`/`diffusion`/`cosmos`; SmolVLA/X-VLA via standalone evaluators) | **Yes** |
+| **`handover`** *(verified end-to-end)* | Yes | Yes | Clean + corrective | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | **Yes** (`act`/`diffusion`/`cosmos`; SmolVLA/X-VLA via standalone evaluators) | **Yes** |
 | **`stack`** | Yes | Yes | Clean* (`10-demo live GPU run: 5/10 accepted & exported`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
-| **`sorting`** | Yes | Yes | Clean* (`Stage-1 physics cert 0/10 on live rerun v3 — under diagnosis`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
+| **`sorting`** | Yes | Yes | Clean* (`0/10` on live Stage-1 `v3` rerun — under diagnosis) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
 | **`box`** *(needs `SO101_BOX_SOURCE`)* | Yes | Yes | Clean* (`10-demo live GPU run: 6/10 accepted & exported`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
 
 *\*Built-in `factory.py evaluate` currently targets `handover` (`cube_handover_v1`). See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#evaluating-stack-sorting-box-or-custom-tasks-closed-loop) to wire `stack`, `sorting`, `box`, or custom evaluators.*
@@ -96,19 +96,20 @@ Full measured VRAM/RAM/wall audit, `OVRTX` host-RAM findings, and Stage-2 retry 
 | Workload / Platform | GPU VRAM | Host RAM | Status | Scope |
 |---|---|---|---|---|
 | **CPU tools, docs & Eval Studio** | None required | `16 GB` suggested *(verified on `32 GB`)* | **Verified** | Planning, verification, read-only Eval Studio v3.1 |
-| **Native Windows 11 — Stage 1 physics** | **`8 GB`** *(peak `5,185 MiB` on RTX 4070)* | **`32 GB`** | **Verified** | Handover physics certification under `laptop_8gb` (`7,168 MiB` cap) |
-| **Native Windows 11 — 3-cam rendering (`view` / Stage 2)** | `12 GB` recommended | `48 GB` rec. (`64 GB` pref.) | **Proposed / Experimental** | `32 GB` Windows hit `6 GiB` free-RAM guard despite `< 6 GiB` VRAM |
+| **Native Windows 11 (`RTX 4070 8 GB`)** | **`8 GB`** *(Stage 1 `5,185 MiB`; ACT `4,558 MiB`; SmolVLA `5,137 MiB`)* | **`32 GB`** *(render rec. `48 GB`, pref. `64 GB`)* | **Partially verified** | CPU tools, Eval Studio, Stage 1 handover physics (`5,185 MiB`), and bounded 8 GB ACT/SmolVLA training verified; Stage 2 full 3-camera rendering experimental (not yet qualified on 32 GB RAM) |
 | **Ubuntu Linux — full pipeline (smaller tier)** | `12–16 GB` starting rec. | `32 GB` starting rec. | **Lower tier unverified** | Not yet independently measured on `32 GB` Ubuntu |
 | **Ubuntu Linux — reference workstation** | **`32 GiB`** *(RTX 5090)* | **`64 GB`** | **Verified reference** | Full Stage 0/1/2, export, all 5 models, `N=16` `locked40` eval |
 | **Policy training** | Model/recipe-dependent | Recipe-dependent | **CUDA-compatible** | RTX 50-series not required; see [per-model table](docs/HARDWARE_AND_PERFORMANCE.md#3-per-model-measured-requirements-table-clean100-locked40-sim-only) |
 | **WSL2** | CUDA-only | — | **Partial** | Local `OVRTX` camera rendering is **not supported** |
 
-| GPU VRAM Tier | Profile | Stage 2 Rendering (`480×480`) | Training (`ACT` / `SmolVLA` / `Diffusion` / `X-VLA` / `Cosmos`) |
+Implemented `--profile` flags in `configs/data_factory_profiles/` are **`laptop_8gb`**, **`canonical_n1`**, and **`canonical_n16_32g`**. The `12 / 16 / 24 GB` rows below are **hardware-tier recommendations** (not separate `--profile` names).
+
+| GPU VRAM Tier | Implemented `--profile` / Tier Label | Stage 2 Rendering (`480×480`) | Training (`ACT` / `SmolVLA` / `Diffusion` / `X-VLA` / `Cosmos`) |
 |---|---|---|---|
-| **8 GB** *(RTX 4070)* | `laptop_8gb` *(Experimental for full render)* | Stage-1 physics **Verified**; render **Experimental** | *Candidate:* ACT `B8×12`, SmolVLA `B8×2`; **Diffusion `HOLD`** (`5.86 GB` / `5.46 GiB` static) |
-| **12–16 GB** | `canonical_n1` | *Lower tier unverified* | *Candidate:* ACT / SmolVLA / Diffusion `B16×4`; Cosmos/X-VLA out of scope |
-| **24 GB** *(3090 / 4090)* | `workstation_24g_candidate` | *Lower tier unverified* | *Candidate:* ACT / SmolVLA / Diffusion; Cosmos `B2×4` / X-VLA `B2×8` tight |
-| **32 GiB** *(RTX 5090)* | `canonical_n16_32g` (`N=16`) | **Verified** | **Verified** (all 5 supported models) |
+| **8 GB** *(RTX 4070)* | `--profile laptop_8gb` *(Experimental for full render)* | Stage-1 physics **Verified**; Stage 2 render **Experimental** | **Bounded 50-update probes Verified:** ACT `B8×12` (`4,558 MiB` peak), SmolVLA `B8×2` (`5,137 MiB` peak); **Diffusion `HOLD`** (`5.86 GB` / `5.46 GiB` static) |
+| **12–16 GB** | *Hardware-tier recommendation* (`--profile canonical_n1` or custom flags) | *Lower tier unverified* | *Candidate:* ACT / SmolVLA / Diffusion `B16×4`; Cosmos/X-VLA out of scope |
+| **24 GB** *(3090 / 4090)* | *Hardware-tier recommendation* (`--profile canonical_n1` or custom flags) | *Lower tier unverified* | *Candidate:* ACT / SmolVLA / Diffusion; Cosmos `B2×4` / X-VLA `B2×8` tight |
+| **32 GiB** *(RTX 5090)* | `--profile canonical_n16_32g` (`N=16`) | **Verified** | **Verified** (all 5 supported models, full `Clean100` `locked40`) |
 
 ---
 

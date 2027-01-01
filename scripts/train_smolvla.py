@@ -18,7 +18,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +40,64 @@ DEFAULT_RENAME_MAP_JSON = (
     '"observation.images.left_wrist":"observation.images.camera2",'
     '"observation.images.right_wrist":"observation.images.camera3"}'
 )
+PINNED_SMOLVLA_BASE_REPO = "lerobot/smolvla_base"
+PINNED_SMOLVLA_BASE_REVISION = "5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6"
+
+
+def resolve_smolvla_pretrained_path(
+    raw_path: str,
+    *,
+    require_local_on_windows: bool = False,
+    os_name: str | None = None,
+    snapshot_download_fn: Callable[..., str] | None = None,
+) -> tuple[str, bool]:
+    """Resolve a SmolVLA Hub ID to its local cached snapshot directory when available.
+
+    Prevents LeRobot on Windows from normalizing ``lerobot/smolvla_base`` into
+    ``lerobot\\smolvla_base`` and rejecting it as an invalid local path. Preserves
+    explicit local directory overrides untouched.
+    """
+    eff_os = os.name if os_name is None else os_name
+    raw = str(raw_path).strip()
+    local_candidate = Path(raw).expanduser()
+    if local_candidate.is_dir():
+        return str(local_candidate.resolve()), False
+
+    is_hub_id = (
+        "/" in raw
+        and "\\" not in raw
+        and not raw.startswith(("/", "."))
+        and not local_candidate.is_absolute()
+    )
+    if not is_hub_id:
+        return raw, False
+
+    revision = PINNED_SMOLVLA_BASE_REVISION if raw == PINNED_SMOLVLA_BASE_REPO else None
+    dl_fn = snapshot_download_fn
+    if dl_fn is None:
+        try:
+            from huggingface_hub import snapshot_download as dl_fn
+        except ImportError:
+            dl_fn = None
+
+    if dl_fn is not None:
+        try:
+            kwargs: dict[str, Any] = {"repo_id": raw, "local_files_only": True}
+            if revision is not None:
+                kwargs["revision"] = revision
+            snap = dl_fn(**kwargs)
+            if snap:
+                return str(Path(snap).resolve()), True
+        except Exception:
+            pass
+
+    if require_local_on_windows and eff_os == "nt":
+        raise FileNotFoundError(
+            f"SmolVLA base snapshot {raw!r} not found in local HF cache on Windows. "
+            f"Pre-download with: hf download {PINNED_SMOLVLA_BASE_REPO} --revision {PINNED_SMOLVLA_BASE_REVISION} "
+            "or pass --pretrained-path <local_snapshot_dir>."
+        )
+    return raw, False
 
 
 def _load_profile(name: str | None) -> dict[str, Any] | None:
@@ -84,7 +144,12 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def build_smolvla_plan(args: argparse.Namespace) -> dict[str, Any]:
+def build_smolvla_plan(
+    args: argparse.Namespace,
+    *,
+    os_name: str | None = None,
+    snapshot_download_fn: Callable[..., str] | None = None,
+) -> dict[str, Any]:
     prof = _load_profile(args.profile)
     is_laptop = args.profile == "laptop_8gb"
     phys_batch = int(args.phys_batch if args.phys_batch is not None else (8 if is_laptop else 16))
@@ -121,12 +186,18 @@ def build_smolvla_plan(args: argparse.Namespace) -> dict[str, Any]:
     ds_dir = Path(args.dataset_dir).expanduser().resolve()
     out_dir = Path(args.output_dir).expanduser().resolve()
     lerobot_out_dir = out_dir / "lerobot_run"
+    resolved_pretrained, resolved_from_cache = resolve_smolvla_pretrained_path(
+        str(args.pretrained_path),
+        require_local_on_windows=bool(args.execute and not args.dry_run),
+        os_name=os_name,
+        snapshot_download_fn=snapshot_download_fn,
+    )
 
     cmd = [
         lerobot_py,
         "-m",
         "lerobot.scripts.lerobot_train",
-        f"--policy.path={args.pretrained_path}",
+        f"--policy.path={resolved_pretrained}",
         "--policy.push_to_hub=false",
         "--policy.n_action_steps=8",
         "--policy.chunk_size=50",
@@ -168,6 +239,9 @@ def build_smolvla_plan(args: argparse.Namespace) -> dict[str, Any]:
         "video_backend": args.video_backend,
         "dataset_repo_id": str(args.repo_id),
         "dataset_dir": str(ds_dir),
+        "pretrained_path": resolved_pretrained,
+        "pretrained_path_requested": str(args.pretrained_path),
+        "pretrained_resolved_from_hf_cache": resolved_from_cache,
         "output_dir": str(out_dir),
         "lerobot_output_dir": str(lerobot_out_dir),
         "max_total_vram_mib": max_total_vram,
@@ -230,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
         device="cuda:0",
         owner_pid_env_key="SMOLVLA_OWNER_PID",
     )
-    receipt = {**plan, "dry_run": False, "owner": owner_res, "status": owner_res["status"]}
+    receipt = {**plan, "dry_run": False, "gpu_touched": True, "owner": owner_res, "status": owner_res["status"]}
     receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(receipt, indent=2))
     return 0 if receipt["status"] == "pass" else 4

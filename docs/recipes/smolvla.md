@@ -10,6 +10,9 @@
 - **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)
 - **Download & inspect (standalone LeRobot policy-server recipe; not wired into built-in `scripts/factory.py evaluate` / `scripts/eval_closed_loop.py`, which currently ship built-in evaluators for `act`, `diffusion`, and `cosmos`):**
   ```bash
+  # Download pinned upstream base & processor snapshots (auto-resolved from local HF cache on Windows)
+  hf download lerobot/smolvla_base --revision 5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6
+  hf download HuggingFaceTB/SmolVLM2-500M-Video-Instruct --revision 4cde9d208e19519c36917aa170fffc7e381aa0ad
   hf download rynem8/so101-newton-smolvla-clean100-ema --local-dir checkpoints/smolvla_32k_ema
   python scripts/factory.py studio --host 127.0.0.1 --port 8420
   ```
@@ -73,7 +76,7 @@ Full cross-platform & RAM audit: [Hardware Compatibility Matrix](../HARDWARE_AND
 
 | GPU Class | VRAM | Batch × Accum | Effective Batch | Precision | Tier / Notes |
 |---|---:|---|---:|---|---|
-| **RTX 4070 Laptop** | 8 GB | `8 × 2` / `4 × 4` | `16` | `BF16` + PowerEMA | **Untested candidate** (`laptop_8gb`, `--video-backend pyav` fallback) |
+| **RTX 4070 Laptop** | 8 GB | `8 × 2` | `16` | `BF16` + PowerEMA | **Bounded 50-update probe Verified** (`c74a2c3`, PyAV, local snapshot, `5,137 MiB` peak driver GPU, `13.25 GiB` min free RAM, `65.99 s`, `1.16 steps/s` avg / `~2.1` steady-state, real EMA saved; offline `SmolVLMProcessor` `PASS` w/ `num2words 0.5.14`) |
 | **12–16 GB / 24 GB GPU** | 12–24 GB | `8 × 2` or `16 × 1` | `16` | `BF16` + PowerEMA | **Recommended / Untested candidate** (`5.98 GiB` PyTorch `mem_gb` @ `B16`) |
 | **RTX 5090** | 32 GiB | **`16 × 1`** | **`16`** | **`BF16` + PowerEMA** | **Minimum tested (verified reference)** (`5.98 GiB` PyTorch `mem_gb` @ `B16`; total train GPU `Not recorded`; `14,490 MiB` eval w/ sim; `906 MiB` server *(inference-only)*) |
 | **A100 40–80 GB** | 40–80 GB | `16 × 1` or `32 × 1` | `16–32` | `BF16` + PowerEMA | **Untested candidate** |

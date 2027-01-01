@@ -52,7 +52,7 @@ Full cross-platform & RAM audit: [Hardware Compatibility Matrix](../HARDWARE_AND
 
 | GPU Class | VRAM | Physical × Accum | Effective Batch | Precision | Tier / Notes |
 |---|---:|---|---:|---|---|
-| **RTX 4070 Laptop** | 8 GB | `8 × 12` | `96` | `bf16_fp32loss` | **Untested candidate** (`laptop_8gb`, `--video-backend pyav` fallback) |
+| **RTX 4070 Laptop** | 8 GB | `8 × 12` | `96` | `bf16_fp32loss` | **Bounded 50-update probe Verified** (`c74a2c3`, PyAV, `Clean100`, `3,624 MiB` PyTorch res. / `4,558 MiB` peak driver GPU, `13.79 GiB` min free RAM, `152.57 s`, `0.384 updates/s`, real EMA saved) |
 | **RTX 3090 / 4090** | 24 GB | `16 × 6` / `24 × 4` | `96` | `bf16_fp32loss` | **Recommended / Untested candidate** (`workers=6–8`) |
 | **RTX 5090** | 32 GiB | **`24 × 4`** | **`96`** | **`bf16_fp32loss`** | **Minimum tested (verified reference)** (`9,100 MiB` res.; `12,104 MiB` total train; `14,982 MiB` eval w/ sim; `714 MiB` server *(inference-only)*) |
 | **A100 40–80 GB** | 40–80 GB | `32 × 3` / `48 × 2` | `96` | `bf16_fp32loss` | **Untested candidate** (higher decode worker budget) |

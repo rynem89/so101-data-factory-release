@@ -18,7 +18,7 @@ Start with the [project README](../README.md) or [Quickstart](QUICKSTART.md) (se
 - [Evaluation & Results](EVALUATION_AND_RESULTS.md) — `Strict1050` / `RW1650+retreat` definitions, guards, latency/smoothness telemetry, and custom evaluator wiring.
 - [Eval Studio v3.1](EVAL_STUDIO.md) — zero-Node.js, read-only dashboard (`factory.py studio`) with 14 `locked40` records.
 - [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) — binary/decimal memory audit, GPU tier placement, and CPU profile tools.
-- [Windows 11 Laptop Qualification Guide](WINDOWS11_LAPTOP_QUALIFICATION.md) — native PowerShell setup (`laptop_8gb`, `HOLD — awaiting post-P0 laptop retest`).
+- [Windows 11 Laptop Qualification Guide](WINDOWS11_LAPTOP_QUALIFICATION.md) — native PowerShell setup (`laptop_8gb`: CPU/Eval Studio/Stage 1 physics/bounded 8 GB ACT & SmolVLA verified; Stage 2 full 3-cam render experimental).
 - [Assets & Licenses](ASSETS_AND_LICENSES.md), [Upstream License Texts](licenses/), and [Third-Party Notices](../THIRD_PARTY_NOTICES.md).
 - [Reproducibility](REPRODUCIBILITY.md), [Review Status](../REVIEW_STATUS.md), [Publication Checklist](../PUBLICATION_CHECKLIST.md), [Contributing](../CONTRIBUTING.md).
 
