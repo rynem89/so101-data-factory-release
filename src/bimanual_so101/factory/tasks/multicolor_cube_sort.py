@@ -182,6 +182,7 @@ ALLOWED_MULTICOLOR_SORT_OVERRIDES: frozenset[str] = frozenset(
         "color_to_bin",
         "bins_xy_usd",
         "lift_z_m",
+        "relay_direction",
     }
 )
 
@@ -399,6 +400,12 @@ def validate_multicolor_sort_overrides(scene_overrides: Mapping[str, Any] | None
                     raise ValueError(f"Insufficient bin separation {ba} vs {bb}: {dist:.3f} m < 0.160 m")
         out["bins_xy_usd"] = clean_bins
 
+    if "relay_direction" in raw:
+        rd = raw["relay_direction"]
+        if not isinstance(rd, str) or rd not in ("L->R", "R->L"):
+            raise ValueError(f"Override 'relay_direction' must be 'L->R' or 'R->L', got {rd!r}")
+        out["relay_direction"] = rd
+
     return out
 
 
@@ -428,7 +435,8 @@ def sample_multicolor_sort_episode_layout(
     prompt = format_multicolor_sort_prompt(color_to_bin)
 
     # 2. Assign cube start sides guaranteeing >= 1 cross-arm handover (L->R or R->L).
-    handover_dir_choice: Literal["L->R", "R->L"] = "L->R" if int(rng.integers(0, 2)) == 0 else "R->L"
+    sampled_dir: Literal["L->R", "R->L"] = "L->R" if int(rng.integers(0, 2)) == 0 else "R->L"
+    handover_dir_choice: Literal["L->R", "R->L"] = clean_ov.get("relay_direction", sampled_dir)
     cubes_by_bin: dict[str, list[str]] = {bn: [] for bn in BIN_NAMES}
     for cname in target_cubes:
         cubes_by_bin[color_to_bin[cname]].append(cname)

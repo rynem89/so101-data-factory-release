@@ -66,6 +66,27 @@ def prepare(source_root, physical, out, apply=False):
     return result
 
 PINNED_PORTABLE_MANIFEST_SHA256 = "046c19d7bc02dd9cd42b9e7db681fbdfbe3a9a225906f8e2e817195e39176d69"
+PINNED_BOX_MANIFEST_SHA256 = "138493ef88f8fd8cffe6b0a7b5fdcaffaacff025ab5195ebecef3dd867fa3ce2"
+DEFAULT_ASSETS_HF_REPO = "rynem8/so101-newton-assets"
+DEFAULT_ASSETS_HF_REVISION = "7855273ea7cc19d68dc7925e7308470b046f70bf"
+DEFAULT_ASSETS_HF_REF = f"{DEFAULT_ASSETS_HF_REPO}@{DEFAULT_ASSETS_HF_REVISION}"
+
+
+def _parse_hf_repo_ref(repo_ref: str, revision: str | None) -> tuple[str, str | None]:
+    raw = str(repo_ref).strip()
+    if "@" in raw:
+        rid, pinned = raw.split("@", 1)
+        rid = rid.strip()
+        pinned = pinned.strip()
+        need(bool(rid) and "/" in rid and bool(pinned), f"invalid Hugging Face repo@revision ref: {repo_ref!r}")
+        if revision is not None and str(revision).strip() and str(revision).strip() != pinned:
+            raise ValueError(f"conflicting revision: ref pins {pinned!r} but --revision={revision!r}")
+        return rid, pinned
+    need(bool(raw) and "/" in raw, f"invalid Hugging Face repo_id: {repo_ref!r}")
+    rev = str(revision).strip() if revision is not None and str(revision).strip() else None
+    if raw == DEFAULT_ASSETS_HF_REPO and rev is None:
+        rev = DEFAULT_ASSETS_HF_REVISION
+    return raw, rev
 
 
 def verify_portable_bundle(bundle_dir: Path, *, expected_manifest_sha256: str = PINNED_PORTABLE_MANIFEST_SHA256) -> dict[str, object]:
@@ -102,6 +123,50 @@ def verify_portable_bundle(bundle_dir: Path, *, expected_manifest_sha256: str = 
     }
 
 
+def _download_hf_subdir(
+    repo_id: str,
+    revision: str | None,
+    subdir: str,
+    dst: Path,
+    *,
+    download_fn: object | None = None,
+) -> None:
+    import tempfile
+
+    need(not dst.exists() or (dst.is_dir() and not any(dst.iterdir())), f"destination must be empty or nonexistent: {dst}")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".so101_hf_boot_", dir=str(dst.parent)) as tmp_root:
+        tmp_path = Path(tmp_root)
+        if download_fn is None:
+            from huggingface_hub import snapshot_download  # type: ignore[import-not-found]
+
+            snapshot_download(
+                repo_id=repo_id,
+                repo_type="dataset",
+                revision=revision,
+                allow_patterns=f"{subdir}/**",
+                local_dir=str(tmp_path),
+            )
+        else:
+            try:
+                download_fn(
+                    repo_id=repo_id,
+                    revision=revision,
+                    local_dir=str(tmp_path),
+                    repo_type="dataset",
+                    allow_patterns=f"{subdir}/**",
+                )  # type: ignore[operator]
+            except TypeError:
+                download_fn(repo_id=repo_id, revision=revision, local_dir=str(tmp_path))  # type: ignore[operator]
+        nested = tmp_path / subdir
+        src_root = nested if nested.is_dir() else tmp_path
+        dst.mkdir(parents=True, exist_ok=True)
+        for item in list(src_root.iterdir()):
+            if item.name == ".cache":
+                continue
+            shutil.move(str(item), str(dst / item.name))
+
+
 def bootstrap_hf_bundle(
     repo_id: str,
     out_dir: Path,
@@ -115,28 +180,55 @@ def bootstrap_hf_bundle(
     Never called automatically during CPU tests or planning. Refuses non-empty target directories
     and fails closed if any downloaded file drifts from the producer-pinned canonical digests.
     """
-    rid = str(repo_id).strip()
-    need(bool(rid) and "/" in rid, f"invalid Hugging Face repo_id: {repo_id!r}")
+    rid, rev = _parse_hf_repo_ref(repo_id, revision)
     dst = Path(out_dir).expanduser().resolve()
-    need(not dst.exists() or (dst.is_dir() and not any(dst.iterdir())), f"destination must be empty or nonexistent: {dst}")
-    dst.mkdir(parents=True, exist_ok=True)
-    if download_fn is None:
-        from huggingface_hub import snapshot_download  # type: ignore[import-not-found]
-
-        snapshot_download(repo_id=rid, revision=revision, local_dir=str(dst))
-    else:
-        download_fn(repo_id=rid, revision=revision, local_dir=str(dst))  # type: ignore[operator]
+    _download_hf_subdir(rid, rev, "portable_dual_assets", dst, download_fn=download_fn)
     rep = verify_portable_bundle(dst, expected_manifest_sha256=expected_manifest_sha256)
     rep["bootstrap_repo_id"] = rid
-    rep["bootstrap_revision"] = revision
+    rep["bootstrap_revision"] = rev
     return rep
+
+
+def bootstrap_box_source_bundle(
+    repo_id: str,
+    out_dir: Path,
+    *,
+    revision: str | None = None,
+    expected_manifest_sha256: str = PINNED_BOX_MANIFEST_SHA256,
+    download_fn: object | None = None,
+) -> dict[str, object]:
+    """Explicit opt-in HF bootstrap for ``handled_box_source_bundle`` + ``SourceBundle.load`` check."""
+    rid, rev = _parse_hf_repo_ref(repo_id, revision)
+    dst = Path(out_dir).expanduser().resolve()
+    _download_hf_subdir(rid, rev, "handled_box_source_bundle", dst, download_fn=download_fn)
+    manifest_p = dst / "manifest.json"
+    need(manifest_p.is_file(), f"missing box source manifest.json: {manifest_p}")
+    actual_sha = da.sha(manifest_p)
+    need(
+        actual_sha == expected_manifest_sha256,
+        f"handled_box_source_bundle manifest.json SHA mismatch against producer-pinned digest: {actual_sha} != {expected_manifest_sha256}",
+    )
+    from bimanual_so101.factory.handled_box.bundle import SourceBundle
+
+    sb = SourceBundle.load(dst)
+    return {
+        "status": "PASS_BOX_SOURCE_BUNDLE_VERIFIED",
+        "bundle_dir": str(dst),
+        "manifest_sha256": actual_sha,
+        "expected_manifest_sha256": expected_manifest_sha256,
+        "bundle_type": type(sb).__name__,
+        "bootstrap_repo_id": rid,
+        "bootstrap_revision": rev,
+        "gpu_touched": False,
+    }
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--verify-bundle", type=Path, default=None, help="Verify all 21 dependencies in a prepared portable_dual_assets dir against the producer-pinned manifest SHA-256.")
-    p.add_argument("--bootstrap-hf", default=None, help="Explicit opt-in Hugging Face repo_id to download into --out-dir and SHA-256 verify (never runs automatically).")
-    p.add_argument("--revision", default=None, help="Optional pinned Git revision/SHA for --bootstrap-hf.")
+    p.add_argument("--bootstrap-hf", nargs="?", const=DEFAULT_ASSETS_HF_REF, default=None, help=f"Explicit opt-in Hugging Face dataset repo[@rev] to download portable_dual_assets into --out-dir and SHA-256 verify (default when flag passed bare: {DEFAULT_ASSETS_HF_REF}).")
+    p.add_argument("--bootstrap-box-source", nargs="?", const=DEFAULT_ASSETS_HF_REF, default=None, help=f"Explicit opt-in Hugging Face dataset repo[@rev] to download handled_box_source_bundle into --out-dir and verify via SourceBundle.load (default when flag passed bare: {DEFAULT_ASSETS_HF_REF}).")
+    p.add_argument("--revision", default=None, help="Optional pinned Git revision/SHA for --bootstrap-hf / --bootstrap-box-source.")
     p.add_argument("--expected-manifest-sha256", default=PINNED_PORTABLE_MANIFEST_SHA256, help="Producer-pinned portable_manifest.json SHA-256.")
     p.add_argument("--licensed-source-root", type=Path, default=None)
     p.add_argument("--physical-usd", type=Path, default=None)
@@ -152,8 +244,13 @@ def main():
                 p.error("--bootstrap-hf requires --out-dir <empty_or_new_dir>.")
             print(json.dumps(bootstrap_hf_bundle(a.bootstrap_hf, a.out_dir, revision=a.revision, expected_manifest_sha256=a.expected_manifest_sha256), indent=2))
             return 0
+        if a.bootstrap_box_source is not None:
+            if a.out_dir is None:
+                p.error("--bootstrap-box-source requires --out-dir <empty_or_new_dir>.")
+            print(json.dumps(bootstrap_box_source_bundle(a.bootstrap_box_source, a.out_dir, revision=a.revision), indent=2))
+            return 0
         if a.licensed_source_root is None or a.physical_usd is None or a.out_dir is None:
-            p.error("Provide --verify-bundle <dir>, --bootstrap-hf <repo_id> --out-dir <dir>, OR all three of --licensed-source-root, --physical-usd, and --out-dir.")
+            p.error("Provide --verify-bundle <dir>, --bootstrap-hf [repo[@rev]] --out-dir <dir>, --bootstrap-box-source [repo[@rev]] --out-dir <dir>, OR all three of --licensed-source-root, --physical-usd, and --out-dir.")
         print(json.dumps(prepare(a.licensed_source_root, a.physical_usd, a.out_dir, a.prepare), indent=2))
         return 0
     except (ValueError, OSError, RuntimeError) as exc:

@@ -315,6 +315,7 @@ def test_hf_cards_manifest_and_release_audit_cli() -> None:
     assert pm["owner_upload_required"] is True
     assert pm["license_status"] == "OWNER_LICENSE_DECISION_REQUIRED"
     allowed_hf_urls = {
+        "https://huggingface.co/datasets/rynem8/so101-newton-assets",
         "https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12",
         "https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12",
         "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",

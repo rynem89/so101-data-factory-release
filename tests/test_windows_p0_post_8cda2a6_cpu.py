@@ -129,6 +129,161 @@ def test_wddm_csv_fallback_blocks_protected_ui_when_engine_data_absent() -> None
     assert conflicts[0]["classification"] == "unverified_na_absent_engine_data"
 
 
+def test_wddm_mixed_cg_live_module_and_compositor_classification() -> None:
+    # (a) type=C always blocked even with zero CUDA DLLs & zero engine counters
+    c_only = [{"pid": 11, "process_type": "C", "per_process_vram_mib": None, "process_name": "python.exe"}]
+    out_c = gpu_guard._classify_windows_wddm_typed_processes(
+        c_only,
+        gpu_engines={11: {"3d": 0.0}},
+        module_inspector_fn=lambda _pid: ("ok", ["kernel32.dll"]),
+        driver_total_vram_mib=500.0,
+        max_idle_vram_mib=2048.0,
+    )
+    assert [x["pid"] for x in out_c] == [11]
+
+    # (b) type=C+G with nvcuda64.dll loaded -> BLOCKED
+    cg_cuda = [{"pid": 12, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "worker.exe"}]
+    out_cuda = gpu_guard._classify_windows_wddm_typed_processes(
+        cg_cuda,
+        gpu_engines={12: {"3d": 1.0}},
+        module_inspector_fn=lambda _pid: ("ok", ["kernel32.dll", "nvcuda64.dll"]),
+        driver_total_vram_mib=500.0,
+        max_idle_vram_mib=2048.0,
+    )
+    assert len(out_cuda) == 1 and out_cuda[0]["classification"] == "blocked_mixed_process_cuda_dll_loaded"
+
+    # (c) type=C+G with ZERO CUDA DLLs & ZERO compute/cuda counters under 2048 MiB -> ADMITTED
+    cg_desktop = [{"pid": 13, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "msedgewebview2.exe"}]
+    out_ok = gpu_guard._classify_windows_wddm_typed_processes(
+        cg_desktop,
+        gpu_engines={13: {"3d": 0.4, "copy": 0.1}},
+        module_inspector_fn=lambda _pid: ("ok", ["kernel32.dll", "d3d11.dll", "dxgi.dll"]),
+        driver_total_vram_mib=1200.0,
+        max_idle_vram_mib=2048.0,
+    )
+    assert out_ok == []
+
+    # (c2) Same clean C+G process BLOCKED if baseline device VRAM exceeds idle cap (2048 MiB)
+    out_over = gpu_guard._classify_windows_wddm_typed_processes(
+        cg_desktop,
+        gpu_engines={13: {"3d": 0.4}},
+        module_inspector_fn=lambda _pid: ("ok", ["kernel32.dll", "d3d11.dll"]),
+        driver_total_vram_mib=2100.0,
+        max_idle_vram_mib=2048.0,
+    )
+    assert len(out_over) == 1 and out_over[0]["classification"] == "blocked_mixed_process_over_idle_cap"
+
+    # (d) type=C+G unreadable non-SystemRoot process -> BLOCKED fail-closed
+    cg_unreadable = [{"pid": 14, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "unknown.exe"}]
+    out_deny = gpu_guard._classify_windows_wddm_typed_processes(
+        cg_unreadable,
+        gpu_engines={14: {"3d": 0.1}},
+        module_inspector_fn=lambda _pid: ("access_denied", []),
+        process_path_fn=lambda _pid: r"C:\Users\bob\mystery.exe",
+        driver_total_vram_mib=500.0,
+        max_idle_vram_mib=2048.0,
+    )
+    assert len(out_deny) == 1 and out_deny[0]["classification"] == "blocked_mixed_process_access_denied_unverified"
+
+    # (e) verified %SystemRoot%\System32\dwm.exe with access_denied & zero compute/cuda counters -> ADMITTED
+    with mock.patch.dict(os.environ, {"SystemRoot": r"C:\Windows"}, clear=False):
+        cg_dwm = [{"pid": 15, "process_type": "C+G", "per_process_vram_mib": None, "process_name": "dwm.exe"}]
+        out_dwm = gpu_guard._classify_windows_wddm_typed_processes(
+            cg_dwm,
+            gpu_engines={15: {"3d": 0.2}},
+            module_inspector_fn=lambda _pid: ("access_denied", []),
+            process_path_fn=lambda _pid: r"C:\Windows\System32\dwm.exe",
+            driver_total_vram_mib=600.0,
+            max_idle_vram_mib=2048.0,
+        )
+        assert out_dwm == []
+
+    # (f) Default live path on os.name == "nt" invokes _query_windows_gpu_engine_usage & _query_windows_process_modules
+    #     automatically without injecting them!
+    xml_live = """<?xml version="1.0" ?>
+<nvidia_smi_log><gpu id="0">
+  <fb_memory_usage><used>700 MiB</used></fb_memory_usage>
+  <processes><process_info><pid>16</pid><type>C+G</type><process_name>app.exe</process_name><used_memory>N/A</used_memory></process_info></processes>
+</gpu></nvidia_smi_log>"""
+    called = {"eng": 0, "mod": 0, "nvml": 0}
+
+    def _fake_eng():
+        called["eng"] += 1
+        return {16: {"3d": 0.5}}
+
+    def _fake_mod(pid: int):
+        called["mod"] += 1
+        assert pid == 16
+        return "ok", ["kernel32.dll", "d3d12.dll"]
+
+    def _fake_nvml(**_kw):
+        called["nvml"] += 1
+        return None
+
+    with (
+        mock.patch.object(os, "name", "nt"),
+        mock.patch.object(gpu_guard, "_query_nvml_adapter_processes", side_effect=_fake_nvml),
+        mock.patch.object(gpu_guard, "_query_windows_gpu_engine_usage", side_effect=_fake_eng),
+        mock.patch.object(gpu_guard, "_query_windows_process_modules", side_effect=_fake_mod),
+        mock.patch.object(
+            gpu_guard.subprocess,
+            "run",
+            return_value=subprocess.CompletedProcess(["nvidia-smi", "-q", "-x"], 0, xml_live, ""),
+        ),
+    ):
+        res_live = gpu_guard.detect_conflicting_gpu_training_processes()
+    assert res_live == []
+    assert called == {"eng": 1, "mod": 1, "nvml": 1}
+
+    # Verify target_luid counter filtering isolates RTX adapter from iGPU
+    counters = "\n".join(
+        [
+            r"\\host\gpu engine(pid_20_luid_0x00000000_0x0000aaaa_phys_0_eng_0_engtype_3D)\utilization percentage=1.0",
+            r"\\host\gpu engine(pid_20_luid_0x00000000_0x0000bbbb_phys_0_eng_0_engtype_Cuda)\utilization percentage=99.0",
+        ]
+    )
+    only_a = gpu_guard._parse_windows_gpu_engine_counters(counters, target_luid="luid_0x00000000_0x0000aaaa")
+    assert only_a == {20: {"3d": 1.0}}
+
+
+def test_prepare_portable_dual_assets_bootstrap_box_source_and_ref_parsing(tmp_path: Path) -> None:
+    if str(SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+    import prepare_portable_dual_assets as ppda
+
+    rid, rev = ppda._parse_hf_repo_ref(ppda.DEFAULT_ASSETS_HF_REF, None)
+    assert rid == "rynem8/so101-newton-assets"
+    assert rev == ppda.DEFAULT_ASSETS_HF_REVISION
+    assert len(rev or "") == 40
+
+    # Conflicting revision fails closed
+    with pytest.raises(ValueError, match="conflicting revision"):
+        ppda._parse_hf_repo_ref("rynem8/so101-newton-assets@1111111", "2222222")
+
+    # Tampered box source bootstrap rejected
+    def _bad_box_dl(repo_id: str, revision: str | None, local_dir: str, repo_type: str = "dataset", allow_patterns: str = "") -> None:
+        assert repo_type == "dataset" and "handled_box_source_bundle" in allow_patterns
+        d = Path(local_dir) / "handled_box_source_bundle"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "manifest.json").write_text('{"tampered": true}', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="producer-pinned"):
+        ppda.bootstrap_box_source_bundle(ppda.DEFAULT_ASSETS_HF_REF, tmp_path / "box_bad", download_fn=_bad_box_dl)
+
+    # Valid box source mock passes manifest check + SourceBundle.load (when SO101_TEST_BOX_SOURCE is set)
+    real_box_env = os.environ.get("SO101_TEST_BOX_SOURCE", "").strip()
+    if real_box_env and Path(real_box_env).is_dir():
+        import shutil as _sh
+
+        def _good_box_dl(repo_id: str, revision: str | None, local_dir: str, repo_type: str = "dataset", allow_patterns: str = "") -> None:
+            assert repo_id == ppda.DEFAULT_ASSETS_HF_REPO and revision == ppda.DEFAULT_ASSETS_HF_REVISION
+            _sh.copytree(Path(real_box_env), Path(local_dir) / "handled_box_source_bundle")
+
+        rep = ppda.bootstrap_box_source_bundle(ppda.DEFAULT_ASSETS_HF_REF, tmp_path / "box_ok", download_fn=_good_box_dl)
+        assert rep["status"] == "PASS_BOX_SOURCE_BUNDLE_VERIFIED"
+        assert rep["manifest_sha256"] == ppda.PINNED_BOX_MANIFEST_SHA256
+
+
 # --- P0-2: Lock-serialized idempotent Job Object closure + watchdog FD safety ---
 
 

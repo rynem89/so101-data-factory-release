@@ -25,14 +25,24 @@ export CPU_PY="$PWD/.venv-cpu/bin/python"
 export SIM_PY="$PWD/.venv-sim/bin/python"
 export TRAIN_PY="$PWD/.venv-train/bin/python"
 export PYTHONPATH="$PWD/src"
-export SO101_ASSET_ROOT="/path/to/portable_dual_assets"   # 21-file Apache-2.0 RobotStudio bundle (75.41 MiB)
-export BACKBONE="/path/to/resnet18-f37072fd.pth"          # Needed only for ACT / Diffusion
+export SO101_ASSET_ROOT="$PWD/assets/local/portable_dual_assets"
+export SO101_BOX_SOURCE="$PWD/assets/local/handled_box_source_bundle"
+export HF_HUB_CACHE="${HF_HUB_CACHE:-$HOME/.cache/huggingface/hub}"
 
-# CPU environment check & verify 21-dependency robot bundle against producer-pinned digest
+# CPU environment check & opt-in bootstrap + verify 21-dependency robot bundle (pinned HF SHA)
 CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/check_env.py
-CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"
-# (Optional opt-in bootstrap if an authorized HF asset pack is provided:)
-# "$CPU_PY" scripts/prepare_portable_dual_assets.py --bootstrap-hf <owner/so101-portable-dual-assets> --out-dir "$SO101_ASSET_ROOT"
+CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/prepare_portable_dual_assets.py \
+  --bootstrap-hf rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf \
+  --out-dir "$SO101_ASSET_ROOT"
+# Already have a local bundle? Verify directly instead:
+# CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"
+# Optional `box` task source bundle (52.48 MiB, 15 files):
+# CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/prepare_portable_dual_assets.py --bootstrap-box-source rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf --out-dir "$SO101_BOX_SOURCE"
+
+# Automated ResNet-18 backbone download + SHA-256 verification (needed only for ACT / Diffusion)
+export BACKBONE="$PWD/assets/local/resnet18-f37072fd.pth"
+mkdir -p "$(dirname "$BACKBONE")"
+"$TRAIN_PY" -c "import hashlib, pathlib, torchvision.models as m, shutil; p=pathlib.Path('$BACKBONE'); m.resnet18(weights=m.ResNet18_Weights.IMAGENET1K_V1); src=next(pathlib.Path.home().glob('.cache/torch/hub/checkpoints/resnet18-f37072fd.pth')); shutil.copy2(src, p); assert hashlib.sha256(p.read_bytes()).hexdigest()=='f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec'; print('RESNET18_OK', p)"
 
 # 1. Inspect static scene (CPU preflight -> live GPU window)
 unset CUDA_VISIBLE_DEVICES
@@ -89,11 +99,18 @@ $TRAIN_PY = "$PWD\.venv-train\Scripts\python.exe"
 $env:PYTHONPATH = "$PWD\src"
 $env:SO101_ASSET_ROOT = "C:\robotics\portable_dual_assets"
 
-# CPU environment check & verify 21-dependency bundle against producer-pinned digest
+# CPU environment check & opt-in bootstrap (or --verify-bundle if already copied)
 $env:CUDA_VISIBLE_DEVICES = ""
 & $CPU_PY scripts\check_env.py
 & $TRAIN_PY scripts\check_env.py
-& $CPU_PY scripts\prepare_portable_dual_assets.py --verify-bundle $env:SO101_ASSET_ROOT
+& $CPU_PY scripts\prepare_portable_dual_assets.py --bootstrap-hf rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf --out-dir $env:SO101_ASSET_ROOT
+# Or verify an existing local copy:
+# & $CPU_PY scripts\prepare_portable_dual_assets.py --verify-bundle $env:SO101_ASSET_ROOT
+
+# Automated ResNet-18 download + SHA-256 verification (needed for ACT only; Diffusion is HOLD on 8 GB)
+$env:BACKBONE = "$PWD\assets\local\resnet18-f37072fd.pth"
+New-Item -ItemType Directory -Force -Path (Split-Path $env:BACKBONE) | Out-Null
+& $TRAIN_PY -c "import hashlib, pathlib, shutil, torchvision.models as m; p=pathlib.Path(r'$env:BACKBONE'); m.resnet18(weights=m.ResNet18_Weights.IMAGENET1K_V1); src=next(pathlib.Path.home().glob('.cache/torch/hub/checkpoints/resnet18-f37072fd.pth')); shutil.copy2(src, p); assert hashlib.sha256(p.read_bytes()).hexdigest()=='f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec'; print('RESNET18_OK', p)"
 
 # Clear CPU-only guard & verify real CUDA compute in .venv-train
 Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
@@ -103,21 +120,24 @@ Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
 & $CPU_PY scripts\factory.py view --task handover --profile laptop_8gb --view overview --seed 991100 --python $SIM_PY --asset-root $env:SO101_ASSET_ROOT --out outputs\win_view --check
 & $CPU_PY scripts\factory.py view --task handover --profile laptop_8gb --view overview --seed 991100 --python $SIM_PY --asset-root $env:SO101_ASSET_ROOT --out outputs\win_view --execute --explicit-go
 
-# 2. Run 1 expert demo & 3. Generate 5 clean demos + auto-export LeRobot v3
+# 2. Run 1 expert demo & 3. Generate 5 clean demos + auto-export LeRobot v3 (--execute BEFORE hashing!)
 & $CPU_PY scripts\factory.py expert --task handover --profile laptop_8gb --seed 985100 --python $SIM_PY --asset-root $env:SO101_ASSET_ROOT --out outputs\win_ep1 --check
+& $CPU_PY scripts\factory.py expert --task handover --profile laptop_8gb --seed 985100 --python $SIM_PY --asset-root $env:SO101_ASSET_ROOT --out outputs\win_ep1 --execute --explicit-go
 & $CPU_PY scripts\factory.py generate --task handover --profile laptop_8gb --count 5 --seed 985200 --render --python $SIM_PY --asset-root $env:SO101_ASSET_ROOT --out outputs\win_handover_5 --check
+& $CPU_PY scripts\factory.py generate --task handover --profile laptop_8gb --count 5 --seed 985200 --render --python $SIM_PY --asset-root $env:SO101_ASSET_ROOT --out outputs\win_handover_5 --execute --explicit-go
 
-# 4. Verify export (CPU-only)
+# 4. Verify export (CPU-only, after Step 3 --execute created outputs\win_handover_5)
 $DATA = "$PWD\outputs\win_handover_5\dataset\lerobot_v3_dataset"
 $MANIFEST = "$PWD\outputs\win_handover_5\dataset\sha256_manifest.json"
 $SHA = (Get-FileHash $MANIFEST -Algorithm SHA256).Hash.ToLower()
 & $CPU_PY scripts\factory.py export --task handover --format verify --source-run outputs\win_handover_5 --check
 
-# 5. Bounded 50-update 8 GB SmolVLA training probe (B8x2=16, PyAV fallback; Diffusion is HOLD on laptop_8gb)
-& $CPU_PY scripts\factory.py train --task handover --model smolvla --profile laptop_8gb --max-updates 50 --video-backend pyav --lerobot-python $TRAIN_PY --dataset $DATA --repo-id local/so101-win --out outputs\win_smolvla_probe --check
+# 5. Bounded 50-update 8 GB ACT training probe (B8x12=96, PyAV fallback; SmolVLA also works via --model smolvla)
+& $CPU_PY scripts\factory.py train --task handover --model act --data-profile fresh --profile laptop_8gb --max-updates 50 --phys-batch 8 --eff-batch 96 --video-backend pyav --python $TRAIN_PY --dataset $DATA --manifest $MANIFEST --manifest-sha $SHA --backbone $env:BACKBONE --out outputs\win_act_probe --check
+& $CPU_PY scripts\factory.py train --task handover --model act --data-profile fresh --profile laptop_8gb --max-updates 50 --phys-batch 8 --eff-batch 96 --video-backend pyav --python $TRAIN_PY --dataset $DATA --manifest $MANIFEST --manifest-sha $SHA --backbone $env:BACKBONE --out outputs\win_act_probe --execute --explicit-go
 
-# 6. N=1 sequential evaluation & 7. Native Eval Studio v3.1 (zero Node.js)
-& $CPU_PY scripts\factory.py evaluate --task handover --model act --split dev4 --profile laptop_8gb --python $SIM_PY --lerobot-python $TRAIN_PY --asset-root $env:SO101_ASSET_ROOT --checkpoint outputs\win_act\pretrained_model_ema --record-videos failed --out outputs\win_eval --check
+# 6. N=1 sequential evaluation matching the trained ACT checkpoint & 7. Native Eval Studio v3.1 (zero Node.js)
+& $CPU_PY scripts\factory.py evaluate --task handover --model act --split dev4 --profile laptop_8gb --python $SIM_PY --lerobot-python $TRAIN_PY --asset-root $env:SO101_ASSET_ROOT --checkpoint outputs\win_act_probe\pretrained_model_ema --record-videos failed --out outputs\win_eval --check
 & $CPU_PY scripts\factory.py studio --host 127.0.0.1 --port 8420
 ```
 
@@ -125,9 +145,13 @@ $SHA = (Get-FileHash $MANIFEST -Algorithm SHA256).Hash.ToLower()
 
 ## Commands for the Other 3 Tasks (`stack`, `sorting`, `box`)
 
-*(Note: 10-demo live GPU reruns for `stack`, `sorting`, and `box` are pending after CPU auto-bundle & FK box-planner fixes. `box` additionally requires `--box-source` / `SO101_BOX_SOURCE` per [Handled Box Source](HANDLED_BOX_SOURCE.md).)*
+*(Note: Live 10-demo RTX 5090 runs verified `stack` (`5/10` accepted & exported) and `box` (`6/10` accepted & exported); `sorting` `Green R->L` seed-sampler fix is verified on CPU and ready for live GPU rerun. `box` additionally requires `--box-source` / `SO101_BOX_SOURCE` per [Handled Box Source](HANDLED_BOX_SOURCE.md).)*
 
 ```bash
+export CPU_PY="${CPU_PY:-$PWD/.venv-cpu/bin/python}"
+export SIM_PY="${SIM_PY:-$PWD/.venv-sim/bin/python}"
+export SO101_ASSET_ROOT="${SO101_ASSET_ROOT:-$PWD/assets/local/portable_dual_assets}"
+export SO101_BOX_SOURCE="${SO101_BOX_SOURCE:-$PWD/assets/local/handled_box_source_bundle}"
 "$CPU_PY" scripts/factory.py generate --task stack   --count 10 --workers 4 --seed 992000 --render --python "$SIM_PY" --asset-root "$SO101_ASSET_ROOT" --out outputs/stack_10 --check
 "$CPU_PY" scripts/factory.py generate --task sorting --count 10 --workers 4 --seed 997300 --render --python "$SIM_PY" --asset-root "$SO101_ASSET_ROOT" --out outputs/sorting_10 --check
 "$CPU_PY" scripts/factory.py generate --task box     --count 10 --workers 2 --seed 1      --render --python "$SIM_PY" --asset-root "$SO101_ASSET_ROOT" --box-source "$SO101_BOX_SOURCE" --out outputs/box_10 --check
@@ -138,7 +162,7 @@ $SHA = (Get-FileHash $MANIFEST -Algorithm SHA256).Hash.ToLower()
 ## Install Note: LeRobot v0.7.1 & Hugging Face Auth
 
 - **All 5 supported models** (**Cosmos3-Edge R32**, **Diffusion H32**, **SmolVLA**, **X-VLA**, **ACT Adaptive v2**) train via `lerobot==0.7.1` inside `.venv-train` on the exact same LeRobot v3 export.
-- **`hf auth login`** is only needed temporarily while the 7 review repos remain private (or for gated upstream base models).
+- **`hf auth login`** is only needed temporarily while the 8 review repos remain private (or for gated upstream base models).
 - On Windows 11, verify `check_env.py` in **both** `.venv-cpu` (expects `recommended_video_backend: null`) and `.venv-train` (expects `"torchcodec"` or `"pyav"`).
 
 [← Back to README](../README.md) · [Documentation index](README.md)

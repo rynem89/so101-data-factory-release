@@ -52,12 +52,16 @@ python3 scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_RO
 python3 scripts/prepare_robot_assets.py --verify-bundle "$SO101_ASSET_ROOT"
 ```
 
-### Option B — Opt-In Verified Asset Pack Bootstrap (When Owner Asset Pack Is Provided)
-No automatic download ever occurs. When a user supplies an authorized Hugging Face asset pack repo ID (for example, a private owner mirror before public release), `--bootstrap-hf` downloads into a fresh directory and immediately verifies all 21 dependencies against the producer-pinned digest (`046c19d7...`):
+### Option B — Opt-In Verified Asset Pack Bootstrap (Pinned Private Review Repo)
+No automatic download ever occurs. `--bootstrap-hf` downloads `portable_dual_assets/` from the pinned private Hugging Face asset pack **`rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf`** into a fresh directory and immediately verifies all 21 dependencies against the producer-pinned digest (`046c19d7...`):
 ```bash
 python3 scripts/prepare_portable_dual_assets.py \
-  --bootstrap-hf <owner/so101-portable-dual-assets> \
+  --bootstrap-hf rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf \
   --out-dir "$SO101_ASSET_ROOT"
+# Optional `box` task source bundle (52.48 MiB, 15 files):
+python3 scripts/prepare_portable_dual_assets.py \
+  --bootstrap-box-source rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf \
+  --out-dir "$SO101_BOX_SOURCE"
 ```
 
 ### Option C — Rebuild Locally From Raw Upstream Inputs (Stages A–D)
@@ -77,6 +81,7 @@ The `box` task (`handled_loaded_box_source_v1`) adapts the open handled-box tran
 Datasets and trained checkpoints are **not missing** — they are hosted on **Hugging Face** (currently private during review) to keep Git small:
 - `Clean100` dataset: [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - `Corrective80` dataset: [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12)
+- `Assets Pack` (`portable_dual_assets` + `handled_box_source_bundle`): [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets)
 - `Cosmos3-Edge R32 EMA`: [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema)
 - `Diffusion H32 EMA`: [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
 - `SmolVLA 32K EMA`: [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)

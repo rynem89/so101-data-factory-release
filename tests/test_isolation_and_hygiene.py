@@ -77,7 +77,19 @@ def test_zero_private_paths_secrets_or_sibling_imports() -> None:
 
 
 _EXCLUDED_DIR_NAMES = frozenset(
-    {".git", "__pycache__", ".pytest_cache", "outputs", "build", "dist", "node_modules", ".mypy_cache", ".ruff_cache"}
+    {
+        ".git",
+        ".cache",
+        ".uv-cache",
+        "__pycache__",
+        ".pytest_cache",
+        "outputs",
+        "build",
+        "dist",
+        "node_modules",
+        ".mypy_cache",
+        ".ruff_cache",
+    }
 )
 
 

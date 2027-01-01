@@ -25,7 +25,7 @@ Open **`http://127.0.0.1:8420`** to browse all **14** preloaded `locked40` bench
 ### Track B — Native Simulation (Generate Data or Evaluate)
 - **Ubuntu Linux (Verified — RTX 5090 32 GiB):** see the self-contained **[Ubuntu End-to-End `handover` Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-ubuntu-linux)**.
 - **Windows 11 Native (HOLD — awaiting post-P0 laptop retest, RTX 4070 8 GB):** see the **[Windows 11 PowerShell Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-windows-11-powershell)** and **[Windows 11 Laptop Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md)**.
-- **External robot bundle (`portable_dual_assets`, `75.41 MiB`, 21 deps):** Excluded from Git to stay under `< 1 MiB`/file — the 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** (with `17` `OmniPBR` prim references and **zero `.mdl` shader bytes**). Verify an existing bundle with `scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"` or opt-in `--bootstrap-hf <owner/repo> --out-dir "$SO101_ASSET_ROOT"` (see [Assets & Licenses](docs/ASSETS_AND_LICENSES.md)).
+- **External robot bundle (`portable_dual_assets`, `75.41 MiB`, 21 deps):** Excluded from Git to stay under `< 1 MiB`/file — the 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** (with `17` `OmniPBR` prim references and **zero `.mdl` shader bytes**). Verify an existing bundle with `scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"` or opt-in `--bootstrap-hf rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf --out-dir "$SO101_ASSET_ROOT"` (see [Assets & Licenses](docs/ASSETS_AND_LICENSES.md)).
 
 ### Track C — Training-Only (Local GPU or Cloud, No Isaac Sim Required)
 ```bash
@@ -39,7 +39,12 @@ hf download rynem8/so101-newton-clean100-causal12 --repo-type dataset --local-di
 ### Skip Generation & Training: Download a Checkpoint & Evaluate Directly
 ```bash
 # Example: download Clean100 + verified Diffusion 28K EMA and run handover evaluation
-# (hf auth login is only needed while the 7 review repos remain private)
+# (hf auth login is only needed while the 8 review repos remain private)
+export CPU_PY="$PWD/.venv-cpu/bin/python"
+export SIM_PY="$PWD/.venv-sim/bin/python"
+export TRAIN_PY="$PWD/.venv-train/bin/python"
+export SO101_ASSET_ROOT="$PWD/assets/local/portable_dual_assets"
+export HF_HUB_CACHE="${HF_HUB_CACHE:-$HOME/.cache/huggingface/hub}"
 hf download rynem8/so101-newton-diffusion-clean100-ema --local-dir checkpoints/diffusion_28k
 unset CUDA_VISIBLE_DEVICES
 "$CPU_PY" scripts/factory.py evaluate --task handover --model diffusion --split dev4 \
@@ -78,9 +83,9 @@ Click any task name to open its deep-dive (scene script, layout, parameters, Pyt
 | Task | `view` | `expert` | `generate` | `export` (LeRobot v3) | `train` (`fresh`) | `evaluate` (built-in) | `studio` |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | **`handover`** *(flagship)* | Yes | Yes | Clean + corrective | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | **Yes** (`act`/`diffusion`/`cosmos`; SmolVLA/X-VLA via standalone evaluators) | **Yes** |
-| **`stack`** | Yes | Yes | Clean* (`CPU fixed; 10-demo live GPU rerun pending`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
-| **`sorting`** | Yes | Yes | Clean* (`CPU fixed; 10-demo live GPU rerun pending`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
-| **`box`** *(needs `SO101_BOX_SOURCE`)* | Yes | Yes | Clean* (`FK fixed; 10-demo live GPU rerun pending`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
+| **`stack`** | Yes | Yes | Clean* (`10-demo live GPU run: 5/10 accepted & exported`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
+| **`sorting`** | Yes | Yes | Clean* (`Green R->L fix verified CPU; GPU rerun pending`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
+| **`box`** *(needs `SO101_BOX_SOURCE`)* | Yes | Yes | Clean* (`10-demo live GPU run: 6/10 accepted & exported`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
 
 *\*Built-in `factory.py evaluate` currently targets `handover` (`cube_handover_v1`). See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#evaluating-stack-sorting-box-or-custom-tasks-closed-loop) to wire `stack`, `sorting`, `box`, or custom evaluators.*
 
@@ -162,6 +167,11 @@ Exact prompts written to `meta/tasks.parquet`:
 
 ```bash
 # Ubuntu RTX 5090 — Cosmos3-Edge R32 LoRA (replace --check with --execute --explicit-go for GPU)
+export TRAIN_PY="${TRAIN_PY:-$PWD/.venv-train/bin/python}"
+export DATA="${DATA:-$PWD/outputs/handover_10/dataset/lerobot_v3_dataset}"
+export MANIFEST="${MANIFEST:-$PWD/outputs/handover_10/dataset/sha256_manifest.json}"
+export SHA="${SHA:-$(sha256sum "$MANIFEST" | cut -d' ' -f1)}"
+export HF_HUB_CACHE="${HF_HUB_CACHE:-$HOME/.cache/huggingface/hub}"
 python scripts/factory.py train --task handover --model cosmos --data-profile fresh \
   --python "$TRAIN_PY" --dataset "$DATA" --manifest "$MANIFEST" --manifest-sha "$SHA" \
   --hub-cache "$HF_HUB_CACHE" --updates 1000 --save-every-applied 500 \
@@ -226,6 +236,7 @@ python scripts/factory.py studio --host 127.0.0.1 --port 8420
 |---|---|---|
 | **Clean100 Dataset** (100 normal handover demos, causal12) | [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) | [Dataset Card](docs/hf_cards/DATASET_CARD_clean100.md) |
 | **Corrective80 Dataset** (80 scripted recovery demos, separate) | [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) | [Corrective Docs & GIFs](docs/CORRECTIVE_DEMONSTRATIONS.md) |
+| **Assets Pack** (`portable_dual_assets` 75.41 MiB + `box` source 52.48 MiB) | [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) | [Assets & Licenses](docs/ASSETS_AND_LICENSES.md) |
 | **Cosmos3-Edge R32 EMA** (LoRA adapter; base downloaded separately) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](docs/recipes/cosmos3_edge.md) |
 | **Diffusion H32 EMA** (28K frozen EMA weights) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_diffusion_28k_ema.md) |
 | **SmolVLA 32K EMA** (32K frozen PowerEMA weights) | [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) | [SmolVLA Recipe](docs/recipes/smolvla.md) |

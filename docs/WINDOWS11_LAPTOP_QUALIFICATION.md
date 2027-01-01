@@ -27,10 +27,8 @@ if ($sharedBin) { $env:PATH = "$sharedBin;$env:PATH" }
 # Optional persistent User PATH prepend (restart terminal afterwards):
 # [Environment]::SetEnvironmentVariable("Path", "$sharedBin;" + [Environment]::GetEnvironmentVariable("Path", "User"), "User")
 
-# Confirm Full Shared wins PATH precedence and passes check_env.py in BOTH .venv-cpu and .venv-train:
+# Confirm Full Shared wins PATH precedence (run scripts\check_env.py AFTER creating venvs in Section 2):
 where.exe ffmpeg
-.\.venv-cpu\Scripts\python.exe scripts\check_env.py
-.\.venv-train\Scripts\python.exe scripts\check_env.py
 ```
 
 > **FFmpeg Full Shared vs. Essentials:** Upstream TorchCodec requires FFmpeg 4–9 **Full Shared** builds exposing `avcodec-*.dll`, `avformat-*.dll`, and `avutil-*.dll` **first on `PATH`** (`Gyan.FFmpeg.Shared`). Essentials builds lack these DLLs. `scripts\check_env.py` probes both DLL discovery and a synthetic `480×480@20` encode/decode cycle (and fails `ok: false` if a required decode or driver check fails). If TorchCodec DLL loading fails, pass **`--video-backend pyav`** (ACT) or **`--dataset.video_backend=pyav`** (SmolVLA).
@@ -66,6 +64,9 @@ uv --no-config pip install --python .\.venv-sim\Scripts\python.exe --index-strat
 uv venv --python 3.12 .venv-train
 uv --no-config pip install --python .\.venv-train\Scripts\python.exe --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cu132 -r configs\requirements-lerobot.txt "torch==2.15.0+cu132" "torchvision==0.29.2+cu132" -e .
 
+# Verify TorchCodec / PyAV video decode in .venv-train after venv creation
+.\.venv-train\Scripts\python.exe scripts\check_env.py
+
 # Optional: install pytest inside .venv-sim and .venv-train to run the 3-tier test suite
 uv --no-config pip install --python .\.venv-sim\Scripts\python.exe pytest
 uv --no-config pip install --python .\.venv-train\Scripts\python.exe pytest
@@ -93,18 +94,19 @@ Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
 
 ---
 
-## 3. Supply Local Licensed Dual SO-101 Assets
+## 3. Supply or Bootstrap Dual SO-101 Assets
 
-The `portable_dual_assets` bundle (`75.41 MiB`, 21 deps) is excluded from Git for the `< 1 MiB`/file cap — its 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** with `17` `OmniPBR` prim references and zero `.mdl` shader bytes (see [Assets & Licenses](ASSETS_AND_LICENSES.md)). For the laptop retest, copy your existing local `portable_dual_assets` bundle to a local folder (e.g., `C:\robotics\portable_dual_assets`) containing:
+The `portable_dual_assets` bundle (`75.41 MiB`, 21 deps) is excluded from Git for the `< 1 MiB`/file cap — its 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** with `17` `OmniPBR` prim references and zero `.mdl` shader bytes (see [Assets & Licenses](ASSETS_AND_LICENSES.md)). Either bootstrap directly from the pinned private Hugging Face asset pack **`rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf`** OR verify an existing local copy at `C:\robotics\portable_dual_assets` containing:
 - `source_physx_native_hulls_GEOMETRY_ONLY.usd` (`27,855,688` bytes, SHA-256 `0750e2d969d0515be9c4770a74b46ff95a10805572649f70eb4118cc8de101b9`)
 - `camera_equipped\robotstudio_camera.usda` (`SHA-256 7b87484c1fb307fc19beffbd3b8e61cb997c6fba12e6bac99d36b01fdeff386b`)
 - `camera_equipped\portable_manifest.json` (`SHA-256 046c19d7bc02dd9cd42b9e7db681fbdfbe3a9a225906f8e2e817195e39176d69`, `21/21` internal hashes verified on Ubuntu)
 
-Verify locally before GPU launch:
-
 ```powershell
 $env:SO101_ASSET_ROOT = "C:\robotics\portable_dual_assets"
-.\.venv-cpu\Scripts\python.exe scripts\prepare_robot_assets.py --verify-only --robot-usd-path "$env:SO101_ASSET_ROOT\source_physx_native_hulls_GEOMETRY_ONLY.usd"
+# Option A: Bootstrap & auto-verify all 21 dependencies from pinned private HF repo
+.\.venv-cpu\Scripts\python.exe scripts\prepare_portable_dual_assets.py --bootstrap-hf rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf --out-dir $env:SO101_ASSET_ROOT
+# Option B: Verify an already-copied local bundle
+.\.venv-cpu\Scripts\python.exe scripts\prepare_portable_dual_assets.py --verify-bundle $env:SO101_ASSET_ROOT
 ```
 
 ---
@@ -154,12 +156,16 @@ Use the guarded `factory.py train --profile laptop_8gb` wrapper with `--max-upda
   ```
 - **ACT Adaptive v2 (`8.89 GiB` reserved / `12,104 MiB` total @ `B24×4` on 5090 → *Candidate* on 8 GB via `B8×12`):**
   ```powershell
+  $env:BACKBONE = "$PWD\assets\local\resnet18-f37072fd.pth"
+  New-Item -ItemType Directory -Force -Path (Split-Path $env:BACKBONE) | Out-Null
+  .\.venv-train\Scripts\python.exe -c "import hashlib, pathlib, shutil, torchvision.models as m; p=pathlib.Path(r'$env:BACKBONE'); m.resnet18(weights=m.ResNet18_Weights.IMAGENET1K_V1); src=next(pathlib.Path.home().glob('.cache/torch/hub/checkpoints/resnet18-f37072fd.pth')); shutil.copy2(src, p); assert hashlib.sha256(p.read_bytes()).hexdigest()=='f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec'; print('RESNET18_OK', p)"
+  $SHA = (Get-FileHash outputs\win_handover_5\dataset\sha256_manifest.json -Algorithm SHA256).Hash.ToLower()
   .\.venv-cpu\Scripts\python.exe scripts\factory.py train --task handover --model act --data-profile fresh `
     --profile laptop_8gb --max-updates 50 `
     --python .\.venv-train\Scripts\python.exe `
     --dataset outputs\win_handover_5\dataset\lerobot_v3_dataset `
-    --manifest outputs\win_handover_5\dataset\sha256_manifest.json --manifest-sha <SHA> `
-    --backbone C:\path\to\resnet18-f37072fd.pth `
+    --manifest outputs\win_handover_5\dataset\sha256_manifest.json --manifest-sha $SHA `
+    --backbone $env:BACKBONE `
     --video-backend pyav --phys-batch 8 --eff-batch 96 --out outputs\win_act_probe --check
   ```
 - **Diffusion H32 (`293.1M` params):** **`HOLD` on `laptop_8gb`** (`5.86 GB` decimal / `5.46 GiB` binary static FP32/Adam/EMA before activations — CLI fails closed with `--profile laptop_8gb`; run on `12–16 GB+`).
@@ -170,9 +176,10 @@ Use the guarded `factory.py train --profile laptop_8gb` wrapper with `--max-upda
 ## 7. `N=1` Sequential Evaluation & Native Windows Eval Studio Smoke Check
 
 ```powershell
-# N=1 sequential evaluation (unchanged metrics, H=8, and safety guards)
+$SIM_PY = "$PWD\.venv-sim\Scripts\python.exe"
+# N=1 sequential evaluation matching outputs\win_act_probe (unchanged metrics, H=8, and safety guards)
 .\.venv-cpu\Scripts\python.exe scripts\factory.py evaluate --task handover --model act --split dev4 --profile laptop_8gb `
-  --checkpoint outputs\win_act_8gb\pretrained_model_ema `
+  --checkpoint outputs\win_act_probe\pretrained_model_ema `
   --lerobot-python .\.venv-train\Scripts\python.exe `
   --python $SIM_PY --record-videos failed --out outputs\win_eval --check
 

@@ -92,8 +92,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--bootstrap-hf",
+        nargs="?",
+        const="rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf",
         default=None,
-        help="Explicit opt-in Hugging Face repo_id to download into --out-dir and SHA-256 verify (never automatic).",
+        help="Explicit opt-in Hugging Face dataset repo[@rev] to download portable_dual_assets into --out-dir and SHA-256 verify (never automatic).",
+    )
+    parser.add_argument(
+        "--bootstrap-box-source",
+        nargs="?",
+        const="rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf",
+        default=None,
+        help="Explicit opt-in Hugging Face dataset repo[@rev] to download handled_box_source_bundle into --out-dir and verify via SourceBundle.load.",
     )
     parser.add_argument(
         "--revision",
@@ -158,12 +167,12 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, indent=2))
         return 0
 
-    if args.verify_bundle is not None or args.bootstrap_hf is not None:
+    if args.verify_bundle is not None or args.bootstrap_hf is not None or args.bootstrap_box_source is not None:
         import sys
         scripts_dir = str(Path(__file__).resolve().parent)
         if scripts_dir not in sys.path:
             sys.path.insert(0, scripts_dir)
-        from prepare_portable_dual_assets import bootstrap_hf_bundle, verify_portable_bundle
+        from prepare_portable_dual_assets import bootstrap_box_source_bundle, bootstrap_hf_bundle, verify_portable_bundle
 
         try:
             if args.bootstrap_hf is not None:
@@ -174,6 +183,14 @@ def main(argv: list[str] | None = None) -> int:
                     args.out_dir,
                     revision=args.revision,
                     expected_manifest_sha256=args.expected_manifest_sha256,
+                )
+            elif args.bootstrap_box_source is not None:
+                if args.out_dir is None:
+                    parser.error("--bootstrap-box-source requires --out-dir <empty_or_new_dir>.")
+                rep = bootstrap_box_source_bundle(
+                    args.bootstrap_box_source,
+                    args.out_dir,
+                    revision=args.revision,
                 )
             else:
                 rep = verify_portable_bundle(args.verify_bundle, expected_manifest_sha256=args.expected_manifest_sha256)

@@ -70,7 +70,19 @@ def is_exact_external_cosmos_provenance(rel: Path, content: str, match_text: str
 
 
 _EXCLUDED_DIR_NAMES = frozenset(
-    {".git", "__pycache__", ".pytest_cache", "outputs", "build", "dist", "node_modules", ".mypy_cache", ".ruff_cache"}
+    {
+        ".git",
+        ".cache",
+        ".uv-cache",
+        "__pycache__",
+        ".pytest_cache",
+        "outputs",
+        "build",
+        "dist",
+        "node_modules",
+        ".mypy_cache",
+        ".ruff_cache",
+    }
 )
 
 
@@ -154,6 +166,7 @@ def run_audit(root: Path | None = None) -> dict[str, Any]:
                 hf_ok = False
                 hf_errors.append("ACT Adaptive 1.792M EMA SHA mismatch")
         allowed_hf_urls = {
+            "https://huggingface.co/datasets/rynem8/so101-newton-assets",
             "https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12",
             "https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12",
             "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",

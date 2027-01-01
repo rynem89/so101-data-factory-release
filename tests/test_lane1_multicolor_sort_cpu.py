@@ -362,6 +362,17 @@ def test_multi_seed_planning_shared_same_color_prompt_handovers_clearances_and_b
     assert alternate.scene_params["prompt"] not in prompts_seen and alternate.scene_params["bin_colors_rgb"]==same_color_bin_rgb(alternate.scene_params["color_to_bin"])
     assert ho_dirs_seen == {"L->R", "R->L"}, f"Expected both L->R and R->L handovers, got {ho_dirs_seen}"
 
+    # Explicit relay_direction='R->L' override forces supported Green R->L relay deterministically.
+    rl_ov = {
+        "color_to_bin": {"RedCube": "BinCenter", "BlueCube": "BinRight", "GreenCube": "BinLeft"},
+        "relay_direction": "R->L",
+    }
+    for s in (997300, 997301, 997302):
+        rl_art = gen.plan_episode(task, emb, s, category="randomized", scene_overrides=rl_ov)
+        assert rl_art.cpu_gates_passed is True
+        relays = rl_art.scene_params["cross_arm_handovers"]
+        assert len(relays) == 1 and relays[0]["cube"] == "GreenCube" and relays[0]["direction"] == "R->L"
+
     # Determinism & save_bundle NPZ compatibility with stage_bridge.py.
     assert first_art is not None
     art_repeat = gen.plan_episode(task, emb, 970100, category="randomized")

@@ -1170,7 +1170,10 @@ def main(argv: list[str] | None = None) -> int:
                         "Use a fresh unused --seed-base."
                     )
                 scene_ov = (
-                    {"color_to_bin": {"RedCube": "BinCenter", "BlueCube": "BinRight", "GreenCube": "BinLeft"}}
+                    {
+                        "color_to_bin": {"RedCube": "BinCenter", "BlueCube": "BinRight", "GreenCube": "BinLeft"},
+                        "relay_direction": "R->L",
+                    }
                     if args.task == "multicolor_cube_sort_v1"
                     else {}
                 )

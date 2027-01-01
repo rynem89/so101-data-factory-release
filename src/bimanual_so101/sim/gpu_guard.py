@@ -311,7 +311,114 @@ _WINDOWS_KNOWN_GFX_ENGINES: frozenset[str] = frozenset(
     }
 )
 _WINDOWS_TYPED_COMPUTE_TYPES: frozenset[str] = frozenset({"C", "C+G"})
+_WINDOWS_STRICT_COMPUTE_ONLY_TYPES: frozenset[str] = frozenset({"C"})
+_WINDOWS_CUDA_DLL_EXACT: frozenset[str] = frozenset({"nvcuda.dll", "nvcuda64.dll"})
+_WINDOWS_CUDA_DLL_PREFIXES: tuple[str, ...] = (
+    "cudart",
+    "cublas",
+    "cudnn",
+    "nvrtc",
+    "cusolver",
+    "cufft",
+    "curand",
+    "cusparse",
+)
+_WINDOWS_DEFAULT_WDDM_IDLE_CAP_MIB: float = 2048.0
 _WIN_JOB_FALLBACK_LOCK = threading.Lock()
+
+
+def _is_cuda_dll_name(name: str) -> bool:
+    leaf = str(name).replace("\\", "/").rsplit("/", 1)[-1].strip().lower()
+    if leaf in _WINDOWS_CUDA_DLL_EXACT:
+        return True
+    return leaf.endswith(".dll") and any(leaf.startswith(pfx) for pfx in _WINDOWS_CUDA_DLL_PREFIXES)
+
+
+def _is_verified_windows_system_compositor_path(path: str | None) -> bool:
+    """Verify strictly that an executable path resides under %SystemRoot%\\System32 or SystemApps."""
+    if not path or not isinstance(path, str):
+        return False
+    raw = path.strip()
+    if not raw or ".." in raw.replace("/", "\\").split("\\"):
+        return False
+    norm = raw.replace("/", "\\").lower()
+    sys_root = (os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows").rstrip("\\").lower()
+    allowed_prefixes = (f"{sys_root}\\system32\\", f"{sys_root}\\systemapps\\")
+    return any(norm.startswith(pfx) for pfx in allowed_prefixes)
+
+
+def _query_windows_process_modules(pid: int) -> tuple[str, list[str]]:
+    """Inspect loaded DLL names of ``pid`` via Win32 Toolhelp32 snapshot.
+
+    Returns ``("ok", modules)``, ``("access_denied", [])`` (ERROR_ACCESS_DENIED=5),
+    or ``("error", [])`` (fail-closed on any unexpected failure).
+    """
+    if os.name != "nt" or int(pid) <= 0:
+        return "error", []
+    import ctypes
+    from ctypes import wintypes
+
+    th32cs_snapmodule = 0x00000008
+    th32cs_snapmodule32 = 0x00000010
+    invalid_handle = ctypes.c_void_p(-1).value
+    error_access_denied = 5
+    error_bad_length = 24
+
+    class _MODULEENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("th32ModuleID", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("GlblcntUsage", wintypes.DWORD),
+            ("ProccntUsage", wintypes.DWORD),
+            ("modBaseAddr", ctypes.c_void_p),
+            ("modBaseSize", wintypes.DWORD),
+            ("hModule", wintypes.HANDLE),
+            ("szModule", wintypes.WCHAR * 256),
+            ("szExePath", wintypes.WCHAR * 260),
+        ]
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+    k32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    k32.Module32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_MODULEENTRY32W)]
+    k32.Module32FirstW.restype = wintypes.BOOL
+    k32.Module32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_MODULEENTRY32W)]
+    k32.Module32NextW.restype = wintypes.BOOL
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    k32.CloseHandle.restype = wintypes.BOOL
+
+    snap = None
+    for _ in range(3):
+        ctypes.set_last_error(0)
+        snap = k32.CreateToolhelp32Snapshot(th32cs_snapmodule | th32cs_snapmodule32, int(pid))
+        if snap and snap != invalid_handle:
+            break
+        err = ctypes.get_last_error()
+        if err == error_bad_length:
+            time.sleep(0.02)
+            continue
+        if err == error_access_denied:
+            return "access_denied", []
+        return "error", []
+    if not snap or snap == invalid_handle:
+        return "error", []
+    try:
+        entry = _MODULEENTRY32W()
+        entry.dwSize = ctypes.sizeof(_MODULEENTRY32W)
+        modules: list[str] = []
+        if k32.Module32FirstW(snap, ctypes.byref(entry)):
+            while True:
+                if entry.szModule:
+                    modules.append(str(entry.szModule))
+                if not k32.Module32NextW(snap, ctypes.byref(entry)):
+                    break
+        return "ok", modules
+    except Exception:
+        return "error", []
+    finally:
+        with contextlib.suppress(Exception):
+            k32.CloseHandle(snap)
 
 
 def _get_win_job_lock(child: Any) -> threading.Lock:
@@ -713,15 +820,26 @@ def _query_windows_process_image_path(pid: int) -> str | None:
             k32.CloseHandle(h_proc)
 
 
-def _parse_windows_gpu_engine_counters(stdout: str) -> dict[int, dict[str, float]]:
-    """Parse ``Get-Counter '\\GPU Engine(*)\\Utilization Percentage'`` output by PID & engtype."""
+def _parse_windows_gpu_engine_counters(
+    stdout: str,
+    *,
+    target_luid: str | None = None,
+) -> dict[int, dict[str, float]]:
+    """Parse ``Get-Counter '\\GPU Engine(*)\\Utilization Percentage'`` output by PID & engtype.
+
+    When ``target_luid`` is provided (e.g. ``"luid_0x00000000_0x00012345"``), only counter
+    samples matching that adapter LUID are included.
+    """
     import re as _re
 
     pat = _re.compile(r"pid_(\d+)_.*?_engtype_([A-Za-z0-9]+).*?=([0-9eE.+-]+)")
+    luid_needle = target_luid.strip().lower() if target_luid else None
     result: dict[int, dict[str, float]] = {}
     for raw_line in (stdout or "").splitlines():
         line = raw_line.strip()
         if not line:
+            continue
+        if luid_needle and luid_needle not in line.lower():
             continue
         m = pat.search(line)
         if not m:
@@ -999,27 +1117,51 @@ def _classify_windows_wddm_typed_processes(
     *,
     gpu_engines: Mapping[int, Mapping[str, float]] | None = None,
     process_path_fn: Callable[[int], str | None] = _query_windows_process_image_path,
+    module_inspector_fn: Callable[[int], tuple[str, Sequence[str]]] | None = None,
+    driver_total_vram_mib: float | None = None,
+    max_idle_vram_mib: float | None = None,
 ) -> list[dict[str, Any]]:
     """Strict fail-closed WDDM classifier using authoritative process type (``C``, ``C+G``, ``G``).
 
-    Rules (zero false negatives on WDDM ``[N/A]`` CUDA processes):
+    Rules (zero false negatives on WDDM ``[N/A]`` CUDA processes, zero app-name whitelisting):
     1. Unknown / missing / non-positive PID -> **BLOCK** fail-closed.
     2. Unknown / missing process type (not in ``{"C", "C+G", "G"}``) -> **BLOCK** fail-closed.
-    3. Type ``C`` or ``C+G`` -> **BLOCK** unconditionally (even when ``per_process_vram_mib`` is
-       ``None``/``[N/A]`` and even when GPU-Engine compute utilization is ``0%`` or absent!).
-    4. Any entry whose GPU-Engine counters (when present for that PID) include any ``compute*``,
-       ``cuda*``, or unknown engine type -> **BLOCK** fail-closed.
-    5. Only unowned processes explicitly verified as ``G`` (graphics-only, absent from compute
-       list) with zero compute/CUDA/unknown engines are **ALLOWED** (device-level VRAM caps
-       still apply separately).
+    3. Type ``C`` -> **BLOCK** unconditionally (even when ``per_process_vram_mib`` is
+       ``None``/``[N/A]`` and even when GPU-Engine compute utilization is ``0%`` or absent).
+    4. Type ``C+G`` -> admitted **only** when ALL hold:
+       - device total VRAM is known to be ``<= max_idle_vram_mib`` (when cap is supplied),
+       - per-process compute memory is not explicitly ``> 0.0 MiB``,
+       - target-adapter GPU-Engine counters are present (not ``None``) and contain zero
+         ``compute*``, ``cuda*``, or unknown engine types for that PID, AND
+       - EITHER Win32 loaded-module inspection returns ``("ok", modules)`` with zero CUDA DLLs
+         (``nvcuda*.dll``, ``cudart*``, ``cublas*``, ``cudnn*``, ``nvrtc*``, ``cusolver*``,
+         ``cufft*``, ``curand*``, ``cusparse*``), OR returns ``("access_denied", [])`` AND
+         ``QueryFullProcessImageNameW`` verifies the binary lives strictly under
+         ``%SystemRoot%\\System32\\`` or ``%SystemRoot%\\SystemApps\\``.
+       Otherwise -> **BLOCK** fail-closed.
+    5. Type ``G`` (absent from ``C`` list) with zero compute/CUDA/unknown engines -> **ALLOWED**
+       (device-level VRAM caps still apply separately).
     """
-    compute_pids = {
+    compute_only_pids = {
         int(e["pid"])
         for e in entries
         if isinstance(e.get("pid"), int)
         and int(e["pid"]) > 0
-        and str(e.get("process_type") or "").strip().upper() in _WINDOWS_TYPED_COMPUTE_TYPES
+        and str(e.get("process_type") or "").strip().upper() in _WINDOWS_STRICT_COMPUTE_ONLY_TYPES
     }
+    inspector = module_inspector_fn if module_inspector_fn is not None else (_query_windows_process_modules if os.name == "nt" else None)
+
+    def _has_bad_engine(pid_val: int) -> str | None:
+        if gpu_engines is None or pid_val not in gpu_engines:
+            return None
+        for eng_name in gpu_engines.get(pid_val, {}):
+            eng_low = str(eng_name).strip().lower()
+            if eng_low.startswith("compute") or eng_low.startswith("cuda"):
+                return "blocked_compute_or_cuda_engine"
+            if eng_low not in _WINDOWS_KNOWN_GFX_ENGINES:
+                return "blocked_unknown_engine_type"
+        return None
+
     conflicts: list[dict[str, Any]] = []
     for raw in entries:
         entry = dict(raw)
@@ -1037,7 +1179,7 @@ def _classify_windows_wddm_typed_processes(
             entry["classification"] = "blocked_unknown_process_type"
             conflicts.append(entry)
             continue
-        if ptype in _WINDOWS_TYPED_COMPUTE_TYPES or pid in compute_pids:
+        if ptype in _WINDOWS_STRICT_COMPUTE_ONLY_TYPES or pid in compute_only_pids:
             entry["classification"] = (
                 "blocked_compute_or_mixed_process_na_vram"
                 if mem_mib is None
@@ -1046,27 +1188,64 @@ def _classify_windows_wddm_typed_processes(
             conflicts.append(entry)
             continue
 
-        # Strictly type == "G" and absent from compute list.
-        if gpu_engines is not None and pid in gpu_engines:
-            pid_engines = gpu_engines.get(pid, {})
-            for eng_name in pid_engines:
-                eng_low = str(eng_name).strip().lower()
-                if eng_low.startswith("compute") or eng_low.startswith("cuda"):
-                    entry["classification"] = "blocked_graphics_pid_has_compute_engine"
-                    conflicts.append(entry)
-                    break
-                if eng_low not in _WINDOWS_KNOWN_GFX_ENGINES:
-                    entry["classification"] = "blocked_unknown_engine_type"
-                    conflicts.append(entry)
-                    break
-            else:
+        if ptype == "C+G":
+            if (
+                driver_total_vram_mib is not None
+                and max_idle_vram_mib is not None
+                and float(driver_total_vram_mib) > float(max_idle_vram_mib)
+            ):
+                entry["classification"] = "blocked_mixed_process_over_idle_cap"
+                conflicts.append(entry)
                 continue
+            if isinstance(mem_mib, (int, float)) and float(mem_mib) > 0.0:
+                entry["classification"] = "blocked_compute_or_mixed_process"
+                conflicts.append(entry)
+                continue
+            if gpu_engines is None:
+                entry["classification"] = "blocked_mixed_process_no_engine_counters"
+                conflicts.append(entry)
+                continue
+            bad_eng = _has_bad_engine(pid)
+            if bad_eng is not None:
+                entry["classification"] = bad_eng
+                conflicts.append(entry)
+                continue
+            if inspector is None:
+                entry["classification"] = "blocked_compute_or_mixed_process_na_vram"
+                conflicts.append(entry)
+                continue
+            mod_status, modules = inspector(pid)
+            if mod_status == "ok":
+                loaded_cuda = [m for m in modules if _is_cuda_dll_name(m)]
+                if loaded_cuda:
+                    entry["classification"] = "blocked_mixed_process_cuda_dll_loaded"
+                    entry["cuda_modules"] = loaded_cuda[:8]
+                    conflicts.append(entry)
+                    continue
+                # Verified non-CUDA WDDM desktop/Direct3D graphics client under idle cap.
+                continue
+            if mod_status == "access_denied":
+                img_path = process_path_fn(pid)
+                if _is_verified_windows_system_compositor_path(img_path):
+                    # Verified protected %SystemRoot% compositor with zero compute/CUDA counters.
+                    continue
+                entry["classification"] = "blocked_mixed_process_access_denied_unverified"
+                conflicts.append(entry)
+                continue
+            entry["classification"] = "blocked_mixed_process_module_scan_failed"
+            conflicts.append(entry)
             continue
 
-        # Check unreadable/protected identity only when process_type wasn't already verified G?
-        # Authoritative driver type == "G" and absent from compute list is allowed even for
-        # protected system display processes (e.g. DWM/CSRSS) under total device VRAM caps.
-        _ = process_path_fn  # kept for signature symmetry
+        # Strictly type == "G" and absent from compute list.
+        bad_eng = _has_bad_engine(pid)
+        if bad_eng is not None:
+            entry["classification"] = (
+                "blocked_graphics_pid_has_compute_engine"
+                if bad_eng == "blocked_compute_or_cuda_engine"
+                else bad_eng
+            )
+            conflicts.append(entry)
+            continue
     return conflicts
 
 
@@ -1137,29 +1316,35 @@ def _classify_windows_wddm_compute_apps(
 
 def _query_windows_gpu_conflicts(
     *,
-    ps_runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+    ps_runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
     my_pid: int | None = None,
     parent_pid: int | None = None,
     gpu_engine_fn: Callable[[], Mapping[int, Mapping[str, float]] | None] | None = None,
     process_path_fn: Callable[[int], str | None] = _query_windows_process_image_path,
     nvml_processes_fn: Callable[[], Sequence[Mapping[str, Any]] | None] | None = None,
+    module_inspector_fn: Callable[[int], tuple[str, Sequence[str]]] | None = None,
+    max_idle_vram_mib: float | None = None,
 ) -> list[dict[str, Any]]:
     """Fail-closed Windows GPU conflict scan using authoritative typed NVML / ``nvidia-smi -q -x``."""
     me = os.getpid() if my_pid is None else int(my_pid)
     pp = os.getppid() if parent_pid is None else int(parent_pid)
+    eff_idle_cap = _WINDOWS_DEFAULT_WDDM_IDLE_CAP_MIB if max_idle_vram_mib is None else float(max_idle_vram_mib)
+    use_default_runner = ps_runner is None
+    eff_runner = subprocess.run if ps_runner is None else ps_runner
 
     # 1. Try authoritative NVML compute+graphics running processes first (real Windows hosts).
     typed_entries: list[dict[str, Any]] | None = None
+    driver_total_vram_mib: float | None = None
     if nvml_processes_fn is not None:
         nvml_res = nvml_processes_fn()
         typed_entries = [dict(x) for x in nvml_res] if nvml_res is not None else None
-    elif ps_runner is subprocess.run:
+    elif use_default_runner:
         typed_entries = _query_nvml_adapter_processes(my_pid=me, parent_pid=pp)
 
     if typed_entries is None:
         # 2. Authoritative nvidia-smi full XML query (exact <type> C / C+G / G + <used_memory>).
         try:
-            proc = ps_runner(
+            proc = eff_runner(
                 ["nvidia-smi", "-q", "-x"],
                 capture_output=True,
                 text=True,
@@ -1174,30 +1359,47 @@ def _query_windows_gpu_conflicts(
             raise RuntimeError(f"FAIL-CLOSED: nvidia-smi -q -x exited {proc.returncode}: {tail}")
         parsed_xml = _parse_nvidia_smi_xml_processes(proc.stdout, my_pid=me, parent_pid=pp)
         typed_entries = list(parsed_xml["processes"])
+        driver_total_vram_mib = parsed_xml.get("driver_total_vram_mib")
+    else:
+        for e in typed_entries:
+            val = e.get("driver_total_vram_mib")
+            if isinstance(val, (int, float)):
+                driver_total_vram_mib = max(driver_total_vram_mib or 0.0, float(val))
 
     if not typed_entries:
         return []
 
-    # Optional supplemental GPU-Engine check for G-only entries (never downgrades C or C+G).
+    # Wire live GPU-Engine counter inspection on real Windows hosts (never downgrades type C).
     eng_data: Mapping[int, Mapping[str, float]] | None = None
     if gpu_engine_fn is not None:
         eng_data = gpu_engine_fn()
+    elif os.name == "nt" and use_default_runner:
+        eng_data = _query_windows_gpu_engine_usage()
+
+    if driver_total_vram_mib is None and os.name == "nt" and use_default_runner:
+        with contextlib.suppress(Exception):
+            driver_total_vram_mib = query_total_gpu_vram_mib_strict()
+
     return _classify_windows_wddm_typed_processes(
         typed_entries,
         gpu_engines=eng_data,
         process_path_fn=process_path_fn,
+        module_inspector_fn=module_inspector_fn,
+        driver_total_vram_mib=driver_total_vram_mib,
+        max_idle_vram_mib=eff_idle_cap,
     )
 
 
 def detect_conflicting_gpu_training_processes(
     *,
-    ps_runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+    ps_runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
 ) -> list[dict[str, Any]]:
     """Read-only scan detecting active conflicting GPU training/compute processes."""
     if os.name == "nt":
         return _query_windows_gpu_conflicts(ps_runner=ps_runner)
+    eff_runner = subprocess.run if ps_runner is None else ps_runner
     try:
-        proc = ps_runner(
+        proc = eff_runner(
             ["ps", "-eo", "pid,cmd"],
             capture_output=True,
             text=True,

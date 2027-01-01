@@ -96,10 +96,34 @@ def _extract_script_flags(script_path: Path) -> set[str]:
     return flags
 
 
+_EXCLUDED_DIR_NAMES = frozenset(
+    {
+        ".git",
+        ".cache",
+        ".uv-cache",
+        "__pycache__",
+        ".pytest_cache",
+        ".mypy_cache",
+        ".ruff_cache",
+        "outputs",
+        "build",
+        "dist",
+        "node_modules",
+    }
+)
+
+
+def _is_excluded_path(rel: Path) -> bool:
+    return any(
+        part in _EXCLUDED_DIR_NAMES or part.startswith(".venv") or part.endswith(".egg-info")
+        for part in rel.parts
+    )
+
+
 def _collect_md_files(root: Path) -> list[Path]:
     return sorted(
         p for p in root.rglob("*.md")
-        if not any(part in (".git", ".pytest_cache", "__pycache__") or part.startswith(".venv") for part in p.relative_to(root).parts)
+        if not _is_excluded_path(p.relative_to(root))
     )
 
 
@@ -266,7 +290,7 @@ def validate_repo(root: Path = REPO_ROOT) -> dict[str, object]:
 
     # 4. SVG XML validity
     for svg in sorted(root.rglob("*.svg")):
-        if any(part.startswith(".") or part == "__pycache__" for part in svg.relative_to(root).parts):
+        if _is_excluded_path(svg.relative_to(root)):
             continue
         try:
             ET.parse(svg)
