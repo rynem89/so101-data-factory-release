@@ -322,61 +322,149 @@ def validate_repo(root: Path = REPO_ROOT) -> dict[str, object]:
     }
 
 
-def check_live_hf_pins(root: Path) -> list[str]:
-    """Verify every 40-char/12-char SHA pinned for our 8 HF repos matches live HfApi.repo_info().sha."""
-    from huggingface_hub import HfApi  # type: ignore[import-not-found]
+_HF_REPO_LIST: tuple[tuple[str, str], ...] = (
+    ("dataset", "rynem8/so101-newton-assets"),
+    ("dataset", "rynem8/so101-newton-clean100-causal12"),
+    ("dataset", "rynem8/so101-newton-corrective80-causal12"),
+    ("model", "rynem8/so101-newton-cosmos3-edge-clean100-r32-ema"),
+    ("model", "rynem8/so101-newton-diffusion-clean100-ema"),
+    ("model", "rynem8/so101-newton-smolvla-clean100-ema"),
+    ("model", "rynem8/so101-newton-xvla-clean100-ema"),
+    ("model", "rynem8/so101-newton-act-clean100-ema"),
+)
 
-    api = HfApi()
-    repos = [
-        ("dataset", "rynem8/so101-newton-assets"),
-        ("dataset", "rynem8/so101-newton-clean100-causal12"),
-        ("dataset", "rynem8/so101-newton-corrective80-causal12"),
-        ("model", "rynem8/so101-newton-cosmos3-edge-clean100-r32-ema"),
-        ("model", "rynem8/so101-newton-diffusion-clean100-ema"),
-        ("model", "rynem8/so101-newton-smolvla-clean100-ema"),
-        ("model", "rynem8/so101-newton-xvla-clean100-ema"),
-        ("model", "rynem8/so101-newton-act-clean100-ema"),
-    ]
-    live_by_slug: dict[str, str] = {}
+_UPSTREAM_THIRD_PARTY_MARKERS: tuple[str, ...] = (
+    "lerobot/Cosmos3-Edge",
+    "nvidia/Cosmos3-Edge",
+    "lerobot/smolvla_base",
+    "SmolVLM2",
+    "lerobot/xvla-base",
+    "bart-base",
+    "AIRSEAI",
+    "simscale",
+)
+
+
+def _walk_json_hf_pins(obj: object, slug_set: set[str], out: list[tuple[str, str]]) -> None:
+    if isinstance(obj, dict):
+        hf_repo = obj.get("hf_repo")
+        hf_rev = obj.get("hf_revision")
+        if isinstance(hf_repo, str) and isinstance(hf_rev, str):
+            for slug in slug_set:
+                if slug in hf_repo:
+                    out.append((slug, hf_rev))
+                    break
+        for val in obj.values():
+            _walk_json_hf_pins(val, slug_set, out)
+    elif isinstance(obj, list):
+        for item in obj:
+            _walk_json_hf_pins(item, slug_set, out)
+
+
+def verify_hf_pins_against_map(root: Path, live_by_slug: dict[str, str]) -> list[str]:
+    """Verify every SHA pinned for each of our 8 HF repos matches THAT SPECIFIC repo's live SHA."""
     issues: list[str] = []
-    for rt, rid in repos:
-        info = api.repo_info(rid, repo_type=rt)
-        if not info.sha:
-            issues.append(f"Repo {rid} returned empty live SHA!")
-        live_by_slug[rid.split("/")[-1]] = info.sha
+    slug_set = set(live_by_slug)
 
-    all_live_full = set(live_by_slug.values())
-    all_live_12 = {s[:12] for s in all_live_full}
-    files = (
-        sorted(root.glob("*.md"))
-        + sorted((root / "docs").rglob("*.md"))
-        + sorted((root / "results").glob("*.json"))
-        + [root / "scripts/prepare_portable_dual_assets.py", root / "scripts/prepare_robot_assets.py"]
-    )
-    for fp in files:
+    # 1. Structural check on results/*.json: hf_repo + hf_revision must match that exact slug.
+    for jp in sorted((root / "results").glob("*.json")):
+        rel = jp.relative_to(root).as_posix()
+        try:
+            doc = json.loads(jp.read_text(encoding="utf-8"))
+        except Exception as exc:
+            issues.append(f"{rel}: failed to parse JSON ({exc})")
+            continue
+        pairs: list[tuple[str, str]] = []
+        _walk_json_hf_pins(doc, slug_set, pairs)
+        for slug, rev in pairs:
+            expected = live_by_slug[slug]
+            if rev != expected:
+                issues.append(f"{rel}: hf_revision mismatch for {slug} (got {rev}, expected {expected})")
+
+    # 2. Asset bootstrap script constants must match so101-newton-assets.
+    assets_expected = live_by_slug.get("so101-newton-assets")
+    for srel in ("scripts/prepare_portable_dual_assets.py", "scripts/prepare_robot_assets.py"):
+        sp = root / srel
+        if not sp.is_file() or not assets_expected:
+            continue
+        txt = sp.read_text(encoding="utf-8", errors="ignore")
+        for m in re.finditer(r'DEFAULT_ASSETS_HF_REVISION[^=\n]*=\s*["\']([0-9a-f]{12,40})["\']', txt):
+            rev = m.group(1)
+            ok = rev == assets_expected if len(rev) == 40 else assets_expected.startswith(rev)
+            if not ok:
+                issues.append(f"{srel}: DEFAULT_ASSETS_HF_REVISION mismatch for so101-newton-assets (got {rev}, expected {assets_expected})")
+
+    # 3. Markdown per-repo pin checks (including multiple repos on a single line).
+    md_files = sorted(root.glob("*.md")) + sorted((root / "docs").rglob("*.md"))
+    for fp in md_files:
         if not fp.is_file():
             continue
         rel = fp.relative_to(root).as_posix()
         txt = fp.read_text(encoding="utf-8", errors="ignore")
         for idx, ln in enumerate(txt.splitlines(), 1):
-            # Skip explicit upstream base model lines that don't pin our repos
-            matched_slugs = [slug for slug in live_by_slug if slug in ln]
-            if not matched_slugs and '"hf_revision"' not in ln and "DEFAULT_ASSETS_HF_REVISION" not in ln:
+            if "so101-newton-" not in ln:
                 continue
-            for h40 in re.findall(r"\b[0-9a-f]{40}\b", ln):
-                if any(other in ln for other in ("lerobot/Cosmos3-Edge", "lerobot/smolvla_base", "SmolVLM2", "lerobot/xvla-base", "bart-base", "AIRSEAI", "simscale")):
-                    if h40 not in all_live_full:
-                        continue
-                if h40 not in all_live_full:
-                    issues.append(f"{rel}:{idx} stale 40-char HF SHA {h40} | {ln.strip()[:120]}")
-            for m in re.finditer(r"so101-newton-[a-z0-9-]+[^`\n]{0,80}`([0-9a-f]{12})`", ln):
-                h12 = m.group(1)
-                if h12 not in all_live_12:
-                    issues.append(f"{rel}:{idx} stale 12-char HF SHA {h12} | {ln.strip()[:120]}")
-            for m in re.finditer(r"so101-newton-[a-z0-9-]+@([0-9a-f]{12,40})", ln):
-                h = m.group(1)
-                if (len(h) == 40 and h not in all_live_full) or (len(h) != 40 and h[:12] not in all_live_12):
-                    issues.append(f"{rel}:{idx} stale @HF SHA {h} | {ln.strip()[:120]}")
+
+            # 3a. Explicit slug@sha
+            for m in re.finditer(r"(so101-newton-[a-z0-9-]+)@([0-9a-f]{12,40})", ln):
+                slug, h = m.group(1), m.group(2)
+                if slug not in live_by_slug:
+                    continue
+                expected = live_by_slug[slug]
+                ok = h == expected if len(h) == 40 else expected.startswith(h)
+                if not ok:
+                    issues.append(f"{rel}:{idx} {slug}@{h} != live {expected}")
+
+            # 3b. slug followed by --revision <sha> (within same command snippet)
+            for m in re.finditer(r"(so101-newton-[a-z0-9-]+)[^\n;|&]{0,100}--revision\s+([0-9a-f]{12,40})", ln):
+                slug, h = m.group(1), m.group(2)
+                if slug not in live_by_slug:
+                    continue
+                expected = live_by_slug[slug]
+                ok = h == expected if len(h) == 40 else expected.startswith(h)
+                if not ok:
+                    issues.append(f"{rel}:{idx} {slug} --revision {h} != live {expected}")
+
+            # 3c. slug followed shortly by backticked SHA (`12` or `40` hex), without crossing another slug
+            for m in re.finditer(r"(so101-newton-[a-z0-9-]+)\b((?:(?!so101-newton-)[^\n]){0,120})`([0-9a-f]{12}|[0-9a-f]{40})`", ln):
+                slug, between, h = m.group(1), m.group(2), m.group(3)
+                if slug not in live_by_slug:
+                    continue
+                # Skip unrelated upstream revision mentions immediately before the hash
+                if any(other in between for other in _UPSTREAM_THIRD_PARTY_MARKERS):
+                    continue
+                expected = live_by_slug[slug]
+                ok = h == expected if len(h) == 40 else expected.startswith(h)
+                if not ok:
+                    issues.append(f"{rel}:{idx} {slug} pinned `{h}` != live {expected}")
+
+            # 3d. Single-slug lines with any 40-char hex SHA (excluding upstream base-model SHAs)
+            matched_slugs = [slug for slug in live_by_slug if slug in ln]
+            if len(matched_slugs) == 1 and not any(other in ln for other in _UPSTREAM_THIRD_PARTY_MARKERS):
+                slug = matched_slugs[0]
+                expected = live_by_slug[slug]
+                for h40 in re.findall(r"\b[0-9a-f]{40}\b", ln):
+                    if h40 != expected:
+                        issues.append(f"{rel}:{idx} {slug} 40-char SHA {h40} != live {expected}")
+
+    # Deduplicate preserving order
+    return list(dict.fromkeys(issues))
+
+
+def check_live_hf_pins(root: Path) -> list[str]:
+    """Verify every SHA pinned for our 8 HF repos matches THAT SPECIFIC repo's live HfApi.repo_info().sha."""
+    from huggingface_hub import HfApi  # type: ignore[import-not-found]
+
+    api = HfApi()
+    live_by_slug: dict[str, str] = {}
+    issues: list[str] = []
+    for rt, rid in _HF_REPO_LIST:
+        info = api.repo_info(rid, repo_type=rt)
+        if not info.sha:
+            issues.append(f"Repo {rid} returned empty live SHA!")
+            continue
+        live_by_slug[rid.split("/")[-1]] = info.sha
+    issues.extend(verify_hf_pins_against_map(root, live_by_slug))
     return issues
 
 

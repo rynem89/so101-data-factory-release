@@ -4,12 +4,12 @@
 
 ![Diffusion Policy H32 Architecture](../../assets/media/arch/diffusion_architecture.svg)
 
-**Diffusion Policy H32** (`293,052,524` trainable params) is the **real-time smoothness & reliability leader** on `handover` (`Clean100`, `locked40`, simulation only): **`28/40` `RW1650` Basket-Placement Success (Primary)** / **`28/40` `RW1650+retreat` (Retreat-Inclusive)** / **`28/40` `Strict1050`** at **`56.51 ms` mean / `63.60 ms` p95** (`0.14×` of the `400 ms` `H=8` budget, `5.85 rad/s²` acc, `205.3 rad/s³` jerk).
+**Diffusion Policy H32** (`293,052,524` trainable params) delivers balanced real-time smoothness and reliability on `handover` (`Clean100`, `locked40`, simulation only): **`28/40` `RW1650` Basket-Placement Success (Primary)** / **`28/40` `RW1650+retreat` (Retreat-Inclusive)** / **`28/40` `Strict1050`** at **`56.51 ms` mean / `63.60 ms` p95 (`4-seed preview`)** (`0.14×` of the `400 ms` `H=8` budget, `5.85 rad/s²` acc, `205.3 rad/s³` jerk).
 
 - **Hosted on Hugging Face (public & ungated):** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
 - **Download & evaluate directly:**
   ```bash
-  hf download rynem8/so101-newton-diffusion-clean100-ema --local-dir checkpoints/diffusion_28k
+  .venv-train/bin/hf download rynem8/so101-newton-diffusion-clean100-ema --revision 8a390a162713dbf36a454667e4373f2839cd2646 --local-dir checkpoints/diffusion_28k
   python scripts/factory.py evaluate --task handover --model diffusion --split dev4 \
     --python "$SIM_PY" --lerobot-python "$TRAIN_PY" --asset-root "$SO101_ASSET_ROOT" \
     --checkpoint checkpoints/diffusion_28k --record-videos failed --out outputs/eval_diff_dev4 --check
@@ -21,7 +21,7 @@
 
 - **3× separate ResNet-18 encoders** (`SpatialSoftmax(32)`) + **temporal 1D U-Net (`[512, 1024, 2048]`)** with DDIM denoising (`100` train steps → `10` inference steps).
 - **Two-frame velocity context (`n_obs=2`):** Conditions on 2 consecutive RGB triplets (resized `256×256`) and `2×12D` measured joint states, predicting `horizon=32` and executing `H=8`.
-- **Training schedule:** `B=64 × 1`, `BF16`, EMA, `Adam(lr=1e-4, wd=1e-6, betas=[0.95, 0.999])`, staged continuation (`initial_12p5k → cont_16k → tail_32k`). Best observed checkpoint: **`28K EMA`** (`1.792M` anchors, `~21.9` passes, `~94 min` cumulative on RTX 5090).
+- **Training schedule:** `B=64 × 1`, `BF16`, EMA, `Adam(lr=1e-4, wd=1e-6, betas=[0.95, 0.999])`, staged continuation (`initial_12p5k → cont_16k → tail_32k`). Best observed checkpoint: **`28K EMA`** (`1.792M` anchors, `~21.9` passes, `5,611 s` active training / `~94 min` incl. init overhead on RTX 5090).
 
 ## Copy-Paste Training Command
 

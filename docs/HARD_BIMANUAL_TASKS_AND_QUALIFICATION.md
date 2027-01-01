@@ -1,6 +1,6 @@
 # Hard Bimanual Manipulation Tasks & Live GPU Qualification Runbook
 
-> **Private historical development record.** Only the five approved families in [REVIEW_STATUS.md](../REVIEW_STATUS.md) are the presented catalogue. Other task IDs, recipes and results below are internal diagnostics, not offered tasks or release claims.
+> **Archival / historical development record.** This historical note predates the public v1.0 release. The public v1.0 catalogue in [REVIEW_STATUS.md](../REVIEW_STATUS.md) presents the **4 rigid bimanual tasks** (`handover`, `stack`, `sorting`, `box`).
 
 
 > **STATUS: CPU-CONTRACT-VERIFIED / RETAINED EXPERIMENTAL TASKS REMAIN `status="unqualified"` (LIVE GPU `HOLD`)**

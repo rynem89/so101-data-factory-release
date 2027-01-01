@@ -174,3 +174,43 @@ def test_kit_mesh_basis_math_is_cpu_only() -> None:
     assert m.verify_mesh_local_basis(verts, verts, mat)["max_mesh_local_support_error_m"] == 0
     with pytest.raises(ValueError, match="basis not proven"):
         m.verify_mesh_local_basis(verts + [.1,0,0], verts, mat)
+
+
+def test_hf_pin_validator_detects_cross_repo_sha_swap(tmp_path: Path) -> None:
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("validate_docs_test", REPO_ROOT / "scripts" / "validate_docs_and_cli.py")
+    mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(mod)
+
+    sha_a = "a" * 40
+    sha_b = "b" * 40
+    live = {"so101-newton-assets": sha_a, "so101-newton-act-clean100-ema": sha_b}
+
+    (tmp_path / "results").mkdir()
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "results" / "r.json").write_text(
+        json.dumps({"hf_repo": "https://huggingface.co/rynem8/so101-newton-act-clean100-ema", "hf_revision": sha_a}),
+        encoding="utf-8",
+    )
+    (tmp_path / "README.md").write_text(
+        f"Bootstrap `rynem8/so101-newton-assets@{sha_b}` and [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) (`{sha_a[:12]}`)\n",
+        encoding="utf-8",
+    )
+    issues = mod.verify_hf_pins_against_map(tmp_path, live)
+    assert len(issues) >= 3, f"Expected per-repo swap mismatches, got: {issues}"
+    assert any("hf_revision mismatch for so101-newton-act-clean100-ema" in x for x in issues)
+    assert any("so101-newton-assets@" in x for x in issues)
+    assert any("so101-newton-act-clean100-ema pinned" in x for x in issues)
+
+    # Matching per-repo SHAs pass cleanly.
+    (tmp_path / "results" / "r.json").write_text(
+        json.dumps({"hf_repo": "https://huggingface.co/rynem8/so101-newton-act-clean100-ema", "hf_revision": sha_b}),
+        encoding="utf-8",
+    )
+    (tmp_path / "README.md").write_text(
+        f"Bootstrap `rynem8/so101-newton-assets@{sha_a}` and [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) (`{sha_b[:12]}`)\n",
+        encoding="utf-8",
+    )
+    assert mod.verify_hf_pins_against_map(tmp_path, live) == []

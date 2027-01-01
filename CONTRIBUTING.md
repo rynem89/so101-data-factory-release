@@ -1,6 +1,6 @@
-# Contributing (Private Staging — Pre-Public Release)
+# Contributing
 
-> **Status:** This repository is currently **private staging** and is **not** approved for public release. Do **not** publish, push publicly, attach proprietary assets, or claim GPU/sim-to-real qualification from CPU tests. See [PUBLICATION_CHECKLIST.md](PUBLICATION_CHECKLIST.md) for the owner sign-off gates required before any public release (including separate asset/data/model rights and explicit publication approval). Original code, documentation and configurations use [Apache 2.0](LICENSE).
+> **Status:** Public Apache-2.0 release (`v1.0.x`). Contributions must preserve simulation-only honesty, safety/ownership guards, and clean repository hygiene (no large binaries, no proprietary NVIDIA wheels or `.mdl` shaders, no local `/home/` paths, and no unverified GPU or sim-to-real claims from CPU tests). See [PUBLICATION_CHECKLIST.md](PUBLICATION_CHECKLIST.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for asset, model, and dataset provenance. Original code, documentation, and configurations use [Apache 2.0](LICENSE).
 
 ## Design Principles
 

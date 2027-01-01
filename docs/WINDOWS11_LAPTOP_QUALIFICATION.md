@@ -103,7 +103,7 @@ The `portable_dual_assets` bundle (`75.41 MiB`, 21 deps) is excluded from Git fo
 
 ```powershell
 $env:SO101_ASSET_ROOT = "C:\robotics\portable_dual_assets"
-# Option A: Bootstrap & auto-verify all 21 dependencies from pinned private HF repo
+# Option A: Bootstrap & auto-verify all 21 dependencies from pinned public HF repo (ungated, no token required)
 .\.venv-cpu\Scripts\python.exe scripts\prepare_portable_dual_assets.py --bootstrap-hf rynem8/so101-newton-assets@1fb06e073937dbce5c363fd9750130aac0e85bff --out-dir $env:SO101_ASSET_ROOT
 # Option B: Verify an already-copied local bundle
 .\.venv-cpu\Scripts\python.exe scripts\prepare_portable_dual_assets.py --verify-bundle $env:SO101_ASSET_ROOT
@@ -150,8 +150,8 @@ Replace `--check` with `--execute --explicit-go` after reviewing the preflight J
 - **SmolVLA (`B8×2=16`, 50 updates, local snapshot):** **`PASS`** — `5,137 MiB` peak driver GPU (`PyTorch alloc/res N/M`), `13.25 GiB` min free host RAM, `65.99 s` (`1.16 steps/s` avg / `~2.1` steady-state), real EMA checkpoint saved. Offline `SmolVLMProcessor` (`num2words 0.5.14`): **`PASS`**.
   ```powershell
   # Pre-download pinned base snapshots once (train_smolvla.py auto-resolves local HF cache on Windows)
-  hf download lerobot/smolvla_base --revision 5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6
-  hf download HuggingFaceTB/SmolVLM2-500M-Video-Instruct --revision 4cde9d208e19519c36917aa170fffc7e381aa0ad
+  .\.venv-train\Scripts\hf.exe download lerobot/smolvla_base --revision 5e8d12a6e2975b0e5e5fce7c8caf47c371d257b6
+  .\.venv-train\Scripts\hf.exe download HuggingFaceTB/SmolVLM2-500M-Video-Instruct --revision 4cde9d208e19519c36917aa170fffc7e381aa0ad
   .\.venv-cpu\Scripts\python.exe scripts\factory.py train --task handover --model smolvla `
     --profile laptop_8gb --max-updates 50 --video-backend pyav `
     --lerobot-python .\.venv-train\Scripts\python.exe `
@@ -195,7 +195,7 @@ $env:PYTHONPATH="src"; .\.venv-cpu\Scripts\python.exe scripts\factory.py studio 
 
 ## 8. RTX 4070 8 GB Requalification Checklist
 
-1. [ ] `git pull` latest private `main` and confirm `assets/hex_prism.usda` has zero `\r\n` and matches SHA-256 `3487c8d3...` (`scripts\check_env.py`).
+1. [ ] `git pull` latest `main` and confirm `assets/hex_prism.usda` has zero `\r\n` and matches SHA-256 `3487c8d3...` (`scripts\check_env.py`).
 2. [ ] Confirm `LongPathsEnabled=1` and NVIDIA driver `R580 >= 582.41` or `R595 >= 595.97`.
 3. [ ] Install `.venv-cpu`, `.venv-sim` (`cu130`), and `.venv-train` (`cu132`) with `uv --no-config` and pass `torch.ones(2, device='cuda') * 2` in both GPU venvs.
 4. [ ] Run full CPU `pytest` suite (expect unprivileged symlink tests skipped cleanly; zero security/profile failures).

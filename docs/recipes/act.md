@@ -4,12 +4,12 @@
 
 ![ACT Adaptive v2 Architecture](../../assets/media/arch/act_architecture.svg)
 
-**ACT Adaptive v2** (`51,573,644` params) is the **fastest real-time policy** on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`20/40` `RW1650` Basket-Placement Success (Primary)** / **`20/40` `RW1650+retreat` (Retreat-Inclusive)** / **`18/40` `Strict1050`** at **`21.50 ms` mean / `22.03 ms` p95** (`0.05×` of the `400 ms` `H=8` budget, `~9.1 GiB` VRAM).
+**ACT Adaptive v2** (`51,573,644` params) has the **lowest measured `4-seed preview` policy latency** (`21.50 ms` mean / `22.03 ms` p95) on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`20/40` `RW1650` Basket-Placement Success (Primary)** / **`20/40` `RW1650+retreat` (Retreat-Inclusive)** / **`18/40` `Strict1050`** (`0.05×` of the `400 ms` `H=8` budget, `~9.1 GiB` VRAM).
 
 - **Hosted on Hugging Face (public & ungated):** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
 - **Download & evaluate directly:**
   ```bash
-  hf download rynem8/so101-newton-act-clean100-ema --local-dir checkpoints/act_adaptive_ema
+  .venv-train/bin/hf download rynem8/so101-newton-act-clean100-ema --revision 5e8cebc8ce7eda30864365c9883958cfc01ec3af --local-dir checkpoints/act_adaptive_ema
   python scripts/factory.py evaluate --task handover --model act --split dev4 \
     --python "$SIM_PY" --lerobot-python "$TRAIN_PY" --asset-root "$SO101_ASSET_ROOT" \
     --checkpoint checkpoints/act_adaptive_ema --record-videos failed --out outputs/eval_act_dev4 --check

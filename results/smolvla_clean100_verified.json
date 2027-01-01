@@ -67,13 +67,14 @@
         "policy_telemetry": {
           "mean_ms": 89.89,
           "p50_ms": 89.1,
-          "p95_ms": 98.52,
+          "p95_ms": null,
           "chunk_budget_ms": 400.0,
           "precision": "bfloat16",
           "scope": "policy_only_locked40",
           "preview_4seed_mean_ms": 94.28,
           "preview_4seed_p50_ms": 92.51,
           "preview_4seed_p95_ms": 98.52,
+          "preview_4seed_scope": "policy_only_4_recorded_seeds_5001_5002_5100_5101",
           "acc_l2_mean": 13.1085,
           "acc_l2_p95": 23.0776,
           "jerk_l2_mean": 473.2005,
@@ -556,7 +557,7 @@
           "key_factors": [
             "camera_map: overview->camera1, left_wrist->camera2, right_wrist->camera3",
             "H=50 chunk / H=8 exec with PowerEMA (sigma_rel=0.1) & BF16 at 32K updates (512K draws)",
-            "Policy latency within 400 ms chunk budget: 89.89 ms mean (0.22x) and 5.98 GiB PyTorch train VRAM"
+            "Policy latency within 400 ms chunk budget: 89.89 ms locked40 mean (0.22x); 94.28 ms mean / 98.52 ms p95 (4-seed preview); 5.98 GiB PyTorch train VRAM"
           ],
           "what_breaks": [
             "Omitting --rename_map mismatches pretrained camera1/2/3 keys",
@@ -566,7 +567,7 @@
           "eval_cmd": "See docs/recipes/smolvla.md (standalone LeRobot SmolVLA policy-server & locked40 evaluation workflow; factory.py studio inspects receipts)",
           "recipe_doc": "docs/recipes/smolvla.md",
           "hf_repo": "https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema",
-          "hf_revision": "9dd85f8412b71f3e36a595dd68b12acdb4c2d225"
+          "hf_revision": "f8f0f0aeffed32667433155ba3d5aac8e2ec111f"
         }
       },
       {

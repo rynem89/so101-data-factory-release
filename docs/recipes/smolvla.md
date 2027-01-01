@@ -103,7 +103,7 @@ Policy-only inference latency and executed-trajectory smoothness on single RTX 5
 
 | Metric | Value | Notes |
 |---|---|---|
-| Full `locked40` latency (`mean / p50`) | **`89.89 / 89.10 ms`** | **`0.22×` RT** of `400 ms` chunk budget |
+| Full `locked40` latency (`mean / p50`) | **`89.89 / 89.10 ms`** | **`0.22×` RT** of `400 ms` chunk budget (`p95` not recorded on `locked40`) |
 | 4-seed preview latency (`mean / p50 / p95`) | **`94.28 / 92.51 / 98.52 ms`** | `n=286` calls (`max=353.52 ms`; `0.24× / 0.23× / 0.25×` RT) |
 | Joint acceleration (`L2 mean / p95`) | **`13.11 / 23.08 rad/s²`** | Measured across 4 shared seeds (`5001, 5002, 5100, 5101`) |
 | Joint jerk (`L2 mean / p95`) | **`473.20 / 814.92 rad/s³`** | Measured across 4 shared seeds (`5001, 5002, 5100, 5101`) |

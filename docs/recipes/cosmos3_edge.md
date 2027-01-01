@@ -6,11 +6,12 @@
 
 **Cosmos3-Edge R32 `36K` EMA** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our **accuracy & sample-efficiency leader** on `handover` (`Clean100`, `locked40`, simulation only): **`36/40` (90.0%) `RW1650` Basket Task Completion** (`16/20` nom, **`20/20` rand**), **`34/40` (85.0%) `RW1650+retreat` (Retreat-Inclusive)** (`16/20` nom, `18/20` rand), **`32/40` (80.0%) `Strict1050`** (`16/20` nom, `16/20` rand), and **`29/40` (72.5%) `Strict900`** on only **`~288K` cumulative draws (`3.79×` passes)** — roughly **`6.2×` fewer draws** than ACT and Diffusion.
 
-- **Hosted on Hugging Face (public & ungated):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`96d1f6c753e41eb2fbfa1b2204abdc9aad2464c6` — replaced superseded `32K` weights in-place; LoRA adapter only; upstream base [`lerobot/Cosmos3-Edge`](https://huggingface.co/lerobot/Cosmos3-Edge/tree/35d07f7f5ebedc020125dd06e87eee47109276ed) downloaded separately)
+- **Hosted on Hugging Face (public & ungated):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`1740283f4fbf3265c88364e99b94faa6b378cabc` — replaced superseded `32K` weights in-place; LoRA adapter only; upstream base [`lerobot/Cosmos3-Edge`](https://huggingface.co/lerobot/Cosmos3-Edge/tree/35d07f7f5ebedc020125dd06e87eee47109276ed) downloaded separately)
 - **Download base + adapter & evaluate:**
   ```bash
-  hf download lerobot/Cosmos3-Edge --revision 35d07f7f5ebedc020125dd06e87eee47109276ed
-  hf download rynem8/so101-newton-cosmos3-edge-clean100-r32-ema --local-dir checkpoints/cosmos_r32_ema
+  # Our adapter is public & ungated; use .venv-train/bin/hf auth login only if upstream OpenMDW models require it.
+  .venv-train/bin/hf download lerobot/Cosmos3-Edge --revision 35d07f7f5ebedc020125dd06e87eee47109276ed
+  .venv-train/bin/hf download rynem8/so101-newton-cosmos3-edge-clean100-r32-ema --revision 1740283f4fbf3265c88364e99b94faa6b378cabc --local-dir checkpoints/cosmos_r32_ema
   python scripts/factory.py evaluate --task handover --model cosmos --split locked40 \
     --python "$SIM_PY" --lerobot-python "$TRAIN_PY" --asset-root "$SO101_ASSET_ROOT" \
     --checkpoint checkpoints/cosmos_r32_ema --dataset "$DATA" --hub-cache "$HF_HUB_CACHE" \
@@ -33,7 +34,7 @@
 |---|---|
 | ![Cosmos 36K seed 5001 pass](../../assets/media/eval/cosmos36k_seed5001_nom.gif) | ![Cosmos 36K seed 5100 pass](../../assets/media/eval/cosmos36k_seed5100_rand.gif) |
 
-*3rd passing clip (`cosmos36k_seed5003.mp4`, nominal, `772` frames) is hosted on the [private HF model card](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema). Failed clip `cosmos36k_seed5101.mp4` (`guard_violation`) is withheld.*
+*3rd passing clip (`cosmos36k_seed5003.mp4`, nominal, `772` frames) is hosted on the [public HF model card](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema). Failed clip `cosmos36k_seed5101.mp4` (`guard_violation`) is withheld.*
 
 ## Copy-Paste Training & `32K → 36K` Tail Commands
 
@@ -102,19 +103,19 @@ Full cross-platform & RAM audit: [Hardware Compatibility Matrix](../HARDWARE_AND
 | GPU Class | VRAM | Physical × Accum | Effective Batch | Precision | Tier / Notes |
 |---|---:|---|---:|---|---|
 | **RTX 3090 / 4090** | 24 GB | `2 × 4` *(direct `lerobot-train`)* | `8` | `BF16` + grad ckpt | **Untested candidate** (`scripts/train_cosmos*.py` pins `B4×2=8`) |
-| **RTX 5090** | 32 GiB | **`4 × 2`** | **`8`** | **`BF16` + grad ckpt** | **Minimum tested / Recommended (verified reference)** (`19.57 GiB` tail / `19.72 GiB` base PyTorch `mem_gb`; `24,275 MiB` eval w/ sim; `12,721 MiB` server *(inference-only)*) |
+| **RTX 5090** | 32 GiB | **`4 × 2`** | **`8`** | **`BF16` + grad ckpt** | **Minimum tested / Recommended (verified reference)** (`24,808 s` base + `3,040 s` tail = **`27,848 s` / `7h 44m 08s` cumulative**; `19.57 GiB` tail / `19.72 GiB` base PyTorch `mem_gb`; `24,275 MiB` eval w/ sim; `12,721 MiB` server *(inference-only)*) |
 | **A100 40–80 GB** | 40–80 GB | `4 × 2` or `8 × 1` | `8` | `BF16` + grad ckpt | **Untested candidate** (extra microbatch headroom) |
 
-> **What Breaks If Changed:** Changing LoRA rank breaks checkpoint resume. Dropping the saved native processor or altering the exact runtime prompt (`SHA 5ee9de4a...`) breaks inference. Reverting `drop_n_last_frames=65` to `16` floods updates with parked home frames. Latency trade-off: **`615.94 ms` mean / `608.91 ms` p50 / `648.50 ms` p95** (`1.54×` mean / `1.62×` p95 **`above 400 ms chunk budget`** at `H=8`; highest accuracy model).
+> **What Breaks If Changed:** Changing LoRA rank breaks checkpoint resume. Dropping the saved native processor or altering the exact runtime prompt (`SHA 5ee9de4a...`) breaks inference. Reverting `drop_n_last_frames=65` to `16` floods updates with parked home frames. Latency trade-off (`4-seed preview`): **`615.94 ms` mean / `608.91 ms` p50 / `648.50 ms` p95** (`1.54×` mean / `1.62×` p95 **`above 400 ms chunk budget`** at `H=8`).
 
 ## Verified `locked40` Progression (SIM Only)
 
 **Metric Definitions (SIM Only):** **`RW1650` Basket Completion (Primary)** = full pickup, mid-air handover, and settled cube inside the basket within **`82.5 s`** (`1,650` ticks), all hard safety guards active. **`RW1650+retreat` (Retreat-Inclusive)** = same basket completion **plus** 3 s home dwell. **`Strict1050`** / **`Strict900`** = full task + 3 s home dwell within **`52.5 s`** / **`45.0 s`**, failing on in-jaw slip `>5 mm` or `>10°`.
 
-| Checkpoint | Task Completion: `RW1650` Basket (Nom / Rnd) | `RW1650+retreat` (Retreat-Inclusive) (Nom / Rnd) | `Strict1050` (Nom / Rnd) | `Strict900` | Exposure | Policy Latency (`mean / p95`, vs `400 ms`) |
+| Checkpoint | Task Completion: `RW1650` Basket (Nom / Rnd) | `RW1650+retreat` (Retreat-Inclusive) (Nom / Rnd) | `Strict1050` (Nom / Rnd) | `Strict900` | Exposure | Policy Latency (`4-seed preview` `mean / p95`, vs `400 ms`) |
 |---|---:|---:|---:|---:|---:|---:|
-| `32K` applied (base) | `29/40` (`17/12`) | `29/40` (`17/12`) | `28/40` (`17/11`) | `27/40` | `~256K` (`3.37×`) | `648.97 / 776.32 ms` (`1.62×` / `1.94×` above budget) |
-| **`36K` applied (Champion)** | **`36/40` (90.0%)** (`16/20`) | **`34/40` (85.0%)** (`16/18`) | **`32/40` (80.0%)** (`16/16`) | **`29/40` (72.5%)** | **`~288K` (`3.79×`)** | `615.94 / 648.50 ms` (`1.54×` / `1.62×` above 400 ms budget) |
+| `32K` applied (base) | `29/40` (`17/12`) | `29/40` (`17/12`) | `28/40` (`17/11`) | `27/40` | `~256K` (`3.37×`) | `648.97 / 776.32 ms` (`1.62× / 1.94×` > `400 ms`) |
+| **`36K` applied (Champion)** | **`36/40` (90.0%)** (`16/20`) | **`34/40` (85.0%)** (`16/18`) | **`32/40` (80.0%)** (`16/16`) | **`29/40` (72.5%)** | **`~288K` (`3.79×`)** | `615.94 / 648.50 ms` (`1.54× / 1.62×` > `400 ms`) |
 | `40K` applied (tail end) | `29/40` (`14/15`) | `27/40` (`13/14`) | `24/40` (`11/13`) | `22/40` | `~320K` (`4.21×`) | — |
 
 *4-seed smoothness telemetry (`36K` EMA, `5001,5003,5100,5101`): acc L2 `8.2214 / 12.8734 rad/s²`, jerk L2 `295.7175 / 457.365 rad/s³`, boundary/within `0.0339 / 0.0325 rad` (`1.043×`). Eval summary SHA-256: `d8dbc0f2222b618581139698d3b3abe95c036ef40f8e29cf0f25643e64e69342`.*

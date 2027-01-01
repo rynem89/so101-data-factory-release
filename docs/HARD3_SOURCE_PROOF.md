@@ -1,6 +1,6 @@
 # Supported three-cube Stage2 external source proof
 
-> **Private historical development record.** Only the five approved families in [REVIEW_STATUS.md](../REVIEW_STATUS.md) are the presented catalogue. Other task IDs, recipes and results below are internal diagnostics, not offered tasks or release claims.
+> **Archival / historical development record.** This historical note predates the public v1.0 release. The public v1.0 catalogue in [REVIEW_STATUS.md](../REVIEW_STATUS.md) presents the **4 rigid bimanual tasks** (`handover`, `stack`, `sorting`, `box`).
 
 This is a source-only CPU-tested portability patch. It carries no demo, dataset, robot USD, model, source receipt or private reference path. No simulation success is claimed from these tests. The merged candidate's Stage1 scope restrictions remain intact; prepare and physically qualify the distinct task using the independently reviewed native Stage1 candidate first. Then review *actual* owner/receipt/source/plan bytes. Do not create a proof from a synthetic or incomplete run.
 Private local JSON, outside the public source tree:

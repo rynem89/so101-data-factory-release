@@ -198,14 +198,16 @@ MULTICOLOR_SORT_QUALIFICATION = QualificationRecord(
     gpu_render_qualified=False,
     sim2real_qualified=False,
     evidence_summary=(
-        "CPU-verified prompt-conditioned multi-color cube sorting template with calibrated "
-        "SO-101 5-DoF IK, bilateral simultaneous pick-place, verified L->R and R->L "
-        "mid-air handover primitives, distractor OBB avoidance, native scene builder, "
-        "and strict 60 Hz evaluator. Zero live GPU physics or render runs executed."
+        "Prompt-conditioned multi-color cube sorting template with calibrated SO-101 5-DoF IK, "
+        "bilateral simultaneous pick-place, table-supported Green cross-arm relay (and legacy "
+        "mid-air L->R / R->L primitives), distractor OBB avoidance, native scene builder, and "
+        "strict 60 Hz evaluator. Supported multi-seed RTX 5090 route verified 6/10 Stage-1 "
+        "certified & Stage-2 OVRTX rendered/exported (11,863 frames; zero guard weakening), "
+        "distinct from the historical exact-seed (993826/996800) source reproduction routes."
     ),
     blockers=(
-        "UNQUALIFIED / LIVE GPU HOLD: requires guarded N=1 OVPhysX certification verifying multi-cube release, cross-arm handover stability, and zero distractor contact before Stage 2 rendering.",
-        "No live GPU rendering, policy training, or sim-to-real qualification exists.",
+        "Generation/export verified (6/10 RTX 5090), but TaskSpec remains unqualified (--allow-unqualified-task required) pending broader multi-hardware qualification and closed-loop learned-policy evaluation (currently handover-only).",
+        "No learned-policy benchmark or sim-to-real qualification exists for sorting.",
     ),
 )
 

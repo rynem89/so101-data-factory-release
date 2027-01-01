@@ -1,6 +1,6 @@
 # Frozen reference and reproducibility
 
-This record identifies all **five** verified learned-policy reference checkpoints and corpus on `handover` (`Clean100`). It is a **simulation benchmark**, not physical-robot evaluation or a public artifact release. New factory-generated data and models use their own immutable checksums and are separate experiments.
+This record identifies all **five** verified learned-policy reference checkpoints and corpus on `handover` (`Clean100`). It is a **simulation benchmark**, not physical-robot evaluation; the 8 release artifacts listed below are publicly hosted on Hugging Face (ungated, no token required). New factory-generated data and models use their own immutable checksums and are separate experiments.
 
 ## Environment and data
 
@@ -19,15 +19,15 @@ This record identifies all **five** verified learned-policy reference checkpoint
 - **`Strict1050` / `Strict900`:** full task + 3 s home dwell within `52.5 s` / `45.0 s`; monitored in-jaw slip `>5 mm` or `>10°` fails strict.
 - Matched 40 seeds: nominal `5000–5019` and randomized `5100–5119`.
 
-| Model and frozen checkpoint | Applied updates | Sampled anchors | Task Completion (`RW1650` Basket) | `RW1650+retreat` (Retreat-Inclusive) | `Strict1050` | `Strict900` | Policy Latency (`mean`, vs `400 ms`) |
+| Model and frozen checkpoint | Applied updates | Sampled anchors | Task Completion (`RW1650` Basket) | `RW1650+retreat` (Retreat-Inclusive) | `Strict1050` | `Strict900` | Policy Latency (`mean`, cohort-labeled, vs `400 ms`) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **Cosmos3-Edge R32 `36K` EMA (best, +4K tail)** | **36,000** | **287,997** | **36/40 (90.0%)** | **34/40 (85.0%)** | **32/40 (80.0%)** | **29/40** | `615.94 ms` (`1.54×` above budget) |
-| Cosmos3-Edge R32 `32K` EMA (base) | 32,000 | 255,997 | 29/40 (72.5%) | 29/40 (72.5%) | 28/40 (70.0%) | 27/40 | `648.97 ms` (`1.62×` above budget) |
+| **Cosmos3-Edge R32 `36K` EMA (best, +4K tail)** | **36,000** | **287,997** | **36/40 (90.0%)** | **34/40 (85.0%)** | **32/40 (80.0%)** | **29/40** | `615.94 ms` `4-seed` (`1.54×` > `400 ms`) |
+| Cosmos3-Edge R32 `32K` EMA (base) | 32,000 | 255,997 | 29/40 (72.5%) | 29/40 (72.5%) | 28/40 (70.0%) | 27/40 | `648.97 ms` `4-seed` (`1.62×` > `400 ms`) |
 | Cosmos3-Edge R32 `40K` EMA (tail end) | 40,000 | 319,997 | 29/40 (72.5%) | 27/40 (67.5%) | 24/40 (60.0%) | 22/40 | — |
-| **Diffusion 28K EMA (`B64`)** | 28,000 | 1,791,391 | **28/40 (70.0%)** | 28/40 (70.0%) | **28/40 (70.0%)** | 25/40 | `56.51 ms` (within budget) |
-| **SmolVLA 32K PowerEMA (`B16`)** | 32,000 | 512,000 | **26/40 (65.0%)** | 26/40 (65.0%) | **25/40 (62.5%)** | — | `89.89 ms` (within budget) |
-| **X-VLA v5 12K PowerEMA (`B16`)** | 12,000 | 192,000 | **24/40 (60.0%)** | 24/40 (60.0%) | **24/40 (60.0%)** | — | `57.78 ms` `locked40` / `62.68 ms` 4-seed (within budget) |
-| **ACT Adaptive v2 EMA (`B96`)** | 18,667 | 1,792,000 | **20/40 (50.0%)** | 20/40 (50.0%) | **18/40 (45.0%)** | 17/40 | `21.50 ms` (within budget) |
+| **Diffusion 28K EMA (`B64`)** | 28,000 | 1,791,391 | **28/40 (70.0%)** | 28/40 (70.0%) | **28/40 (70.0%)** | 25/40 | `56.51 ms` `4-seed` (within budget) |
+| **SmolVLA 32K PowerEMA (`B16`)** | 32,000 | 512,000 | **26/40 (65.0%)** | 26/40 (65.0%) | **25/40 (62.5%)** | — | `89.89 ms` `locked40` / `94.28 ms` `4-seed` |
+| **X-VLA v5 12K PowerEMA (`B16`)** | 12,000 | 192,000 | **24/40 (60.0%)** | 24/40 (60.0%) | **24/40 (60.0%)** | — | `57.78 ms` `locked40` / `62.68 ms` `4-seed` |
+| **ACT Adaptive v2 EMA (`B96`)** | 18,667 | 1,792,000 | **20/40 (50.0%)** | 20/40 (50.0%) | **18/40 (45.0%)** | 17/40 | `21.50 ms` `4-seed` (within budget) |
 
 Different objectives, pretraining, and exposure. ACT was selected on independent `dev8`; Diffusion `28K`, Cosmos `36K`, SmolVLA `32K`, and X-VLA `v5 12K` were evaluated across the matched `40` seeds. See [exact metrics](EVALUATION_AND_RESULTS.md) and [training recipes](TRAINING_RECIPES.md).
 

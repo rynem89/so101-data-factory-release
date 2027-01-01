@@ -175,14 +175,14 @@ Measured across shared `locked40` seeds (`5001, 5002, 5100, 5101`) at `20 Hz` co
 
 | Artifact | Hugging Face Repo | Local Card | Role |
 |---|---|---|---|
-| **Clean100 Dataset** (100 normal handover demos, causal12) | [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) | [Dataset Card](hf_cards/DATASET_CARD_clean100.md) | **Recommended baseline training corpus** (`3dd367db54db`) |
-| **Corrective80 Dataset** (80 scripted recovery demos, separate) | [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) | [Corrective Docs](CORRECTIVE_DEMONSTRATIONS.md) | Handover-only recovery research (`2e6ba4ae8d44`) |
+| **Clean100 Dataset** (100 normal handover demos, causal12) | [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) | [Dataset Card](hf_cards/DATASET_CARD_clean100.md) | **Recommended baseline training corpus** (`6bae37894048`) |
+| **Corrective80 Dataset** (80 scripted recovery demos, separate) | [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) | [Corrective Docs](CORRECTIVE_DEMONSTRATIONS.md) | Handover-only recovery research (`afa009217e98`) |
 | **Assets Pack** (`portable_dual_assets` + `box` source) | [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) | [Assets & Licenses](ASSETS_AND_LICENSES.md) | Pinned USD/box bundle (`1fb06e073937`) |
-| **Cosmos3-Edge R32 `36K` EMA** (`34/40` RW+retreat, `36/40` basket, `32/40` Strict1050) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](recipes/cosmos3_edge.md) | Adapter only (`96d1f6c753e4`) |
-| **Diffusion H32 EMA** (`28/40` RW, `28/40` Strict1050) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](hf_cards/MODEL_CARD_diffusion_28k_ema.md) | Frozen 28K EMA (`fe793686aeab`) |
-| **SmolVLA 32K EMA** (`26/40` RW, `25/40` Strict1050) | [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) | [SmolVLA Recipe](recipes/smolvla.md) | Frozen 32K PowerEMA (`9dd85f8412b7`) |
-| **X-VLA v5 12K PowerEMA** (`24/40` RW, `24/40` Strict1050) | [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) | [X-VLA Recipe](recipes/xvla.md) | Frozen 12K PowerEMA + 2 videos (`b22d48d3a917`) |
-| **ACT Adaptive v2 EMA** (`20/40` RW, `18/40` Strict1050) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) | Frozen 1.792M EMA (`9efa82b6344c`) |
+| **Cosmos3-Edge R32 `36K` EMA** (`34/40` RW+retreat, `36/40` basket, `32/40` Strict1050) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](recipes/cosmos3_edge.md) | Adapter only (`1740283f4fbf`) |
+| **Diffusion H32 EMA** (`28/40` RW, `28/40` Strict1050) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](hf_cards/MODEL_CARD_diffusion_28k_ema.md) | Frozen 28K EMA (`8a390a162713`) |
+| **SmolVLA 32K EMA** (`26/40` RW, `25/40` Strict1050) | [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) | [SmolVLA Recipe](recipes/smolvla.md) | Frozen 32K PowerEMA (`f8f0f0aeffed`) |
+| **X-VLA v5 12K PowerEMA** (`24/40` RW, `24/40` Strict1050) | [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) | [X-VLA Recipe](recipes/xvla.md) | Frozen 12K PowerEMA + 2 videos (`0dee555a42b4`) |
+| **ACT Adaptive v2 EMA** (`20/40` RW, `18/40` Strict1050) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) | Frozen 1.792M EMA (`5e8cebc8ce7e`) |
 
 *Verify publication visibility and immutable revisions on Hugging Face before automated download.*
 

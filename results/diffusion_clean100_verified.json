@@ -581,7 +581,7 @@
           "eval_cmd": "python scripts/factory.py evaluate --task handover --model diffusion --split locked40 --checkpoint $CKPT --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_diff_40 --check",
           "recipe_doc": "docs/recipes/diffusion.md",
           "hf_repo": "https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema",
-          "hf_revision": "fe793686aeabf5c8b6c6585cc23d527a4f1a3ee3"
+          "hf_revision": "8a390a162713dbf36a454667e4373f2839cd2646"
         },
         "policy_telemetry": {
           "mean_ms": 56.51,

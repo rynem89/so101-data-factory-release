@@ -1,6 +1,6 @@
 # Concurrent three-cube stack: optional measured-grasp correction
 
-**Private source-only review.** The approved task is `cooperative_stack_bimanual_v1`: right places the blue base while left pre-stages red; left stacks red while right pre-stages green; right finishes green and both retreat. This does not add a new task, expose single-arm or sequential stack variants, change the baseline default, or claim physical-robot success.
+**Historical opt-in source note.** The approved task is `cooperative_stack_bimanual_v1`: right places the blue base while left pre-stages red; left stacks red while right pre-stages green; right finishes green and both retreat. This does not add a new task, expose single-arm or sequential stack variants, change the baseline default, or claim physical-robot success.
 
 At the two existing validated tower-replan boundaries, the optional mode measures the held object's actual pose, current joint state, pad forces and timing from the same native frame. It checks them against a separately captured local source certificate and a pinned SHA-256; the SimScale right-side relation is bounded at 15 mm/10°. The existing calibrated concurrent planners then use actual held-object geometry, without changing the native torque/contact/clearance guards. A measured-grasp-specific post-release escape lifts the open gripper before rotating the wrist; dense calibrated geometry is checked. The original planner path remains default OFF.
 

@@ -4,7 +4,7 @@
 
 **Cosmos3-Edge** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our most **sample-efficient** policy on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`36/40` (90.0%) `RW1650` Basket Task Completion** (`34/40` `RW1650+retreat` (Retreat-Inclusive), `32/40` `Strict1050`, `29/40` `Strict900`) on **`~288K` cumulative training draws (`3.79` passes)** — `32K` base (`29/40` basket / `+retreat`) + `4K` low-LR cosine tail (`5e-5 → 2.5e-6`).
 
-- **Public Hugging Face adapter (`36K` EMA, `96d1f6c753e4`):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (adapter weights only; download the base model directly from Hugging Face below)
+- **Public Hugging Face adapter (`36K` EMA, `1740283f4fbf`):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (adapter weights only; download the base model directly from Hugging Face below)
 - **Training dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 
 ## 1. Upstream Base Model & Setup
@@ -16,8 +16,10 @@ Requires the separate **LeRobot v0.7.1** training environment (`.venv-train`) �
 - **Terms:** [OpenMDW 1.1](https://openmdw.ai/license/1-1/) · [NVIDIA Cosmos 3 docs](https://docs.nvidia.com/cosmos/latest/cosmos3/model_reference.html) · [LeRobot Cosmos3 docs](https://huggingface.co/docs/lerobot/en/cosmos3)
 
 ```bash
-hf auth login
-hf download lerobot/Cosmos3-Edge --revision 35d07f7f5ebedc020125dd06e87eee47109276ed
+# Our adapter repo is public & ungated (no login needed).
+# Authenticate with .venv-train/bin/hf auth login ONLY if upstream OpenMDW models require acceptance/login.
+.venv-train/bin/hf download lerobot/Cosmos3-Edge --revision 35d07f7f5ebedc020125dd06e87eee47109276ed
+.venv-train/bin/hf download rynem8/so101-newton-cosmos3-edge-clean100-r32-ema --revision 1740283f4fbf3265c88364e99b94faa6b378cabc --local-dir checkpoints/cosmos_r32_ema
 ```
 
 ## 2. Why This Recipe Reached `34/40` (`36/40` Basket) on `~288K` Draws
@@ -36,11 +38,11 @@ Four design choices drove the result:
 | Precision / Memory | `float32` model + `BF16` accelerator, gradient checkpointing, SDPA, frozen vision encoder |
 | Exposure | `36,000` applied updates (`32K` base + `4K` low-LR cosine tail `5e-5→2.5e-6`), **`287,997` cumulative draws (`3.79` passes)** |
 | **Benchmark (`locked40`, SIM)** | **`36/40` (90.0%) `RW1650` Basket** (`16/20` nom, `20/20` rand) · **`34/40` (85.0%) `RW1650+retreat` (Retreat-Inclusive)** (`16/20` nom, `18/20` rand) · **`32/40` `Strict1050`** (`16/16`) · `29/40` `Strict900` |
-| **Policy-Only Latency (RTX 5090)** | **`615.94 ms` mean / `608.91 ms` p50 / `648.50 ms` p95** (`1.54×` mean / `1.62×` p95 **`above 400 ms chunk budget`**) |
+| **Policy-Only Latency (RTX 5090, `4-seed preview`)** | **`615.94 ms` mean / `608.91 ms` p50 / `648.50 ms` p95** (`1.54×` mean / `1.62×` p95 **`above 400 ms chunk budget`**) |
 
 ### Latency Trade-Off & What Breaks If Changed
 
-- **Latency trade-off:** Cosmos3-Edge `36K` EMA is the **highest-accuracy / most sample-efficient** model (`36/40` RW basket / `34/40` +retreat on `~288K` draws), whereas **Diffusion (`56.51 ms` mean)**, **X-VLA (`57.78 ms` `locked40` mean; `62.68 ms` 4-seed preview mean)**, **SmolVLA (`89.89 ms` `locked40` mean)**, and **ACT (`21.50 ms` mean)** all keep **policy latency within `400 ms` chunk budget**. For live 20 Hz control with Cosmos, use chunk buffering or fewer UniPC denoising steps.
+- **Latency trade-off:** Cosmos3-Edge `36K` EMA achieves **`36/40` RW basket / `34/40` +retreat on `~288K` draws**, whereas **Diffusion (`56.51 ms` `4-seed` mean)**, **X-VLA (`57.78 ms` `locked40` mean; `62.68 ms` `4-seed` mean)**, **SmolVLA (`89.89 ms` `locked40` mean; `94.28 ms` `4-seed` mean)**, and **ACT (`21.50 ms` `4-seed` mean)** all keep **policy latency within `400 ms` chunk budget**. For live 20 Hz control with Cosmos, use chunk buffering or fewer UniPC denoising steps.
 - **What breaks if changed:**
   - Changing LoRA rank breaks adapter checkpoint resume.
   - Dropping the saved native processor / quantile normalization stats or altering the exact task prompt breaks inference.
@@ -53,7 +55,7 @@ Four design choices drove the result:
 |---|---:|---|---:|---|---|
 | **RTX 3090** | 24 GB | `2 × 4` | `8` | `BF16` + grad ckpt | Candidate (verify peak VRAM) |
 | **RTX 4090** | 24 GB | `2 × 4` or `4 × 2` | `8` | `BF16` + grad ckpt | Candidate (verify peak VRAM) |
-| **RTX 5090** | 32 GB | **`4 × 2`** | **`8`** | **`BF16` + grad ckpt** | **Reference qualified** (`32K` applied in `~6 h 53 m`) |
+| **RTX 5090** | 32 GB | **`4 × 2`** | **`8`** | **`BF16` + grad ckpt** | **Reference qualified** (`24,808 s` / `6h 53m 28s` `0→32K` base + `3,040 s` / `50m 40s` `32K→36K` tail = **`27,848 s` / `7h 44m 08s` cumulative**; `40K` end: `31,015 s`) |
 | **A100 40–80 GB** | 40–80 GB | `4 × 2` or `8 × 1` | `8` | `BF16` + grad ckpt | Candidate (more headroom for larger microbatch) |
 
 ## 4. Copy-Paste Training Commands

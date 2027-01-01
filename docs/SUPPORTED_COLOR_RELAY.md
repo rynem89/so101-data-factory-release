@@ -1,5 +1,9 @@
 # Same-color sorting: supported cross-arm relay
 
+> **Status (`v1.0.x`):** There are two routes for `multicolor_cube_sort_v1` (`sorting`):
+> 1. **Supported multi-seed route (`scripts/factory.py generate --task sorting --count 10 --render ...`):** Live RTX 5090 verified **`6/10` Stage-1 certified & Stage-2 OVRTX rendered/exported (`11,863` frames)** — Stage-1 receipt SHA `9943207fe3f65e5df87051ffe860bce7ffa6a06d3f8137fc2a28ad29d8e2266d`, Stage-2 dataset manifest SHA `47c4f5f628d8cba16db4ffb5d6e858abd4f58674742c08100d8c3222739217f2`, peak VRAM `12,013 MiB`, `35.95 GiB` min free RAM, zero guard weakening. **Data generation/export only** — no closed-loop learned-policy benchmark exists yet for `sorting` (closed-loop benchmarks are `handover`-only).
+> 2. **Historical exact-seed source reproduction route (seeds `993826` and `996800`):** Preserved below verbatim with its original pinned proof hashes.
+
 The three colored target cubes must be placed on the corresponding colored platforms. This is one task (`multicolor_cube_sort_v1`), not an extra benchmark or a single-arm shortcut. The task prompt is `Match colors: Red->Center, Blue->Right, Green->Left` for the reproduced randomized seed 993826. The assignment controls actual simulator material colors per job. Yellow/four-color mode is not part of this approved task. Each episode still has the original distractors. Red and Blue are sorted concurrently by the two arms; Green begins in right workspace, is physically lifted by the right arm, placed on the uncolored table support, then genuinely repicked by the left arm and placed on Green's platform. Both arms retreat. This is a *supported table relay*, not a mid-air handover; these outcomes are never interchangeable.
 
 ## Evidence and limits

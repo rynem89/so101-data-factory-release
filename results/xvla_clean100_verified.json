@@ -591,7 +591,7 @@
           "key_factors": [
             "action_mode=auto bridges 12D SO-101 joints through native 20D latent space",
             "GPU FP32 PowerEMA (sigma_rel=0.1) + FP32 master + BF16 autocast + wd=0.0 lifted 8K 21/40 -> v5 12K 24/40 (60.0%)",
-            "Fastest VLA policy latency within 400 ms chunk budget: 57.78 ms locked40 mean (62.68 ms 4-seed preview mean)"
+            "Policy latency within 400 ms chunk budget: 57.78 ms locked40 mean; 62.68 ms mean / 65.07 ms p95 (4-seed preview)"
           ],
           "what_breaks": [
             "Non-auto action modes misalign the 12D bimanual joints",
@@ -601,7 +601,7 @@
           "eval_cmd": "See docs/recipes/xvla.md (standalone LeRobot X-VLA policy-server & locked40 evaluation workflow; factory.py studio inspects receipts)",
           "recipe_doc": "docs/recipes/xvla.md",
           "hf_repo": "https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema",
-          "hf_revision": "b22d48d3a917db8756ec0921453e755e222c0bb3",
+          "hf_revision": "0dee555a42b4fc1a7f7507294572e6ea82b221de",
           "train_pytorch_mem_gb": 24.53,
           "train_total_gpu_mib": null
         }

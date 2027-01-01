@@ -124,13 +124,29 @@ def _format_latency(tel: dict[str, Any] | None) -> tuple[dict[str, Any], dict[st
     if not isinstance(tel, dict):
         return {}, {}
     budget = float(tel.get("chunk_budget_ms") or CHUNK_BUDGET_MS)
+    scope = str(tel.get("scope") or "")
+    cohort: str | None = None
+    if "locked40" in scope:
+        cohort = "locked40"
+    elif any(tok in scope for tok in ("4_recorded", "4_shared", "4seed", "4_seed")):
+        cohort = "4-seed"
     mean_ms = tel.get("mean_ms")
     p50_ms = tel.get("p50_ms")
     p95_ms = tel.get("p95_ms")
+    # Extract 4-seed preview latency strictly separately; never mix preview p95 into locked40 p95.
+    prev_obj = tel.get("preview_4seed") if isinstance(tel.get("preview_4seed"), dict) else {}
+    prev_mean = prev_obj.get("mean_ms") if prev_obj.get("mean_ms") is not None else tel.get("preview_4seed_mean_ms")
+    prev_p50 = prev_obj.get("p50_ms") if prev_obj.get("p50_ms") is not None else tel.get("preview_4seed_p50_ms")
+    prev_p95 = prev_obj.get("p95_ms") if prev_obj.get("p95_ms") is not None else tel.get("preview_4seed_p95_ms")
     lat: dict[str, Any] = {
         "mean_ms": float(mean_ms) if mean_ms is not None else None,
         "p50_ms": float(p50_ms) if p50_ms is not None else None,
         "p95_ms": float(p95_ms) if p95_ms is not None else None,
+        "cohort": cohort,
+        "scope": scope or None,
+        "preview_mean_ms": float(prev_mean) if prev_mean is not None else None,
+        "preview_p50_ms": float(prev_p50) if prev_p50 is not None else None,
+        "preview_p95_ms": float(prev_p95) if prev_p95 is not None else None,
         "chunk_budget_ms": budget,
         "rt_ratio_mean": round(float(mean_ms) / budget, 3) if mean_ms is not None and budget > 0 else None,
         "rt_ratio_p95": round(float(p95_ms) / budget, 3) if p95_ms is not None and budget > 0 else None,
@@ -649,7 +665,7 @@ def scan_sources(runs_roots: list[DataRoot], videos_roots: list[DataRoot]) -> tu
             -r.rw_basket.passed,
             -r.rw_retreat.passed,
             -r.strict1050.passed,
-            r.latency_ms.get("mean_ms") if r.latency_ms.get("mean_ms") is not None else 999999.0,
+            r.checkpoint_id.lower(),
             r.label.lower(),
         )
     )

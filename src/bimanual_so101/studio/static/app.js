@@ -28,11 +28,17 @@
   function fmtLatency(r) {
     const l = r.latency_ms || {};
     if (l.mean_ms == null) return "—";
+    const cohort = l.cohort ? ` <span class="subline" style="display:inline;">(${esc(l.cohort)})</span>` : "";
     const p95 = l.p95_ms != null ? ` / ${l.p95_ms.toFixed(1)}` : "";
     const badge = l.realtime_ok === true
       ? `<span class="pill rt">${l.rt_ratio_mean.toFixed(2)}× ≤400ms</span>`
       : (l.rt_ratio_mean != null ? `<span class="pill slow">${l.rt_ratio_mean.toFixed(2)}× &gt;400ms</span>` : "");
-    return `${l.mean_ms.toFixed(1)}${p95} ms ${badge}`;
+    let html = `${l.mean_ms.toFixed(1)}${p95} ms${cohort} ${badge}`;
+    if (l.cohort === "locked40" && l.preview_mean_ms != null) {
+      const pp95 = l.preview_p95_ms != null ? ` / ${l.preview_p95_ms.toFixed(1)}` : "";
+      html += `<div class="subline">${l.preview_mean_ms.toFixed(1)}${pp95} ms (4-seed)</div>`;
+    }
+    return html;
   }
 
   function fmtSmooth(r) {
@@ -170,11 +176,8 @@
   function renderKPIs() {
     const locked = state.runs.filter((r) => r.is_locked40);
     const bestRw = locked.reduce((acc, r) => ((r.rw_basket?.passed ?? 0) > (acc?.rw_basket?.passed ?? -1) ? r : acc), null);
-    const fastest = locked.reduce((acc, r) => {
-      const m = r.latency_ms?.mean_ms;
-      if (m == null) return acc;
-      return m < (acc?.latency_ms?.mean_ms ?? Infinity) ? r : acc;
-    }, null);
+    const measuredLat = locked.filter((r) => r.latency_ms?.mean_ms != null);
+    const withinBudget = measuredLat.filter((r) => r.latency_ms?.realtime_ok === true).length;
     const families = new Set(state.runs.map((r) => r.policy_family)).size;
     const bestSub = bestRw
       ? `${bestRw.rw_basket.rate_pct.toFixed(1)}% · ${bestRw.rw_retreat.passed}/40 +retreat · ${esc(bestRw.label)}`
@@ -182,7 +185,7 @@
     $("kpi-grid").innerHTML = `
       <div class="kpi"><div class="label">Visible Runs</div><div class="value">${state.runs.length}</div><div class="sub">${families} policy families</div></div>
       <div class="kpi"><div class="label">Best Task Completion (Basket)</div><div class="value good">${bestRw ? `${bestRw.rw_basket.passed}/40` : "—"}</div><div class="sub">${bestSub}</div></div>
-      <div class="kpi"><div class="label">Fastest Policy Mean</div><div class="value">${fastest ? `${fastest.latency_ms.mean_ms.toFixed(1)} ms` : "—"}</div><div class="sub">${fastest ? esc(fastest.label) : "—"}</div></div>
+      <div class="kpi"><div class="label">Within 400 ms Budget</div><div class="value">${measuredLat.length ? `${withinBudget} / ${measuredLat.length}` : "—"}</div><div class="sub">cohort-labeled (locked40 / 4-seed)</div></div>
       <div class="kpi"><div class="label">Chunk Budget (H=8)</div><div class="value">400 ms</div><div class="sub">20 Hz control cadence</div></div>
     `;
   }
@@ -262,7 +265,7 @@
       ["Strict1050", (r) => `${r.strict1050.passed}/${r.strict1050.total} (${r.strict1050.rate_pct.toFixed(1)}%)`],
       ["Nom / Rnd (Basket)", (r) => (r.is_locked40 ? `${r.rw_basket.nominal}/20 · ${r.rw_basket.random}/20` : "—")],
       ["Pickup / Handover", (r) => `${r.stages?.pickup ?? "—"} / ${r.stages?.handover ?? "—"}`],
-      ["Policy Latency (mean / p95)", (r) => fmtLatency(r)],
+      ["Policy Latency (cohort-labeled)", (r) => fmtLatency(r)],
       ["Smoothness (acc / jerk)", (r) => fmtSmooth(r)],
       ["Train VRAM (PyTorch)", (r) => esc(r.training_recipe?.train_vram_pytorch || (r.train_pytorch_mem_gb != null ? `${r.train_pytorch_mem_gb.toFixed(2)} GiB` : "Not recorded"))],
       ["Train VRAM (Total GPU)", (r) => esc(r.training_recipe?.train_vram_total_gpu || (r.train_total_gpu_mib != null ? `${Math.round(r.train_total_gpu_mib).toLocaleString()} MiB` : "Not recorded"))],

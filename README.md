@@ -4,7 +4,7 @@ Generate physics-verified demonstrations for **two SO-101 robot arms** across **
 
 **Stack:** [NVIDIA Isaac Sim](https://github.com/isaac-sim/IsaacSim) · [Isaac Lab 3.1](https://github.com/isaac-sim/IsaacLab) · [Newton 1.9](https://github.com/newton-physics/newton) · [LeRobot v0.7.1](https://github.com/huggingface/lerobot) · **Deep-Dives:** [Environment & 480×480 Cameras](docs/ENVIRONMENT.md) · [SO-101 Calibration](docs/SO101_HARDWARE_AND_SIM_CALIBRATION.md) · [Assets & Licenses](docs/ASSETS_AND_LICENSES.md)
 
-> **Simulation only.** Original code, configs, and docs are [Apache 2.0](LICENSE) ([review status](REVIEW_STATUS.md)). Ubuntu Linux (`RTX 5090 32 GiB`, `64 GB` RAM) is the verified reference baseline. **Native Windows 11 (`RTX 4070 8 GB`): CPU tools, Eval Studio, Stage 1 handover physics (`5,185 MiB`), and bounded 8 GB ACT/SmolVLA training verified; Stage 2 full 3-camera rendering experimental (not yet qualified on 32 GB RAM).**
+> **Simulation only.** Original code, configs, and docs are [Apache 2.0](LICENSE) ([review status](REVIEW_STATUS.md)). **Versioning:** Python package version in `pyproject.toml` is `2.0.0` (4-task v2 API schema); public GitHub Release tags follow `v1.0.0` / `v1.0.1`. Ubuntu Linux (`RTX 5090 32 GiB`, `64 GB` RAM) is the verified reference baseline. **Native Windows 11 (`RTX 4070 8 GB`): CPU tools, Eval Studio, Stage 1 handover physics (`5,185 MiB`), and bounded 8 GB ACT/SmolVLA training verified; Stage 2 full 3-camera rendering experimental (not yet qualified on 32 GB RAM).**
 
 ---
 
@@ -31,21 +31,19 @@ Open **`http://127.0.0.1:8420`** to browse all **16** preloaded `locked40` bench
 ```bash
 uv venv --python 3.12 .venv-train
 uv --no-config pip install --python .venv-train/bin/python -r configs/requirements-lerobot.txt "peft>=0.14.0" -e .
-# Private-review auth only (remove once repos flip public):
-hf auth login
-hf download rynem8/so101-newton-clean100-causal12 --repo-type dataset --local-dir datasets/clean100-causal12
+# All 8 SO-101 HF repos are public and ungated (no login needed; use .venv-train/bin/hf auth login only for gated upstream base models).
+.venv-train/bin/hf download rynem8/so101-newton-clean100-causal12 --repo-type dataset --revision 6bae37894048da30b177a68b61eb9721a7e7a59a --local-dir datasets/clean100-causal12
 ```
 
 ### Skip Generation & Training: Download a Checkpoint & Evaluate Directly
 ```bash
-# Example: download Clean100 + verified Diffusion 28K EMA and run handover evaluation
-# (hf auth login is only needed while the 8 review repos remain private)
+# Example: download verified Diffusion 28K EMA (public & ungated, no HF login needed) and run handover evaluation
 export CPU_PY="$PWD/.venv-cpu/bin/python"
 export SIM_PY="$PWD/.venv-sim/bin/python"
 export TRAIN_PY="$PWD/.venv-train/bin/python"
 export SO101_ASSET_ROOT="$PWD/assets/local/portable_dual_assets"
 export HF_HUB_CACHE="${HF_HUB_CACHE:-$HOME/.cache/huggingface/hub}"
-hf download rynem8/so101-newton-diffusion-clean100-ema --local-dir checkpoints/diffusion_28k
+.venv-train/bin/hf download rynem8/so101-newton-diffusion-clean100-ema --revision 8a390a162713dbf36a454667e4373f2839cd2646 --local-dir checkpoints/diffusion_28k
 unset CUDA_VISIBLE_DEVICES
 "$CPU_PY" scripts/factory.py evaluate --task handover --model diffusion --split dev4 \
   --python "$SIM_PY" --lerobot-python "$TRAIN_PY" --asset-root "$SO101_ASSET_ROOT" \
@@ -87,7 +85,7 @@ Click any task name to open its deep-dive (scene script, layout, parameters, Pyt
 | **`sorting`** | Yes | Yes | Clean* (`6/10` Stage-1 certified & exported, `11,863` frames) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
 | **`box`** *(needs `SO101_BOX_SOURCE`)* | Yes | Yes | Clean* (`6/10` accepted & exported, `5,058` frames) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
 
-*\*Built-in `factory.py evaluate` currently targets `handover` (`cube_handover_v1`). See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#evaluating-stack-sorting-box-or-custom-tasks-closed-loop) to wire `stack`, `sorting`, `box`, or custom evaluators.*
+*\*Data generation and LeRobot v3 export are verified across all 4 tasks (`handover` reference, `stack` `5/10`, `sorting` `6/10`, `box` `6/10`). Closed-loop learned-policy benchmarks and built-in `factory.py evaluate` currently target `handover` (`cube_handover_v1`) **only** — no trained-policy results exist for `stack`, `sorting`, or `box`. See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#evaluating-stack-sorting-box-or-custom-tasks-closed-loop) to wire `stack`, `sorting`, `box`, or custom evaluators.*
 
 ### Hardware Compatibility Matrix
 
@@ -201,13 +199,13 @@ Evaluate closed-loop on `dev4`, `dev8`, or **`locked40`** (`20` nominal `5000..5
 - **`Strict1050` (`52.5 s` / `1,050` ticks):** Same full task + 3 s resting-at-home dwell; in-jaw slip `>5 mm` or `>10°` under sole support fails strict.
 - **Latency:** Policy-only inference measured on RTX 5090 at `H=8` (`400 ms` chunk budget at `20 Hz`). Zero simulator FPS benchmarks published.
 
-| Supported Policy (Frozen EMA) | Task Completion: `RW1650` Basket (Nom / Rnd) | `RW1650+retreat` (Retreat-Inclusive) | `Strict1050` (Nom / Rnd) | Training Exposure | Policy Latency (`mean / p95`, vs `400 ms`) |
+| Supported Policy (Frozen EMA) | Task Completion: `RW1650` Basket (Nom / Rnd) | `RW1650+retreat` (Retreat-Inclusive) | `Strict1050` (Nom / Rnd) | Training Exposure | Policy Latency (cohort-labeled, vs `400 ms`) |
 |---|---:|---:|---:|---:|---:|
-| **[Cosmos3-Edge R32 `36K` EMA](docs/recipes/cosmos3_edge.md)** | **36/40 (90.0%)** (`16 nom / 20 rnd`) | 34/40 (85.0%) | **32/40 (80.0%)** (`16/16`) | **`~288K` draws (`3.79×`)** | `615.94 / 648.50 ms` (`1.54×` / `1.62×` above 400 ms chunk budget) |
-| **[Diffusion 28K EMA](docs/recipes/diffusion.md)** | **28/40 (70.0%)** (`17/11`) | 28/40 (70.0%) | **28/40 (70.0%)** (`17/11`) | `1.792M` draws (`21.9×`) | `56.51 / 63.60 ms` (`0.14×` — within 400 ms chunk budget) |
-| **[SmolVLA 32K EMA](docs/recipes/smolvla.md)** | **26/40 (65.0%)** (`16/10`) | 26/40 (65.0%) | **25/40 (62.5%)** (`16/9`) | `512K` draws (`6.20×`) | `89.89 / 98.52 ms` (`0.22×` — within 400 ms chunk budget) |
-| **[X-VLA v5 12K PowerEMA](docs/recipes/xvla.md)** | **24/40 (60.0%)** (`11/13`) | 24/40 (60.0%) | **24/40 (60.0%)** (`11/13`) | **`192K` draws (`2.33×`)** | `57.78 ms` `locked40` / `62.68 ms` 4-seed (`0.14×` — within 400 ms chunk budget) |
-| **[ACT Adaptive v2 EMA](docs/recipes/act.md)** | **20/40 (50.0%)** (`8/12`) | 20/40 (50.0%) | **18/40 (45.0%)** (`7/11`) | `1.792M` draws (`22.5×`) | `21.50 / 22.03 ms` (`0.05×` — within 400 ms chunk budget) |
+| **[Cosmos3-Edge R32 `36K` EMA](docs/recipes/cosmos3_edge.md)** | **36/40 (90.0%)** (`16 nom / 20 rnd`) | 34/40 (85.0%) | **32/40 (80.0%)** (`16/16`) | **`~288K` draws (`3.79×`)** | `615.94 / 648.50 ms` `4-seed preview` mean/p95 (`1.54× / 1.62×` > `400 ms`) |
+| **[Diffusion 28K EMA](docs/recipes/diffusion.md)** | **28/40 (70.0%)** (`17/11`) | 28/40 (70.0%) | **28/40 (70.0%)** (`17/11`) | `1.792M` draws (`21.9×`) | `56.51 / 63.60 ms` `4-seed preview` mean/p95 (`0.14×` ≤ `400 ms`) |
+| **[SmolVLA 32K EMA](docs/recipes/smolvla.md)** | **26/40 (65.0%)** (`16/10`) | 26/40 (65.0%) | **25/40 (62.5%)** (`16/9`) | `512K` draws (`6.20×`) | `89.89 ms` `locked40` mean (`0.22×`); `94.28 / 98.52 ms` `4-seed preview` mean/p95 |
+| **[X-VLA v5 12K PowerEMA](docs/recipes/xvla.md)** | **24/40 (60.0%)** (`11/13`) | 24/40 (60.0%) | **24/40 (60.0%)** (`11/13`) | **`192K` draws (`2.33×`)** | `57.78 ms` `locked40` mean (`0.14×`); `62.68 / 65.07 ms` `4-seed preview` mean/p95 |
+| **[ACT Adaptive v2 EMA](docs/recipes/act.md)** | **20/40 (50.0%)** (`8/12`) | 20/40 (50.0%) | **18/40 (45.0%)** (`7/11`) | `1.792M` draws (`22.5×`) | `21.50 / 22.03 ms` `4-seed preview` mean/p95 (`0.05×` ≤ `400 ms`) |
 
 *Training exposure and checkpoint selection differ across policies. See [Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md) for measured PyTorch vs total GPU VRAM and [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md) for smoothness/jerk telemetry.*
 
@@ -239,13 +237,13 @@ python scripts/factory.py studio --host 127.0.0.1 --port 8420
 
 | Artifact | Hugging Face Repo | Local Guide / Card |
 |---|---|---|
-| **Clean100 Dataset** (100 normal handover demos, causal12) | [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) | [Dataset Card](docs/hf_cards/DATASET_CARD_clean100.md) |
-| **Corrective80 Dataset** (80 scripted recovery demos, separate) | [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) | [Corrective Docs & GIFs](docs/CORRECTIVE_DEMONSTRATIONS.md) |
-| **Assets Pack** (`portable_dual_assets` 75.41 MiB + `box` source 52.48 MiB) | [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) | [Assets & Licenses](docs/ASSETS_AND_LICENSES.md) |
-| **Cosmos3-Edge R32 `36K` EMA** (LoRA adapter, `96d1f6c753e4`; base downloaded separately) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](docs/recipes/cosmos3_edge.md) |
-| **Diffusion H32 EMA** (28K frozen EMA weights, `fe793686aeab`) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_diffusion_28k_ema.md) |
-| **SmolVLA 32K EMA** (32K frozen PowerEMA weights, `9dd85f8412b7`) | [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) | [SmolVLA Recipe](docs/recipes/smolvla.md) |
-| **X-VLA v5 12K PowerEMA** (12K frozen PowerEMA weights, `b22d48d3a917`, 2 passing videos) | [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) | [X-VLA Recipe](docs/recipes/xvla.md) |
-| **ACT Adaptive v2 EMA** (1.792M frozen EMA weights, `9efa82b6344c`) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) |
+| **Clean100 Dataset** (100 normal handover demos, causal12, `6bae37894048`) | [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) | [Dataset Card](docs/hf_cards/DATASET_CARD_clean100.md) |
+| **Corrective80 Dataset** (80 scripted recovery demos, separate, `afa009217e98`) | [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) | [Corrective Docs & GIFs](docs/CORRECTIVE_DEMONSTRATIONS.md) |
+| **Assets Pack** (`portable_dual_assets` 75.41 MiB + `box` source 52.48 MiB, `1fb06e073937`) | [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) | [Assets & Licenses](docs/ASSETS_AND_LICENSES.md) |
+| **Cosmos3-Edge R32 `36K` EMA** (LoRA adapter, `1740283f4fbf`; base downloaded separately) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](docs/recipes/cosmos3_edge.md) |
+| **Diffusion H32 EMA** (28K frozen EMA weights, `8a390a162713`) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_diffusion_28k_ema.md) |
+| **SmolVLA 32K EMA** (32K frozen PowerEMA weights, `f8f0f0aeffed`) | [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) | [SmolVLA Recipe](docs/recipes/smolvla.md) |
+| **X-VLA v5 12K PowerEMA** (12K frozen PowerEMA weights, `0dee555a42b4`, 2 passing videos) | [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) | [X-VLA Recipe](docs/recipes/xvla.md) |
+| **ACT Adaptive v2 EMA** (1.792M frozen EMA weights, `5e8cebc8ce7e`) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) |
 
 [Full documentation index](docs/README.md) · [Factory CLI](docs/FACTORY_CLI.md) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)

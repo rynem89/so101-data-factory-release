@@ -22,10 +22,18 @@ def _fmt_lat(run: EvalRun) -> str:
     ratio = run.latency_ms.get("rt_ratio_mean")
     if mean_ms is None:
         return "—"
+    cohort = run.latency_ms.get("cohort")
+    cohort_txt = f" ({cohort})" if cohort else ""
     p95 = run.latency_ms.get("p95_ms")
     p95_txt = f" / {p95:.2f}" if p95 is not None else ""
     rt_txt = f" ({ratio:.2f}x of 400 ms)" if ratio is not None else ""
-    return f"{mean_ms:.2f}{p95_txt} ms{rt_txt}"
+    out = f"{mean_ms:.2f}{p95_txt} ms{cohort_txt}{rt_txt}"
+    prev_mean = run.latency_ms.get("preview_mean_ms")
+    prev_p95 = run.latency_ms.get("preview_p95_ms")
+    if cohort == "locked40" and prev_mean is not None:
+        prev_p95_txt = f" / {prev_p95:.2f}" if prev_p95 is not None else ""
+        out += f"; {prev_mean:.2f}{prev_p95_txt} ms (4-seed)"
+    return out
 
 
 def render_markdown_leaderboard(runs: Sequence[EvalRun]) -> str:
@@ -61,10 +69,8 @@ def export_standalone_html(
     videos_dirs = ", ".join(str(x) for x in sources.get("videos_dirs", []))
     locked_runs = [r for r in runs if r.is_locked40]
     best_bsk = max((r.rw_basket.passed for r in locked_runs), default=0)
-    best_lat = min(
-        (float(r.latency_ms["mean_ms"]) for r in locked_runs if r.latency_ms.get("mean_ms") is not None),
-        default=None,
-    )
+    measured_lat = [r for r in locked_runs if r.latency_ms.get("mean_ms") is not None]
+    within_budget_count = sum(1 for r in measured_lat if r.latency_ms.get("realtime_ok") is True)
 
     rows_html: list[str] = []
     for r in runs:
@@ -93,7 +99,7 @@ def export_standalone_html(
             "</tr>"
         )
 
-    best_lat_txt = f"{best_lat:.2f} ms" if best_lat is not None else "—"
+    within_txt = f"{within_budget_count} / {len(measured_lat)}" if measured_lat else "—"
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -130,7 +136,7 @@ def export_standalone_html(
   <div class="cards">
     <div class="card"><div class="k">Locked40 Runs</div><div class="v">{len(locked_runs)}</div></div>
     <div class="card"><div class="k">Best Task Completion (Basket)</div><div class="v good">{best_bsk}/40</div></div>
-    <div class="card"><div class="k">Fastest Policy Mean</div><div class="v">{html.escape(best_lat_txt)}</div></div>
+    <div class="card"><div class="k">Within 400 ms Budget</div><div class="v">{html.escape(within_txt)}</div></div>
     <div class="card"><div class="k">Chunk Budget (H=8)</div><div class="v">400 ms</div></div>
   </div>
   <div class="tbl-wrap">

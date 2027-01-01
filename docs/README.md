@@ -33,4 +33,4 @@ Start with the [project README](../README.md) or [Quickstart](QUICKSTART.md) (se
 - [CPU Profiling & Ledger](CPU_PROFILING_AND_LEDGER.md), [Adaptive Hardware Ceilings](ADAPTIVE_HARDWARE_CEILINGS.md), [Data Factory Internals](DATA_FACTORY.md), [Training & Inference](TRAINING_AND_INFERENCE.md), [Corrective Recovery Details](CORRECTIVE_TRAJECTORIES_AND_RECOVERY.md).
 - Archived qualification notes: [Hard Bimanual Tasks](HARD_BIMANUAL_TASKS_AND_QUALIFICATION.md), [Hard3 Source Proof](HARD3_SOURCE_PROOF.md), [Hard3 Measured-Grasp Opt-In](HARD3_MEASURED_GRASP_OPTIN.md), [Generator & Render Comparison](GENERATOR_AND_RENDER_COMPARISON.md), [Legacy N1 Runbooks](GPU_RUNBOOKS_N1.md), [RTX 5090 Qualification Runbook](RTX5090_QUALIFICATION_RUNBOOK.md).
 
-*Simulation only — no physical robot benchmark or public redistribution approval is implied.*
+*Simulation only — no physical robot benchmark is implied.*

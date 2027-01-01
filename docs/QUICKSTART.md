@@ -148,7 +148,7 @@ $SHA = (Get-FileHash $MANIFEST -Algorithm SHA256).Hash.ToLower()
 
 ## Commands for the Other 3 Tasks (`stack`, `sorting`, `box`)
 
-*(Note: Live 10-demo RTX 5090 runs verified `stack` (`5/10` accepted & exported) and `box` (`6/10` accepted & exported); `sorting` `Green R->L` seed-sampler fix is verified on CPU and ready for live GPU rerun. `box` additionally requires `--box-source` / `SO101_BOX_SOURCE` per [Handled Box Source](HANDLED_BOX_SOURCE.md).)*
+*(Note: Live 10-demo RTX 5090 runs verified `stack` (`5/10` accepted & exported, `6,651` frames), `sorting` (`6/10` Stage-1 certified & Stage-2 OVRTX rendered/exported, `11,863` frames), and `box` (`6/10` accepted & exported, `5,058` frames). Data generation/export only — closed-loop learned-policy benchmarks are `handover`-only. `box` additionally requires `--box-source` / `SO101_BOX_SOURCE` per [Handled Box Source](HANDLED_BOX_SOURCE.md).)*
 
 ```bash
 export CPU_PY="${CPU_PY:-$PWD/.venv-cpu/bin/python}"
@@ -165,7 +165,7 @@ export SO101_BOX_SOURCE="${SO101_BOX_SOURCE:-$PWD/assets/local/handled_box_sourc
 ## Install Note: LeRobot v0.7.1 & Hugging Face Auth
 
 - **All 5 supported models** (**Cosmos3-Edge R32**, **Diffusion H32**, **SmolVLA**, **X-VLA**, **ACT Adaptive v2**) train via `lerobot==0.7.1` inside `.venv-train` on the exact same LeRobot v3 export.
-- **`hf auth login`** is only needed temporarily while the 8 review repos remain private (or for gated upstream base models).
+- **All 8 SO-101 Hugging Face repos are public and ungated** — no token or login is required to download them. Run `.venv-train/bin/hf auth login` (Windows: `.venv-train\Scripts\hf.exe auth login`) **only** if downloading gated upstream third-party base models.
 - On Windows 11, verify `check_env.py` in **both** `.venv-cpu` (expects `recommended_video_backend: null`) and `.venv-train` (expects `"torchcodec"` or `"pyav"`).
 
 [← Back to README](../README.md) · [Documentation index](README.md)
