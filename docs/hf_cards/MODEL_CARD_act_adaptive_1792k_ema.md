@@ -44,8 +44,8 @@ pipeline_tag: robotics
 
 | Metric | Passed / Total | Rate | Nominal / Random |
 |---|---:|---:|---:|
-| **`RW+Retreat` (Primary, SIM)** | **20/40** | **50.0%** | `8/20 / 12/20` |
-| `RW Basket` | `20/40` | `50.0%` | `8/20 / 12/20` |
+| **`RW1650` Basket-Placement Success (Primary, SIM)** | **20/40** | **50.0%** | `8/20 / 12/20` |
+| `RW1650+retreat` (Retreat-Inclusive, SIM) | `20/40` | `50.0%` | `8/20 / 12/20` |
 | `strict1050` (Secondary, SIM) | **18/40** | **45.0%** | `7/20 / 11/20` |
 | `strict900` (Crosscheck, SIM) | `17/40` | `42.5%` | `7/20 / 10/20` |
 

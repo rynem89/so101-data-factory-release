@@ -37,8 +37,61 @@ _PYTHON_WORKER_RE = re.compile(r"^pythonw?(?:3(?:\.\d+)?)?\.exe$", re.IGNORECASE
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 
 
+def _strip_win_extended_prefix(raw: str) -> str:
+    """Strip Windows extended-length path prefixes (``\\\\?\\UNC\\`` or ``\\\\?\\``)."""
+    s = raw.strip()
+    if s.startswith("\\\\?\\UNC\\") or s.startswith("\\\\?\\unc\\"):
+        return "\\\\" + s[8:]
+    if s.startswith("\\\\?\\"):
+        return s[4:]
+    return s
+
+
 def _norm_win_path(raw: str) -> str:
-    return str(PureWindowsPath(raw.strip())).rstrip("\\").lower()
+    return str(PureWindowsPath(_strip_win_extended_prefix(raw))).rstrip("\\").lower()
+
+
+def _canonicalize_path(raw: str | None, *, resolve_fn: Callable[[str], str] | None = None) -> str | None:
+    """Resolve symlinks/junctions (stripping ``\\\\?\\``); fall back to cleaned input if non-existent."""
+    if not raw:
+        return None
+    cleaned = _strip_win_extended_prefix(str(raw))
+    if not cleaned:
+        return None
+    if resolve_fn is not None:
+        try:
+            resolved = resolve_fn(cleaned)
+            return _strip_win_extended_prefix(str(resolved)) if resolved else cleaned
+        except (OSError, RuntimeError, ValueError):
+            return cleaned
+    try:
+        return _strip_win_extended_prefix(str(Path(cleaned).resolve(strict=True)))
+    except (OSError, RuntimeError, ValueError):
+        return cleaned
+
+
+def _same_file_safe(
+    path_a: str | None,
+    path_b: str | None,
+    *,
+    samefile_fn: Callable[[str, str], bool] | None = None,
+) -> bool:
+    """Return True if two paths refer to the same filesystem object (junction/symlink safe)."""
+    if not path_a or not path_b:
+        return False
+    a = _strip_win_extended_prefix(str(path_a))
+    b = _strip_win_extended_prefix(str(path_b))
+    if not a or not b:
+        return False
+    if samefile_fn is not None:
+        try:
+            return bool(samefile_fn(a, b))
+        except (OSError, ValueError):
+            return False
+    try:
+        return os.path.samefile(a, b)
+    except (OSError, ValueError):
+        return False
 
 
 def _is_under_win_dir(path_str: str, root_str: str) -> bool:
@@ -47,6 +100,32 @@ def _is_under_win_dir(path_str: str, root_str: str) -> bool:
     p = _norm_win_path(path_str)
     r = _norm_win_path(root_str)
     return p == r or p.startswith(r + "\\")
+
+
+def _is_under_win_dir_canonical(
+    path_str: str,
+    root_str: str,
+    *,
+    resolve_fn: Callable[[str], str] | None = None,
+    samefile_fn: Callable[[str, str], bool] | None = None,
+) -> bool:
+    """Check directory containment across Windows junctions/symlinks and extended-length paths."""
+    if not path_str or not root_str:
+        return False
+    if _is_under_win_dir(path_str, root_str):
+        return True
+    p_can = _canonicalize_path(path_str, resolve_fn=resolve_fn)
+    r_can = _canonicalize_path(root_str, resolve_fn=resolve_fn)
+    if p_can and r_can and _is_under_win_dir(p_can, r_can):
+        return True
+    p_clean = _strip_win_extended_prefix(path_str)
+    r_clean = _strip_win_extended_prefix(root_str)
+    if samefile_fn is not None or (os.path.exists(p_clean) and os.path.exists(r_clean)):
+        cur = Path(p_clean)
+        for cand in (cur, *cur.parents):
+            if _same_file_safe(str(cand), r_clean, samefile_fn=samefile_fn):
+                return True
+    return False
 
 
 def _snapshot_windows_ppid_map_typed() -> dict[int, int]:
@@ -205,6 +284,9 @@ def check_canonical_owner_pid(
     sys_prefix: str | None = None,
     sys_base_prefix: str | None = None,
     sys_executable: str | None = None,
+    sys_base_executable: str | None = None,
+    resolve_path_fn: Callable[[str], str] | None = None,
+    samefile_fn: Callable[[str, str], bool] | None = None,
     in_job_fn: Callable[[], bool | None] | None = None,
 ) -> tuple[bool, dict[str, Any]]:
     """Validate canonical parent ownership, returning ``(ok, diagnostics)``."""
@@ -215,6 +297,8 @@ def check_canonical_owner_pid(
     eff_prefix = sys.prefix if sys_prefix is None else str(sys_prefix)
     eff_base_prefix = sys.base_prefix if sys_base_prefix is None else str(sys_base_prefix)
     eff_exe = sys.executable if sys_executable is None else str(sys_executable)
+    raw_base_exe = getattr(sys, "_base_executable", None) if sys_base_executable is None else sys_base_executable
+    eff_base_exe = str(raw_base_exe) if raw_base_exe else None
 
     raw_owner = eff_env.get(owner_pid_env)
     diag: dict[str, Any] = {
@@ -226,7 +310,10 @@ def check_canonical_owner_pid(
         "mode": None,
         "reason": None,
         "launcher_image": None,
+        "launcher_image_resolved": None,
         "worker_image": None,
+        "worker_image_resolved": None,
+        "sys_base_executable": eff_base_exe,
         "owner_ctime": None,
         "launcher_ctime": None,
         "worker_ctime": None,
@@ -298,17 +385,47 @@ def check_canonical_owner_pid(
         diag["reason"] = "process_image_path_unavailable"
         return False, diag
 
-    launcher_win = PureWindowsPath(launcher_image)
+    launcher_can = _canonicalize_path(launcher_image, resolve_fn=resolve_path_fn)
+    worker_can = _canonicalize_path(worker_image, resolve_fn=resolve_path_fn)
+    diag["launcher_image_resolved"] = launcher_can
+    diag["worker_image_resolved"] = worker_can
+
+    launcher_win = PureWindowsPath(_strip_win_extended_prefix(launcher_image))
     if not _VENV_LAUNCHER_RE.match(launcher_win.name):
         diag["reason"] = "launcher_not_python_or_venv_shim"
         return False, diag
-    if not _is_under_win_dir(str(launcher_win.parent), eff_prefix):
+    launcher_in_prefix = _is_under_win_dir_canonical(
+        str(launcher_win.parent),
+        eff_prefix,
+        resolve_fn=resolve_path_fn,
+        samefile_fn=samefile_fn,
+    ) or _same_file_safe(launcher_image, eff_exe, samefile_fn=samefile_fn)
+    if not launcher_in_prefix:
         diag["reason"] = "launcher_outside_active_venv_prefix"
         return False, diag
 
-    worker_win = PureWindowsPath(worker_image)
-    worker_exe_match = _norm_win_path(worker_image) == _norm_win_path(eff_exe)
-    worker_under_prefix = _is_under_win_dir(worker_image, eff_base_prefix) or _is_under_win_dir(worker_image, eff_prefix)
+    worker_win = PureWindowsPath(_strip_win_extended_prefix(worker_image))
+    exe_can = _canonicalize_path(eff_exe, resolve_fn=resolve_path_fn)
+    base_exe_can = _canonicalize_path(eff_base_exe, resolve_fn=resolve_path_fn)
+    worker_exe_match = any(
+        worker_can is not None and cand_can is not None and _norm_win_path(worker_can) == _norm_win_path(cand_can)
+        for cand_can in (exe_can, base_exe_can)
+    ) or any(
+        _same_file_safe(worker_image, cand, samefile_fn=samefile_fn)
+        for cand in (eff_exe, eff_base_exe)
+        if cand
+    )
+    worker_under_prefix = _is_under_win_dir_canonical(
+        worker_image,
+        eff_base_prefix,
+        resolve_fn=resolve_path_fn,
+        samefile_fn=samefile_fn,
+    ) or _is_under_win_dir_canonical(
+        worker_image,
+        eff_prefix,
+        resolve_fn=resolve_path_fn,
+        samefile_fn=samefile_fn,
+    )
     if not _PYTHON_WORKER_RE.match(worker_win.name) or not (worker_exe_match or worker_under_prefix):
         diag["reason"] = "worker_image_not_python_in_venv_or_base_prefix"
         return False, diag

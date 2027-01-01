@@ -4,7 +4,7 @@
 
 ![ACT Adaptive v2 Architecture](../../assets/media/arch/act_architecture.svg)
 
-**ACT Adaptive v2** (`51,573,644` params) is the **fastest real-time policy** on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`20/40` `RW1650+retreat` (`18/40` `Strict1050`)** at **`21.50 ms` mean / `22.03 ms` p95** (`0.05×` of the `400 ms` `H=8` budget, `~9.1 GiB` VRAM).
+**ACT Adaptive v2** (`51,573,644` params) is the **fastest real-time policy** on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`20/40` `RW1650` Basket-Placement Success (Primary)** / **`20/40` `RW1650+retreat` (Retreat-Inclusive)** / **`18/40` `Strict1050`** at **`21.50 ms` mean / `22.03 ms` p95** (`0.05×` of the `400 ms` `H=8` budget, `~9.1 GiB` VRAM).
 
 - **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
 - **Download & evaluate directly:**
@@ -57,13 +57,35 @@ Replace `--check` with `--execute --explicit-go` when ready to launch on GPU. Di
 
 > **What Breaks If Changed:** Reverting from `bf16_fp32loss` to pure BF16 re-introduces negative KL collapse (`0/40`). Increasing physical batch beyond `24` can starve CPU video decoding without additional workers. Do not enable `temporal_ensemble_coeff` without re-evaluating against the `H=8` baseline.
 
+## Offline Python Reload (Zero Network)
+
+Verified strictly offline in `lerobot==0.7.1` (`HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1` with an empty `TORCH_HOME`): clearing `cfg.pretrained_backbone_weights = None` prevents any `torchvision` ResNet-18 download and loads `234/234` tensors from `model.safetensors` with `max_abs_diff = 0.0` (`ACT_OFFLINE_RELOAD_OK=True`).
+
+```python
+from lerobot.configs import PreTrainedConfig
+from lerobot.policies.act.modeling_act import ACTPolicy
+from lerobot.policies.factory import make_pre_post_processors
+
+ckpt = "checkpoints/act_adaptive_ema"
+cfg = PreTrainedConfig.from_pretrained(ckpt, local_files_only=True)
+cfg.pretrained_backbone_weights = None  # zero-network: weights come directly from model.safetensors
+cfg.device = "cpu"  # or "cuda:0"
+policy = ACTPolicy.from_pretrained(ckpt, config=cfg, local_files_only=True).eval()
+pre, post = make_pre_post_processors(
+    cfg,
+    pretrained_path=ckpt,
+    preprocessor_overrides={"device_processor": {"device": cfg.device}},
+    postprocessor_overrides={"device_processor": {"device": cfg.device}},
+)
+```
+
 ## Measured `locked40` Summary (SIM Only)
 
-**Metric Definitions (SIM Only):** **`RW1650+retreat`** = full task + 3 s home dwell within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
+**Metric Definitions (SIM Only):** **`RW1650` Basket-Placement Success (Primary)** = full pickup, handover, and settled cube in basket within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`RW1650+retreat` (Retreat-Inclusive)** = same basket completion **plus** 3 s resting home dwell. **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
 
-| Checkpoint | `RW1650+retreat` | `Strict1050` | Nom / Rnd (RW) | Exposure | Policy Latency (`mean / p95`) |
-|---|---:|---:|---:|---:|---:|
-| **ACT Adaptive v2 EMA** | **20/40 (50.0%)** | **18/40 (45.0%)** | `8/20 · 12/20` | `1.792M` (`22.5×`) | **`21.50 / 22.03 ms`** (`0.05×` RT) |
-| Legacy ACT 32K (all-BF16) | `0/40 (0.0%)` | `0/40 (0.0%)` | `0/20 · 0/20` | `256K` | — |
+| Checkpoint | **`RW1650` Basket (Primary)** | `RW1650+retreat` (Retreat-Inclusive) | `Strict1050` | Nom / Rnd (RW) | Exposure | Policy Latency (`mean / p95`) |
+|---|---:|---:|---:|---:|---:|---:|
+| **ACT Adaptive v2 EMA** | **20/40 (50.0%)** | `20/40 (50.0%)` | **18/40 (45.0%)** | `8/20 · 12/20` | `1.792M` (`22.5×`) | **`21.50 / 22.03 ms`** (`0.05×` RT) |
+| Legacy ACT 32K (all-BF16) | `0/40 (0.0%)` | `0/40 (0.0%)` | `0/40 (0.0%)` | `0/20 · 0/20` | `256K` | — |
 
 > ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →

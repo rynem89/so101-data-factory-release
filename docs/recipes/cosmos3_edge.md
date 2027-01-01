@@ -59,17 +59,17 @@ For custom factory datasets (`stack`, `sorting`, `box`, or custom `handover`), u
 
 ### B. `32K → 36K` Low-LR Cosine Tail Continuation (produced the `36/40` Basket / `34/40` +Retreat champion)
 
-`scripts/train_cosmos.py --warm-start-ema <064000/pretrained_model_ema> --tail-updates 4000` loads the trained PEFT adapter + action heads via `--policy.path=<warm_start_ema>` (verified against LeRobot v0.7.1 `TrainPipelineConfig.validate()`) and runs through the **exact same patched `worker()`** so all three patches remain active (`drop_n_last_frames=65`, `Cosmos3IdleFrameProcessorStep.min_streak=18`, and runtime prompt override `SHA 5ee9de4a...`):
+`scripts/train_cosmos.py --warm-start-ema <base_out>/lerobot_run/checkpoints/064000/pretrained_model_ema --tail-updates 4000` loads the trained PEFT adapter + action heads via `--policy.path=<warm_start_ema>` (verified against LeRobot v0.7.1 `TrainPipelineConfig.validate()`) and runs through the **exact same patched `worker()`** so all three patches remain active (`drop_n_last_frames=65`, `Cosmos3IdleFrameProcessorStep.min_streak=18`, and runtime prompt override `SHA 5ee9de4a...`):
 
 ```bash
 # 1. Inspect the warm-start tail plan JSON (CPU-only)
 python scripts/train_cosmos.py --data-profile causal12 --dataset "$DATA" --hub-cache "$HUB" \
-  --warm-start-ema outputs/cosmos_base_32k/checkpoints/064000/pretrained_model_ema \
+  --warm-start-ema outputs/cosmos_base_32k/lerobot_run/checkpoints/064000/pretrained_model_ema \
   --tail-updates 4000 --out outputs/cosmos_r32_tail_32k_to_36k --mode plan
 
 # 2. Run CPU preflight and capture its SHA-256 receipt
 python scripts/train_cosmos.py --data-profile causal12 --dataset "$DATA" --hub-cache "$HUB" \
-  --warm-start-ema outputs/cosmos_base_32k/checkpoints/064000/pretrained_model_ema \
+  --warm-start-ema outputs/cosmos_base_32k/lerobot_run/checkpoints/064000/pretrained_model_ema \
   --tail-updates 4000 --out outputs/cosmos_r32_tail_32k_to_36k \
   --mode cpu-preflight --cpu-receipt outputs/cosmos_tail_cpu.json
 export TAIL_CPU_SHA=$(sha256sum outputs/cosmos_tail_cpu.json | cut -d' ' -f1)
@@ -78,12 +78,12 @@ export TAIL_CPU_SHA=$(sha256sum outputs/cosmos_tail_cpu.json | cut -d' ' -f1)
 #    decay=8000, B4x2=8, wd=0.0, PowerEMA 0.1) via patched worker()
 CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python scripts/train_cosmos.py \
   --data-profile causal12 --dataset "$DATA" --hub-cache "$HUB" \
-  --warm-start-ema outputs/cosmos_base_32k/checkpoints/064000/pretrained_model_ema \
+  --warm-start-ema outputs/cosmos_base_32k/lerobot_run/checkpoints/064000/pretrained_model_ema \
   --tail-updates 4000 --out outputs/cosmos_r32_tail_32k_to_36k --mode execute \
   --cpu-receipt outputs/cosmos_tail_cpu.json --cpu-receipt-sha "$TAIL_CPU_SHA" --wall-s 14400 --explicit-go
 ```
 
-> **Live Cosmos Evaluation Gate (`--execute`):** `--check` validates CPU preflight only. Live closed-loop evaluation (`--execute --explicit-go`) via `scripts/eval_cosmos_portable.py` requires an existing **verified CPU preflight / approval receipt** (matching dataset manifest, adapter SHA-256, and owner lock) alongside `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1`.
+> **Live Cosmos Evaluation Gate (`--execute`):** `--check` validates CPU preflight only. Live closed-loop evaluation (`--execute --explicit-go`) via `scripts/eval_cosmos_portable.py` requires **all four receipt flags** (`--qualification`, `--qualification-sha`, `--approval`, `--approval-sha` matching the dataset manifest, adapter SHA-256, and owner lock) alongside `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1`.
 
 ## Prompt & Data Contract (Exact Two-Prompt Architecture)
 

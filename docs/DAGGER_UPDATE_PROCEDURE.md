@@ -13,7 +13,7 @@ Use this procedure whenever a **verified, physically evaluated** ACT `clean100` 
    python3 scripts/verify_dataset.py --dataset-dir <new_dataset>/lerobot_v3_dataset --require-causal-36d
    ```
 5. **Measure standalone `B=1` latency separately** (warmup + timed single-chunk passes) if populating `latency.standalone_b1_chunk_ms`, and attach its receipt SHA-256 (required by `results_schema.py`).
-6. **Keep `environment_domain = "simulation"`** and record both **primary `RW+retreat`** and **secondary `strict1050` / `strict900`**.
+6. **Keep `environment_domain = "simulation"`** and record **primary `RW1650` Basket-Placement Success**, **`RW1650+retreat` (Retreat-Inclusive)**, and **secondary `strict1050` / `strict900`**.
 
 ## Step-by-Step Result Insertion
 1. Confirm the `locked40` evaluation completed with `exit 0`, zero infrastructure aborts, `factory_exact` `N=16`, `H=8`, `flow_seed=0`, and identical safety guards.

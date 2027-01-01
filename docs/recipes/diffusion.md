@@ -4,7 +4,7 @@
 
 ![Diffusion Policy H32 Architecture](../../assets/media/arch/diffusion_architecture.svg)
 
-**Diffusion Policy H32** (`293,052,524` trainable params) is the **real-time smoothness & reliability leader** on `handover` (`Clean100`, `locked40`, simulation only): **`28/40` `RW1650+retreat` (`28/40` `Strict1050`)** at **`56.51 ms` mean / `63.60 ms` p95** (`0.14×` of the `400 ms` `H=8` budget, `5.85 rad/s²` acc, `205.3 rad/s³` jerk).
+**Diffusion Policy H32** (`293,052,524` trainable params) is the **real-time smoothness & reliability leader** on `handover` (`Clean100`, `locked40`, simulation only): **`28/40` `RW1650` Basket-Placement Success (Primary)** / **`28/40` `RW1650+retreat` (Retreat-Inclusive)** / **`28/40` `Strict1050`** at **`56.51 ms` mean / `63.60 ms` p95** (`0.14×` of the `400 ms` `H=8` budget, `5.85 rad/s²` acc, `205.3 rad/s³` jerk).
 
 - **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
 - **Download & evaluate directly:**
@@ -53,15 +53,37 @@ Replace `--check` with `--execute --explicit-go` when ready to launch on GPU. Di
 
 > **What Breaks If Changed:** Fine-tuning on small off-center/corrective shards **drifts the 60 ResNet-18 BatchNorm layers (`180` buffers)**, regressing `dev8` from `6/8` → `3–4/8`. Always freeze BN running stats for small fine-tunes. Keep `flow_seed=0` and the saved normalizer tensors intact during evaluation.
 
+## Offline Python Reload (Zero Network)
+
+Verified strictly offline in `lerobot==0.7.1` (`HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1` with an empty `TORCH_HOME`): clearing `cfg.pretrained_backbone_weights = None` prevents any `torchvision` ResNet-18 download and loads `523/523` tensors from `model.safetensors` with `max_abs_diff = 0.0` (`Diffusion_OFFLINE_RELOAD_OK=True`).
+
+```python
+from lerobot.configs import PreTrainedConfig
+from lerobot.policies.diffusion.modeling_diffusion import DiffusionPolicy
+from lerobot.policies.factory import make_pre_post_processors
+
+ckpt = "checkpoints/diffusion_28k"
+cfg = PreTrainedConfig.from_pretrained(ckpt, local_files_only=True)
+cfg.pretrained_backbone_weights = None  # zero-network: weights come directly from model.safetensors
+cfg.device = "cpu"  # or "cuda:0"
+policy = DiffusionPolicy.from_pretrained(ckpt, config=cfg, local_files_only=True).eval()
+pre, post = make_pre_post_processors(
+    cfg,
+    pretrained_path=ckpt,
+    preprocessor_overrides={"device_processor": {"device": cfg.device}},
+    postprocessor_overrides={"device_processor": {"device": cfg.device}},
+)
+```
+
 ## Measured `locked40` Progression (SIM Only)
 
-**Metric Definitions (SIM Only):** **`RW1650+retreat`** = full task + 3 s home dwell within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
+**Metric Definitions (SIM Only):** **`RW1650` Basket-Placement Success (Primary)** = full pickup, handover, and settled cube in basket within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`RW1650+retreat` (Retreat-Inclusive)** = same basket completion **plus** 3 s resting home dwell. **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
 
-| Checkpoint | `RW1650+retreat` | `Strict1050` | Nom / Rnd (RW) | `Strict900` |
-|---|---:|---:|---:|---:|
-| **Diffusion 28K EMA (best)** | **28/40 (70.0%)** | **28/40 (70.0%)** | `17/20 · 11/20` | `25/40` |
-| Diffusion 32K EMA | `27/40 (67.5%)` | `25/40 (62.5%)` | `15/20 · 12/20` | `22/40` |
-| Diffusion 16K EMA | `26/40 (65.0%)` | `25/40 (62.5%)` | `16/20 · 10/20` | `21/40` |
-| Diffusion 12.5K EMA | `24/40 (60.0%)` | `21/40 (52.5%)` | `14/20 · 10/20` | `19/40` |
+| Checkpoint | **`RW1650` Basket (Primary)** | `RW1650+retreat` (Retreat-Inclusive) | `Strict1050` | Nom / Rnd (RW) | `Strict900` |
+|---|---:|---:|---:|---:|---:|
+| **Diffusion 28K EMA (best)** | **28/40 (70.0%)** | `28/40 (70.0%)` | **28/40 (70.0%)** | `17/20 · 11/20` | `25/40` |
+| Diffusion 32K EMA | `27/40 (67.5%)` | `27/40 (67.5%)` | `25/40 (62.5%)` | `15/20 · 12/20` | `22/40` |
+| Diffusion 16K EMA | `26/40 (65.0%)` | `26/40 (65.0%)` | `25/40 (62.5%)` | `16/20 · 10/20` | `21/40` |
+| Diffusion 12.5K EMA | `24/40 (60.0%)` | `24/40 (60.0%)` | `21/40 (52.5%)` | `14/20 · 10/20` | `19/40` |
 
 > ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →

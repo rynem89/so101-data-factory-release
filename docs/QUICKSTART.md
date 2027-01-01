@@ -72,8 +72,9 @@ CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/factory.py export --task handover --fo
 "$CPU_PY" scripts/factory.py evaluate --task handover --model act --split dev4 \
   --python "$SIM_PY" --lerobot-python "$TRAIN_PY" --asset-root "$SO101_ASSET_ROOT" \
   --checkpoint outputs/act_handover_10 --record-videos failed --out outputs/eval_act_dev4 --check
-# Note: locked40 ACT eval also requires --act-selection, --act-evidence-root, --act-selection-sha256 (or --diagnostic).
-# SmolVLA & X-VLA closed-loop evaluation use standalone LeRobot/serve_* recipes (docs/recipes/{smolvla,xvla}.md).
+# Note: locked40 ACT eval also requires --selection, --evidence-root, --selection-sha (or --diagnostic);
+#       underlying eval_closed_loop.py names them --act-selection, --act-evidence-root, --act-selection-sha256, --unselected-diagnostic.
+# SmolVLA and X-VLA closed-loop evaluation are standalone LeRobot policy-server recipes (not wired into built-in factory.py evaluate / eval_closed_loop.py).
 
 # 7. Inspect results, 40-seed chips, recipe cards & videos in Eval Studio v3.1 (CPU-only, zero Node.js)
 CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/factory.py studio --runs-dir outputs/eval_act_dev4 --videos-dir outputs/eval_act_dev4/videos --host 127.0.0.1 --port 8420

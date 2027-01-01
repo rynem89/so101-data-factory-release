@@ -118,9 +118,9 @@ def load_and_validate_all_results(results_dir: str | Path | None = None) -> dict
 
 
 def render_headline_markdown_table(records: list[Mapping[str, Any]]) -> str:
-    """Render concise Markdown headline table (RW+retreat primary, strict secondary, SIMULATION)."""
+    """Render concise Markdown headline table (RW1650 Basket primary, RW1650+retreat secondary, strict tertiary, SIMULATION)."""
     lines = [
-        "| Policy / Checkpoint | Status | RW+Retreat (Primary, SIM) | RW Basket (SIM) | Strict1050 (Secondary) | Strict900 | Nom / Rnd (RW+R) | Torque Guards | Distractor |",
+        "| Policy / Checkpoint | Status | RW1650 Basket (Primary, SIM) | RW1650+retreat (Retreat-Inclusive) | Strict1050 (Secondary) | Strict900 | Nom / Rnd (RW+R) | Torque Guards | Distractor |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for rec in records:
@@ -133,8 +133,8 @@ def render_headline_markdown_table(records: list[Mapping[str, Any]]) -> str:
                 s9 = row["strict900"]
                 fails = row["rw_failures"]
                 lines.append(
-                    f"| {name} | Verified | **{rwr['passed']}/40 ({100.0*rwr['passed']/40:.1f}%)** | "
-                    f"{rwb['passed']}/40 | {s10['passed']}/40 ({100.0*s10['passed']/40:.1f}%) | "
+                    f"| {name} | Verified | **{rwb['passed']}/40 ({100.0*rwb['passed']/40:.1f}%)** | "
+                    f"{rwr['passed']}/40 ({100.0*rwr['passed']/40:.1f}%) | {s10['passed']}/40 ({100.0*s10['passed']/40:.1f}%) | "
                     f"{s9['passed']}/40 | {rwr['nominal']}/20 / {rwr['random']}/20 | "
                     f"{fails['torque_guard']} | {fails['distractor_contact']} |"
                 )

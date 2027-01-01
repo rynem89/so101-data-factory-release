@@ -29,10 +29,14 @@ Open **`http://127.0.0.1:8420`** in your browser. Zero GPU required (`CUDA_VISIB
 ## Recording Per-Seed Videos During Evaluation (`--record-videos`)
 
 ```bash
-# Save MP4s ONLY for failing seeds into outputs/eval_run/videos/seed_<id>.mp4
-python scripts/factory.py evaluate --task handover --model act --split locked40 \
+# Quick dev4 check saving MP4s ONLY for failing seeds into outputs/eval_run/videos/seed_<id>.mp4
+python scripts/factory.py evaluate --task handover --model act --split dev4 \
   --checkpoint /path/to/ema_ckpt --lerobot-python "$TRAIN_PY" \
   --record-videos failed --out outputs/eval_run --check
+
+# Official ACT locked40 evaluation additionally requires:
+#   --selection <sel.json> --evidence-root <ev_dir> --selection-sha <sha256>
+# (or pass --diagnostic for non-official diagnostic locked40 runs).
 ```
 
 Supported modes: `none` (default, fastest), `failed`, `passed`, `all`. Every evaluation writes `eval_studio_record.json` (containing `per_seed`, saved video paths, policy latency, smoothness, and extracted `training_recipe` metadata) directly loadable by Eval Studio v3.1.

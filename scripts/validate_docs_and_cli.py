@@ -373,6 +373,10 @@ def check_live_hf_pins(root: Path) -> list[str]:
                 h12 = m.group(1)
                 if h12 not in all_live_12:
                     issues.append(f"{rel}:{idx} stale 12-char HF SHA {h12} | {ln.strip()[:120]}")
+            for m in re.finditer(r"so101-newton-[a-z0-9-]+@([0-9a-f]{12,40})", ln):
+                h = m.group(1)
+                if (len(h) == 40 and h not in all_live_full) or (len(h) != 40 and h[:12] not in all_live_12):
+                    issues.append(f"{rel}:{idx} stale @HF SHA {h} | {ln.strip()[:120]}")
     return issues
 
 

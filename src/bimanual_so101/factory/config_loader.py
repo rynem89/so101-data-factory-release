@@ -15,10 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from bimanual_so101.core.task_contract import ENV_PROFILE_HYBRID_LEGACY_OVERHEAD
-from bimanual_so101.sim.task_scene_builders import (
-    build_task_native_scene_cfg,
-    validate_camera_customization,
-)
+from bimanual_so101.sim.task_scene_builders import validate_camera_customization
 
 from .contracts import (
     canonical_so101_embodiment,
@@ -348,6 +345,8 @@ def evaluate_factory_config(
                 }
             else:
                 try:
+                    from bimanual_so101.sim.task_scene_builders import build_task_native_scene_cfg
+
                     ns = build_task_native_scene_cfg(
                         task.task_id,
                         physics_backend=physics,

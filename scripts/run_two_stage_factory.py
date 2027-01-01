@@ -768,6 +768,7 @@ def main(argv: list[str] | None = None) -> int:
             digest_scene_ov = dict(eff_overrides)
 
     native_scene_validated: dict[str, Any] | None = None
+    missing_sim_exc: ModuleNotFoundError | None = None
     if (
         args.task != "cube_handover_v1"
         or args.overview_camera_preset is not None
@@ -776,46 +777,87 @@ def main(argv: list[str] | None = None) -> int:
         or args.arm_layout != "tabletop_parallel_v1"
         or args.home_pose != "folded_home_v1"
     ):
-        from bimanual_so101.sim.task_scene_builders import build_task_native_scene_cfg
+        from bimanual_so101.sim.task_scene_builders import (
+            build_task_native_scene_cfg,
+            validate_camera_customization,
+        )
 
-        with contextlib.redirect_stdout(sys.stderr):
-            ns_chk = build_task_native_scene_cfg(
-                args.task,
-                physics_backend="ov_physx",
-                renderer_variant=args.renderer_variant,
-                motor_profile_name="ov_physx_fallback",
-                num_envs=max(1, int(args.num_cert_envs)),
-                enable_cameras=True,
-                enable_contacts=True,
-                environment_profile=args.environment_profile,
-                arm_layout_preset=args.arm_layout,
-                home_pose_preset=args.home_pose,
-                resolution_hw=res_hw,
-                overview_camera_preset=args.overview_camera_preset,
-                custom_camera_poses=eff_custom_cams or None,
-                scene_overrides=eff_overrides or None,
-                robot_usd_path=robot_usd if robot_usd.is_file() else None,
-            )
-        ov_cam_obj = getattr(ns_chk.scene, "overview", None)
-        native_scene_validated = {
-            "validated": True,
-            "scene_cls": type(ns_chk.scene).__name__,
-            "dynamic_prims": list(getattr(ns_chk, "dynamic_prims", ())),
-            "static_prims": list(getattr(ns_chk, "static_prims", ())),
-            "contact_binding_count": len(getattr(ns_chk, "contact_bindings", ())),
-            "canonical_qualified": bool(getattr(ns_chk, "canonical_qualified", False)),
-            "custom_camera_poses": eff_custom_cams,
-            "overview_pos_m": (
-                [float(v) for v in ov_cam_obj.offset.pos]
-                if (ov_cam_obj is not None and getattr(ov_cam_obj, "offset", None) is not None)
-                else None
-            ),
-            "overview_focal_length_mm": (
-                float(ov_cam_obj.spawn.focal_length)
-                if (ov_cam_obj is not None and getattr(ov_cam_obj, "spawn", None) is not None)
-                else None
-            ),
-        }
+        # Always validate camera customization on pure CPU first so invalid inputs fail closed.
+        validate_camera_customization(
+            resolution_hw=res_hw,
+            overview_camera_preset=args.overview_camera_preset,
+            custom_camera_poses=eff_custom_cams or None,
+        )
+
+        _sim_dep_roots = frozenset(
+            {
+                "isaaclab",
+                "isaaclab_isaacsim",
+                "isaaclab_newton",
+                "isaaclab_ov",
+                "isaaclab_tasks",
+                "isaacsim",
+                "omni",
+                "pxr",
+                "ovphysx",
+                "ovrtx",
+                "warp",
+                "newton",
+                "torch",
+            }
+        )
+        try:
+            with contextlib.redirect_stdout(sys.stderr):
+                ns_chk = build_task_native_scene_cfg(
+                    args.task,
+                    physics_backend="ov_physx",
+                    renderer_variant=args.renderer_variant,
+                    motor_profile_name="ov_physx_fallback",
+                    num_envs=max(1, int(args.num_cert_envs)),
+                    enable_cameras=True,
+                    enable_contacts=True,
+                    environment_profile=args.environment_profile,
+                    arm_layout_preset=args.arm_layout,
+                    home_pose_preset=args.home_pose,
+                    resolution_hw=res_hw,
+                    overview_camera_preset=args.overview_camera_preset,
+                    custom_camera_poses=eff_custom_cams or None,
+                    scene_overrides=eff_overrides or None,
+                    robot_usd_path=robot_usd if robot_usd.is_file() else None,
+                )
+        except ModuleNotFoundError as exc:
+            miss_root = (getattr(exc, "name", "") or "").split(".", 1)[0]
+            if miss_root not in _sim_dep_roots:
+                raise
+            missing_sim_exc = exc
+            native_scene_validated = {
+                "validated": False,
+                "skipped_missing_sim_deps": True,
+                "missing_module": getattr(exc, "name", None),
+                "canonical_qualified": False,
+                "custom_camera_poses": eff_custom_cams,
+            }
+        else:
+            ov_cam_obj = getattr(ns_chk.scene, "overview", None)
+            native_scene_validated = {
+                "validated": True,
+                "scene_cls": type(ns_chk.scene).__name__,
+                "dynamic_prims": list(getattr(ns_chk, "dynamic_prims", ())),
+                "static_prims": list(getattr(ns_chk, "static_prims", ())),
+                "contact_binding_count": len(getattr(ns_chk, "contact_bindings", ())),
+                "canonical_qualified": bool(getattr(ns_chk, "canonical_qualified", False)),
+                "custom_camera_poses": eff_custom_cams,
+                "overview_pos_m": (
+                    [float(v) for v in ov_cam_obj.offset.pos]
+                    if (ov_cam_obj is not None and getattr(ov_cam_obj, "offset", None) is not None)
+                    else None
+                ),
+                "overview_focal_length_mm": (
+                    float(ov_cam_obj.spawn.focal_length)
+                    if (ov_cam_obj is not None and getattr(ov_cam_obj, "spawn", None) is not None)
+                    else None
+                ),
+            }
 
     if bundle_preview is not None:
         target_summary: dict[str, Any] = {
@@ -1065,6 +1107,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.task != "cube_handover_v1" and args.mode in ("stage1_only", "full") and bundle_preview is None and args.task not in ("cooperative_stack_bimanual_v1", "multicolor_cube_sort_v1"):
         raise SystemExit(
             f"Live Stage 1 for non-handover task {args.task!r} requires --plan-bundle-dir from so101_factory.py plan."
+        )
+    if missing_sim_exc is not None:
+        raise SystemExit(
+            f"Live GPU execution requires simulator dependency {missing_sim_exc.name!r}: {missing_sim_exc}"
         )
 
     enforce_live_gpu_guards(

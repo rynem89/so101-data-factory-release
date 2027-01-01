@@ -521,29 +521,80 @@ def _cmd_stage1_bridge(args: argparse.Namespace) -> int:
                     f"Bridge env-count mismatch: profile {eff_profile_id!r} has num_render_envs={profile.num_render_envs} "
                     f"!= bundle JobSpec num_render_envs={js['num_render_envs']}"
                 )
-        from bimanual_so101.sim.task_scene_builders import build_task_native_scene_cfg
+        from bimanual_so101.sim.task_scene_builders import (
+            build_task_native_scene_cfg,
+            validate_camera_customization,
+        )
 
         eff_ov = dict(bridge.get("applied_overrides") or {})
         eff_res_hw = (int(js["resolution_hw"][0]), int(js["resolution_hw"][1]))
         eff_custom_cams = normalize_custom_camera_poses(js.get("custom_camera_poses"))
-        with contextlib.redirect_stdout(sys.stderr):
-            ns = build_task_native_scene_cfg(
-                str(bridge["task_id"]),
-                physics_backend="ov_physx",
-                renderer_variant="none",
-                motor_profile_name="ov_physx_fallback",
-                num_envs=max(1, int(js["num_cert_envs"])),
-                enable_cameras=False,
-                enable_contacts=True,
-                environment_profile=str(js["environment_profile"]),
-                arm_layout_preset=args.arm_layout,
-                home_pose_preset=args.home_pose,
-                resolution_hw=eff_res_hw,
-                overview_camera_preset=js.get("overview_camera_preset"),
-                custom_camera_poses=eff_custom_cams or None,
-                scene_overrides=eff_ov or None,
-                robot_usd_path=args.robot_usd_path,
+        # Always validate camera customization on pure CPU first so invalid inputs refuse cleanly.
+        validate_camera_customization(
+            resolution_hw=eff_res_hw,
+            overview_camera_preset=js.get("overview_camera_preset"),
+            custom_camera_poses=eff_custom_cams or None,
+        )
+        _sim_dep_roots = frozenset(
+            {
+                "isaaclab",
+                "isaaclab_isaacsim",
+                "isaaclab_newton",
+                "isaaclab_ov",
+                "isaaclab_tasks",
+                "isaacsim",
+                "omni",
+                "pxr",
+                "ovphysx",
+                "ovrtx",
+                "warp",
+                "newton",
+                "torch",
+            }
+        )
+        try:
+            with contextlib.redirect_stdout(sys.stderr):
+                ns = build_task_native_scene_cfg(
+                    str(bridge["task_id"]),
+                    physics_backend="ov_physx",
+                    renderer_variant="none",
+                    motor_profile_name="ov_physx_fallback",
+                    num_envs=max(1, int(js["num_cert_envs"])),
+                    enable_cameras=False,
+                    enable_contacts=True,
+                    environment_profile=str(js["environment_profile"]),
+                    arm_layout_preset=args.arm_layout,
+                    home_pose_preset=args.home_pose,
+                    resolution_hw=eff_res_hw,
+                    overview_camera_preset=js.get("overview_camera_preset"),
+                    custom_camera_poses=eff_custom_cams or None,
+                    scene_overrides=eff_ov or None,
+                    robot_usd_path=args.robot_usd_path,
+                )
+        except ModuleNotFoundError as exc:
+            miss_root = (getattr(exc, "name", "") or "").split(".", 1)[0]
+            if miss_root not in _sim_dep_roots:
+                raise
+            canonical_qualified = bool(
+                str(bridge["task_id"]) == "cube_handover_v1"
+                and str(js["environment_profile"]) == ENV_PROFILE_HYBRID_LEGACY_OVERHEAD
+                and args.arm_layout == "tabletop_parallel_v1"
+                and args.home_pose == "folded_home_v1"
+                and eff_res_hw == (480, 480)
+                and js.get("overview_camera_preset") is None
+                and not eff_custom_cams
+                and not eff_ov
             )
+            native_scene_cls: str | None = None
+            contact_binding_count: int | None = None
+            native_scene_checked = False
+            native_scene_skipped_reason: str | None = f"missing_sim_deps:{exc.name}"
+        else:
+            canonical_qualified = bool(ns.canonical_qualified)
+            native_scene_cls = type(ns.scene).__name__
+            contact_binding_count = len(getattr(ns, "contact_bindings", ()))
+            native_scene_checked = True
+            native_scene_skipped_reason = None
     except (FileNotFoundError, KeyError, ValueError, RuntimeError, OSError) as exc:
         payload = {
             "ok": False,
@@ -607,7 +658,7 @@ def _cmd_stage1_bridge(args: argparse.Namespace) -> int:
         live_dispatch_ready = False
     needs_unq = (
         task_id != "cube_handover_v1"
-        or not bool(ns.canonical_qualified)
+        or not canonical_qualified
         or profile.max_custom_envs is not None
         or profile.qualification.status == "unqualified"
         or eff_res_hw != (480, 480)
@@ -646,9 +697,11 @@ def _cmd_stage1_bridge(args: argparse.Namespace) -> int:
         "effective_scene_digest": str(js["effective_scene_digest"]),
         "overview_camera_preset": js.get("overview_camera_preset"),
         "custom_camera_poses": eff_custom_cams,
-        "canonical_qualified": bool(ns.canonical_qualified),
-        "native_scene_cls": type(ns.scene).__name__,
-        "contact_binding_count": len(getattr(ns, "contact_bindings", ())),
+        "canonical_qualified": canonical_qualified,
+        "native_scene_checked": native_scene_checked,
+        "native_scene_skipped_reason": native_scene_skipped_reason,
+        "native_scene_cls": native_scene_cls,
+        "contact_binding_count": contact_binding_count,
         "dual_asset_verified": dual_verified,
         "dual_asset_flags_status": dual_flags_status,
         "dual_asset_contract_digest": dual_contract_digest,

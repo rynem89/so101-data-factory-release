@@ -615,7 +615,7 @@
             "Reverting drop_n_last_frames=65 to 16 re-introduces idle parked frames",
             "Omitting saved processor stats or altering the task prompt breaks inference"
           ],
-          "train_cmd": "python scripts/train_cosmos.py --dataset $DATA --hub-cache $HUB --warm-start-ema outputs/cosmos_base_32k/checkpoints/064000/pretrained_model_ema --tail-updates 4000 --data-profile causal12 --out outputs/cosmos_r32_tail_32k_to_36k --mode plan",
+          "train_cmd": "python scripts/train_cosmos.py --dataset $DATA --hub-cache $HUB --warm-start-ema outputs/cosmos_base_32k/lerobot_run/checkpoints/064000/pretrained_model_ema --tail-updates 4000 --data-profile causal12 --out outputs/cosmos_r32_tail_32k_to_36k --mode plan",
           "eval_cmd": "python scripts/factory.py evaluate --task handover --model cosmos --split locked40 --checkpoint $CKPT --dataset $DATA --hub-cache $HUB --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_cosmos_36k --check",
           "recipe_doc": "docs/recipes/cosmos3_edge.md",
           "hf_repo": "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",

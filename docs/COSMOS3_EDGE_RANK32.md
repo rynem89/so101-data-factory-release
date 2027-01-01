@@ -80,11 +80,13 @@ python scripts/train_cosmos.py --data-profile causal12 --dataset "$DATA" --hub-c
 
 After reviewing the CPU receipt, launch live with `CUDA_VISIBLE_DEVICES=0`, `--mode execute --cpu-receipt "$CPU_RECEIPT" --cpu-receipt-sha "$CPU_SHA" --wall-s 28800 --explicit-go`.
 
-For the **`32K → 36K` low-LR cosine tail**, pass `--warm-start-ema <064000/pretrained_model_ema> --tail-updates 4000 --mode plan` to `scripts/train_cosmos.py` to generate the exact `lerobot-train` `native_argv` (`peak_lr=5e-5 → 2.5e-6`, `warmup=200`, `decay=8000`, `wd=0.0`, `PowerEMA 0.1`). Both dataset (`meta/tasks.parquet`) and runtime prompt override (`SHA 5ee9de4a...`) explicitly request returning arms home — see [docs/recipes/cosmos3_edge.md](recipes/cosmos3_edge.md#prompt--data-contract-exact-two-prompt-architecture).
+For the **`32K → 36K` low-LR cosine tail**, pass `--warm-start-ema <base_out>/lerobot_run/checkpoints/064000/pretrained_model_ema --tail-updates 4000 --mode plan` to `scripts/train_cosmos.py` to generate the exact `lerobot-train` `native_argv` (`peak_lr=5e-5 → 2.5e-6`, `warmup=200`, `decay=8000`, `wd=0.0`, `PowerEMA 0.1`). Both dataset (`meta/tasks.parquet`) and runtime prompt override (`SHA 5ee9de4a...`) explicitly request returning arms home — see [docs/recipes/cosmos3_edge.md](recipes/cosmos3_edge.md#prompt--data-contract-exact-two-prompt-architecture).
 
 ## 5. Evaluation & Exact Reference Pins
 
 ```bash
+# CPU preflight check (live --execute --explicit-go additionally requires
+# --qualification, --qualification-sha, --approval, and --approval-sha)
 python scripts/factory.py evaluate --task handover --model cosmos --split locked40 \
   --python "$SIM_PY" --lerobot-python "$TRAIN_PY" \
   --checkpoint /path/to/ema_bundle --dataset /path/to/clean100 \

@@ -49,12 +49,12 @@ Simulation task-success summary: [results/diffusion_clean100_verified.json](../r
 
 **Strict vs relaxed (SIM):** strict1050 requires the full pickup→handover→clean basket placement→both-arms-home task (3 s each of verified lift/handover support), including 3 s resting-at-home dwell, within 52.5 s; monitored in-jaw slip >5 mm or >10° fails strict. Strict900 uses the same criteria by 45 s. Relaxed **RW+retreat** allows the same task up to 82.5 s with logged slip (not an automatic failure) but still requires clean 0.5 s basket settle, 3 s simultaneous resting cube + both arms home, and all physical safeguards. RW Basket is a separate full basket pass without mandatory retreat. Same closed-loop rollout, strict frozen while RW can continue safely; no hardware claim.
 
-| Checkpoint | RW+Retreat (Nom / Rnd) | RW Basket | Strict1050 (Nom / Rnd) | Strict900 (Nom / Rnd) | Receipt SHA-256 (prefix) |
+| Checkpoint | **`RW1650` Basket (Primary)** | `RW1650+retreat` (Nom / Rnd) | Strict1050 (Nom / Rnd) | Strict900 (Nom / Rnd) | Receipt SHA-256 (prefix) |
 | --- | ---: | ---: | ---: | ---: | --- |
-| **28K EMA (`retry1`)** | **28/40** (17/11) | 28/40 | **28/40** (17/11) | **25/40** (15/10) | `825f96b8c99d2b4f` |
-| **32K EMA** | **27/40** (15/12) | 27/40 | 25/40 (15/10) | 22/40 (15/7) | `4b5bddcb9e1e463b` |
-| **16K EMA** | **26/40** (16/10) | 26/40 | 25/40 (15/10) | 21/40 (12/9) | `f62fbbc8d668c86e` |
-| **12.5K EMA** | **24/40** (14/10) | 24/40 | 21/40 (11/10) | 19/40 (9/10) | `444ec262671ec44b` |
+| **28K EMA (`retry1`)** | **28/40** | 28/40 (17/11) | **28/40** (17/11) | **25/40** (15/10) | `825f96b8c99d2b4f` |
+| **32K EMA** | **27/40** | 27/40 (15/12) | 25/40 (15/10) | 22/40 (15/7) | `4b5bddcb9e1e463b` |
+| **16K EMA** | **26/40** | 26/40 (16/10) | 25/40 (15/10) | 21/40 (12/9) | `f62fbbc8d668c86e` |
+| **12.5K EMA** | **24/40** | 24/40 (14/10) | 21/40 (11/10) | 19/40 (9/10) | `444ec262671ec44b` |
 
 
 ### Paired `strict1050` Transitions
@@ -90,8 +90,8 @@ Simulation task-success summary: [docs/reference_evidence/act_adaptive_1792k_loc
 
 | Metric | Passed / Total | Rate | Nominal / Random | Stages / Failures |
 |---|---:|---:|---:|---|
-| **`RW+Retreat` (Primary, SIM)** | **20/40** | **50.0%** | 8/20 / 12/20 | Stages: pickup `25`, lift `25`, handover `21`, basket_settled `20`, retreat_bonus `20`. Failures (`20`): `12` timeout (`9/3`), `6` torque_guard (`2/4`), `1` distractor_contact (seed `5010`, `0` proven distractor closure), `1` forbidden_contact (`left/gripper:cube`, rand). |
-| **`RW Basket`** | **20/40** | **50.0%** | 8/20 / 12/20 | Same basket settle subset. |
+| **`RW1650` Basket-Placement Success (Primary, SIM)** | **20/40** | **50.0%** | 8/20 / 12/20 | Stages: pickup `25`, lift `25`, handover `21`, basket_settled `20`, retreat_bonus `20`. |
+| **`RW1650+retreat` (Retreat-Inclusive, SIM)** | **20/40** | **50.0%** | 8/20 / 12/20 | Failures (`20`): `12` timeout (`9/3`), `6` torque_guard (`2/4`), `1` distractor_contact (seed `5010`, `0` proven distractor closure), `1` forbidden_contact (`left/gripper:cube`, rand). |
 | **`strict1050` (Secondary, SIM)** | **18/40** | **45.0%** | 7/20 / 11/20 | Stages: pickup `24`, lift `24`, handover `19`, placement `18`. Failures (`22`): `15` timeout (`10/5`), `4` stable_grasp_slip (`2/2`), `1` distractor_contact (seed `5010`), `1` forbidden_contact (`left/gripper:cube`, rand), `1` torque_guard. |
 | **`strict900` (Crosscheck, SIM)** | **17/40** | **42.5%** | 7/20 / 10/20 | Completed by step 900. |
 
@@ -133,6 +133,8 @@ The built-in `locked40` flagship runner (`scripts/eval_closed_loop.py` and `scri
 `scripts/eval_cosmos_portable.py` now supports `--split dev4`, `--split dev8`, and `--split locked40` (`20` nominal `5000..5019` + `20` randomized `5100..5119`, `wall_s=3600`):
 
 ```bash
+# CPU preflight check (live --execute --explicit-go additionally requires
+# --qualification, --qualification-sha, --approval, and --approval-sha)
 python scripts/factory.py evaluate --task handover --model cosmos --split locked40 \
   --python "$SIM_PY" --lerobot-python "$TRAIN_PY" \
   --checkpoint /path/to/ema_bundle --dataset /path/to/clean100 \
@@ -177,10 +179,10 @@ Measured across shared `locked40` seeds (`5001, 5002, 5100, 5101`) at `20 Hz` co
 | **Corrective80 Dataset** (80 scripted recovery demos, separate) | [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) | [Corrective Docs](CORRECTIVE_DEMONSTRATIONS.md) | Handover-only recovery research (`4dcc56cd3afa`) |
 | **Assets Pack** (`portable_dual_assets` + `box` source) | [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) | [Assets & Licenses](ASSETS_AND_LICENSES.md) | Pinned USD/box bundle (`9c4c6cc3deed`) |
 | **Cosmos3-Edge R32 `36K` EMA** (`34/40` RW+retreat, `36/40` basket, `32/40` Strict1050) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](recipes/cosmos3_edge.md) | Adapter only (`420e4146671a`) |
-| **Diffusion H32 EMA** (`28/40` RW, `28/40` Strict1050) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](hf_cards/MODEL_CARD_diffusion_28k_ema.md) | Frozen 28K EMA (`25613a765b6e`) |
+| **Diffusion H32 EMA** (`28/40` RW, `28/40` Strict1050) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](hf_cards/MODEL_CARD_diffusion_28k_ema.md) | Frozen 28K EMA (`6f29ace822e8`) |
 | **SmolVLA 32K EMA** (`26/40` RW, `25/40` Strict1050) | [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) | [SmolVLA Recipe](recipes/smolvla.md) | Frozen 32K PowerEMA (`3209b1335695`) |
 | **X-VLA v5 12K PowerEMA** (`24/40` RW, `24/40` Strict1050) | [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) | [X-VLA Recipe](recipes/xvla.md) | Frozen 12K PowerEMA + 2 videos (`304d6e273d10`) |
-| **ACT Adaptive v2 EMA** (`20/40` RW, `18/40` Strict1050) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) | Frozen 1.792M EMA (`84c71d7d6ad6`) |
+| **ACT Adaptive v2 EMA** (`20/40` RW, `18/40` Strict1050) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) | Frozen 1.792M EMA (`152511908e68`) |
 
 *Verify publication visibility and immutable revisions on Hugging Face before automated download.*
 

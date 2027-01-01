@@ -91,9 +91,18 @@ python scripts/factory.py train --task box      --model cosmos    --data-profile
 Evaluate frozen checkpoints closed-loop on `handover` (`dev4`, `dev8`, or `locked40` = 20 nominal + 20 randomized):
 
 ```bash
+# Diffusion locked40 (works directly with --checkpoint)
 python scripts/factory.py evaluate --task handover --model diffusion --split locked40 \
   --python "$SIM_PY" --lerobot-python "$TRAIN_PY" --checkpoint "$CKPT" --out outputs/eval_diff --check
 
+# ACT locked40 requires --selection, --evidence-root, and --selection-sha (or --diagnostic)
+python scripts/factory.py evaluate --task handover --model act --split locked40 \
+  --python "$SIM_PY" --lerobot-python "$TRAIN_PY" --checkpoint "$CKPT" \
+  --selection "$SEL_JSON" --evidence-root "$EV_DIR" --selection-sha "$SEL_SHA" \
+  --out outputs/eval_act --check
+
+# Cosmos locked40: --check runs CPU plan; live --execute --explicit-go additionally requires
+# --qualification, --qualification-sha, --approval, and --approval-sha
 python scripts/factory.py evaluate --task handover --model cosmos --split locked40 \
   --python "$SIM_PY" --lerobot-python "$TRAIN_PY" --checkpoint "$BUNDLE" \
   --dataset "$CLEAN100" --hub-cache "$HUB" --out outputs/eval_cosmos --check

@@ -4,7 +4,7 @@
 
 ![X-VLA Architecture](../../assets/media/arch/xvla_architecture.svg)
 
-**X-VLA v5 12K PowerEMA** (`lerobot/xvla-base`, 880M soft-prompted Vision-Language-Action Transformer, `action_mode="auto"`, `12 → 20 → 12`) is the verified X-VLA champion on `handover` (`Clean100`, `locked40`, simulation only): **`24/40` (60.0%) `RW1650+retreat`** (`11/20` nom, `13/20` rand) and **`24/40` (60.0%) `Strict1050`** (`11/20` nom, `13/20` rand) at **`57.78 ms` mean / `57.74 ms` p50** (`0.14×` of `400 ms` `H=8` budget) on **`192K` draws (`2.33×` passes)**.
+**X-VLA v5 12K PowerEMA** (`lerobot/xvla-base`, 880M soft-prompted Vision-Language-Action Transformer, `action_mode="auto"`, `12 → 20 → 12`) is the verified X-VLA champion on `handover` (`Clean100`, `locked40`, simulation only): **`24/40` (60.0%) `RW1650` Basket-Placement Success (Primary)** / **`24/40` (60.0%) `RW1650+retreat` (Retreat-Inclusive)** (`11/20` nom, `13/20` rand) and **`24/40` (60.0%) `Strict1050`** (`11/20` nom, `13/20` rand) at **`57.78 ms` mean / `57.74 ms` p50** (`0.14×` of `400 ms` `H=8` budget) on **`192K` draws (`2.33×` passes)**.
 
 - **Base model:** [`lerobot/xvla-base`](https://huggingface.co/lerobot/xvla-base) + pinned BART tokenizer
 - **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) (`304d6e273d10249c47a8f150075951a9b49ee577`)
@@ -25,7 +25,9 @@
 ```bash
 # hf auth login only needed while repos remain private during review
 hf download rynem8/so101-newton-xvla-clean100-ema --local-dir checkpoints/xvla_v5_12k_ema
-# Note: X-VLA uses the standalone LeRobot/serve_xvla evaluator (not built-in factory.py evaluate).
+# Note: X-VLA closed-loop evaluation is a standalone LeRobot policy-server recipe
+# (not wired into built-in scripts/factory.py evaluate / scripts/eval_closed_loop.py,
+# which currently ship built-in evaluators for act, diffusion, and cosmos).
 # Browse all 40 verified per-seed outcomes right now in Eval Studio:
 python scripts/factory.py studio --host 127.0.0.1 --port 8420
 ```
@@ -86,14 +88,14 @@ lerobot-train \
 
 ## Evaluation Progression (`handover`, `Clean100`, Simulation Only)
 
-**Metric Definitions (SIM Only):** **`RW1650+retreat`** = full task + 3 s home dwell within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
+**Metric Definitions (SIM Only):** **`RW1650` Basket-Placement Success (Primary)** = full pickup, handover, and settled cube in basket within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`RW1650+retreat` (Retreat-Inclusive)** = same basket completion **plus** 3 s resting home dwell. **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
 
-| Checkpoint (`locked40`) | Exposure | `RW1650+retreat` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | `Strict900` | Policy Latency (`mean / p50`, vs `400 ms`) | Eval Peak VRAM |
-|---|---:|---:|---:|---:|---:|---:|
-| **`v5 12K PowerEMA` (Champion)** | **`192K` (`2.33×`)** | **`24/40` (`11/20 · 13/20`)** | **`24/40` (`11/20 · 13/20`)** | **`23/40`** | **`57.78 / 57.74 ms`** (**`0.14×` RT**) | `17,247 MiB` |
-| `v5 16K PowerEMA` | `256K` (`3.10×`) | `21/40` (`11/20 · 10/20`) | `20/40` (`10/20 · 10/20`) | `20/40` | `61.70 / 61.22 ms` (`0.15×` RT) | `18,466 MiB` |
-| `v4 8K` (no EMA) | `128K` (`1.55×`) | `21/40` (`10/20 · 11/20`) | `19/40` (`9/20 · 10/20`) | `19/40` | `67.11 / 67.14 ms` (`0.17×` RT) | `17,698 MiB` |
-| `v4 3K` (no EMA) | `48K` (`0.58×`) | `16/40` (`10/20 · 6/20`) | `13/40` (`8/20 · 5/20`) | `11/40` | `57.64 / 57.66 ms` (`0.14×` RT) | `17,347 MiB` |
+| Checkpoint (`locked40`) | Exposure | **`RW1650` Basket (Primary)** | `RW1650+retreat` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | `Strict900` | Policy Latency (`mean / p50`, vs `400 ms`) | Eval Peak VRAM |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **`v5 12K PowerEMA` (Champion)** | **`192K` (`2.33×`)** | **`24/40` (60.0%)** | `24/40` (`11/20 · 13/20`) | **`24/40` (`11/20 · 13/20`)** | **`23/40`** | **`57.78 / 57.74 ms`** (**`0.14×` RT**) | `17,247 MiB` |
+| `v5 16K PowerEMA` | `256K` (`3.10×`) | `21/40` (52.5%) | `21/40` (`11/20 · 10/20`) | `20/40` (`10/20 · 10/20`) | `20/40` | `61.70 / 61.22 ms` (`0.15×` RT) | `18,466 MiB` |
+| `v4 8K` (no EMA) | `128K` (`1.55×`) | `21/40` (52.5%) | `21/40` (`10/20 · 11/20`) | `19/40` (`9/20 · 10/20`) | `19/40` | `67.11 / 67.14 ms` (`0.17×` RT) | `17,698 MiB` |
+| `v4 3K` (no EMA) | `48K` (`0.58×`) | `16/40` (40.0%) | `16/40` (`10/20 · 6/20`) | `13/40` (`8/20 · 5/20`) | `11/40` | `57.64 / 57.66 ms` (`0.14×` RT) | `17,347 MiB` |
 
 *`v5 12K PowerEMA` notes: `5` torque guards, `11` timeouts, `0` distractor contacts, `36` OOB scalars (`4` exec `H=8`, `32` tail-only, seeds `[5016, 5102]`, `left_joint_3`, max excess `0.011942 rad`). Top 4 passing seeds: `5001, 5002` (nom) + `5101, 5105` (rand).*
 

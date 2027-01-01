@@ -4,11 +4,11 @@
 
 ![SmolVLA Architecture](../../assets/media/arch/smolvla_architecture.svg)
 
-**SmolVLA** (`lerobot/smolvla_base`, SmolVLM2-500M backbone + `~100M` trainable Flow-Matching Action Expert) delivers the **best real-time VLA balance** on `handover` (`Clean100`, `locked40`, simulation only): **`26/40` `RW1650+retreat` (`25/40` `Strict1050`)** at **`89.89 ms` mean / `89.10 ms` p50** (`0.22×` of the `400 ms` `H=8` budget), **`5.98 GiB` PyTorch training VRAM**, `906 MiB` server VRAM, and **`14,490 MiB` eval VRAM w/ `N=16` sim**.
+**SmolVLA** (`lerobot/smolvla_base`, SmolVLM2-500M backbone + `~100M` trainable Flow-Matching Action Expert) delivers the **best real-time VLA balance** on `handover` (`Clean100`, `locked40`, simulation only): **`26/40` `RW1650` Basket-Placement Success (Primary)** / **`26/40` `RW1650+retreat` (Retreat-Inclusive)** / **`25/40` `Strict1050`** at **`89.89 ms` mean / `89.10 ms` p50** (`0.22×` of the `400 ms` `H=8` budget), **`5.98 GiB` PyTorch training VRAM**, `906 MiB` server VRAM, and **`14,490 MiB` eval VRAM w/ `N=16` sim**.
 
 - **Base model:** [`lerobot/smolvla_base`](https://huggingface.co/lerobot/smolvla_base)
 - **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)
-- **Download & inspect (note: standalone LeRobot evaluator; built-in `factory.py evaluate` currently covers ACT/Diffusion/Cosmos):**
+- **Download & inspect (standalone LeRobot policy-server recipe; not wired into built-in `scripts/factory.py evaluate` / `scripts/eval_closed_loop.py`, which currently ship built-in evaluators for `act`, `diffusion`, and `cosmos`):**
   ```bash
   hf download rynem8/so101-newton-smolvla-clean100-ema --local-dir checkpoints/smolvla_32k_ema
   python scripts/factory.py studio --host 127.0.0.1 --port 8420
@@ -80,13 +80,13 @@ lerobot-train \
 
 ## Verified `locked40` Progression (SIM Only)
 
-**Metric Definitions (SIM Only):** **`RW1650+retreat`** = full task + 3 s home dwell within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
+**Metric Definitions (SIM Only):** **`RW1650` Basket-Placement Success (Primary)** = full pickup, handover, and settled cube in basket within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`RW1650+retreat` (Retreat-Inclusive)** = same basket completion **plus** 3 s resting home dwell. **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
 
-| Checkpoint | Exposure | `RW1650+retreat` | `Strict1050` | `Strict900` | Nom / Rnd (RW) | Policy Latency (`mean / p50`) | Eval Peak VRAM (w/ Sim) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **SmolVLA 32K EMA (best)** | `512K` (`6.20×`) | **26/40 (65.0%)** | **25/40 (62.5%)** | `24/40` | `16/20 · 10/20` | **`89.89 / 89.10 ms`** (`0.22×` RT) | **`14,490 MiB`** |
-| SmolVLA 48K EMA | `768K` (`9.31×`) | `23/40 (57.5%)` | `22/40 (55.0%)` | `22/40` | `14/20 · 9/20` | `90.95 / 89.78 ms` | `14,970 MiB` |
-| SmolVLA 16K EMA | `256K` (`3.10×`) | `13/40 (32.5%)` | `11/40 (27.5%)` | `11/40` | `11/20 · 2/20` | `90.21 / 89.36 ms` | `14,493 MiB` |
+| Checkpoint | Exposure | **`RW1650` Basket (Primary)** | `RW1650+retreat` | `Strict1050` | `Strict900` | Nom / Rnd (RW) | Policy Latency (`mean / p50`) | Eval Peak VRAM (w/ Sim) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **SmolVLA 32K EMA (best)** | `512K` (`6.20×`) | **26/40 (65.0%)** | `26/40 (65.0%)` | **25/40 (62.5%)** | `24/40` | `16/20 · 10/20` | **`89.89 / 89.10 ms`** (`0.22×` RT) | **`14,490 MiB`** |
+| SmolVLA 48K EMA | `768K` (`9.31×`) | `23/40 (57.5%)` | `23/40 (57.5%)` | `22/40 (55.0%)` | `22/40` | `14/20 · 9/20` | `90.95 / 89.78 ms` | `14,970 MiB` |
+| SmolVLA 16K EMA | `256K` (`3.10×`) | `13/40 (32.5%)` | `13/40 (32.5%)` | `11/40 (27.5%)` | `11/40` | `11/20 · 2/20` | `90.21 / 89.36 ms` | `14,493 MiB` |
 
 ## Verified Passing Eval Previews & 4-Seed Telemetry
 

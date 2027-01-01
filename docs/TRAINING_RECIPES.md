@@ -32,17 +32,17 @@ Verify your install: `python -c "import lerobot, torch, peft; print(lerobot.__ve
 
 ## 5-Model Side-by-Side Comparison (`Clean100`, `locked40`, SIM Only)
 
-**Metric Definitions (SIM Only):** **`RW1650+retreat`** = full task + 3 s home dwell within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`. Click any recipe link to open its architecture diagram, download command, exact `lerobot-train` flags, prompt contract, GPU scaling table, and "What Breaks If Changed" callout.
+**Metric Definitions (SIM Only):** **`RW1650` Basket-Placement Success (Primary)** = full pickup, handover, and settled cube in basket within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`RW1650+retreat` (Retreat-Inclusive)** = same basket completion **plus** 3 s resting home dwell. **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`. Click any recipe link to open its architecture diagram, download command, exact `lerobot-train` flags, prompt contract, GPU scaling table, and "What Breaks If Changed" callout.
 
 > **Experimental / Unsupported Data Contracts:** **GR00T N1.7** and **π0.5** are NOT part of the 5 supported models below; see [VLA/WAM Adapters](VLA_WAM_ADAPTERS.md) for experimental CPU-only dataset converter contracts.
 
-| Model & Dedicated Recipe | Architecture | Trainable | Chunk / Exec | Exposure | `RW1650+retreat` | `Strict1050` | Latency (`mean`) | Train VRAM (PyTorch / Total) | Eval VRAM (w/ Sim) |
-|---|---|---:|---|---:|---:|---:|---:|---|---|
-| **[Cosmos3-Edge R32 `36K`](recipes/cosmos3_edge.md)** | 4.6B WAM + LoRA `r=32` + 5 action tensors | `21.3M` | `H=16` / `H=8` | **`~288K` (`3.79×`)** | **`34/40` (85.0%)** (`36/40` basket) | **`32/40` (80.0%)** | `615.94 ms` (> `400 ms`) | `19.57 GiB` tail / `19.72 GiB` base | `23.7 GiB` (`24,275 MiB`) |
-| **[Diffusion H32 EMA](recipes/diffusion.md)** | 3× ResNet-18 + 1D U-Net (DDIM `100→10`) | `293.1M` | `H=32` / `H=8` | `1.792M` (`21.9×`) | **`28/40` (70.0%)** | **`28/40` (70.0%)** | **`56.51 ms`** (`0.14×`) | *Not rec.* / `18.1 GiB` | `15.3 GiB` |
-| **[SmolVLA 32K EMA](recipes/smolvla.md)** | SmolVLM2-500M + Flow-Matching Expert | `~100M` | `H=50` / `H=8` | `512K` (`6.20×`) | **`26/40` (65.0%)** | **`25/40` (62.5%)** | **`89.89 ms`** (`0.22×`) | **`5.98 GiB`** / *Not rec.* | **`14.15 GiB`** |
-| **[X-VLA v5 12K PowerEMA](recipes/xvla.md)** | 880M Soft-Prompted VLA (`12→20→12`) | `880M` | `H=30` / `H=8` | **`192K` (`2.33×`)** | **`24/40` (60.0%)** | **`24/40` (60.0%)** | **`57.78 ms`** (`0.14×`) | `24.14 GiB` alloc / `24.53 GiB` res. (driver total: *Not rec.*) | `16.84 GiB` (`17,247 MiB`) |
-| **[ACT Adaptive v2 EMA](recipes/act.md)** | Shared ResNet-18 + CVAE Transformer | `51.6M` | `H=30` / `H=8` | `1.792M` (`22.5×`) | **`20/40` (50.0%)** | **`18/40` (45.0%)** | **`21.50 ms`** (`0.05×`) | **`8.89 GiB`** / `11.8 GiB` | `14.6 GiB` |
+| Model & Dedicated Recipe | Architecture | Trainable | Chunk / Exec | Exposure | **`RW1650` Basket (Primary)** | `RW1650+retreat` | `Strict1050` | Latency (`mean`) | Train VRAM (PyTorch / Total) | Eval VRAM (w/ Sim) |
+|---|---|---:|---|---:|---:|---:|---:|---:|---|---|
+| **[Cosmos3-Edge R32 `36K`](recipes/cosmos3_edge.md)** | 4.6B WAM + LoRA `r=32` + 5 action tensors | `21.3M` | `H=16` / `H=8` | **`~288K` (`3.79×`)** | **`36/40` (90.0%)** | `34/40` (85.0%) | **`32/40` (80.0%)** | `615.94 ms` (> `400 ms`) | `19.57 GiB` tail / `19.72 GiB` base | `23.7 GiB` (`24,275 MiB`) |
+| **[Diffusion H32 EMA](recipes/diffusion.md)** | 3× ResNet-18 + 1D U-Net (DDIM `100→10`) | `293.1M` | `H=32` / `H=8` | `1.792M` (`21.9×`) | **`28/40` (70.0%)** | `28/40` (70.0%) | **`28/40` (70.0%)** | **`56.51 ms`** (`0.14×`) | *Not rec.* / `18.1 GiB` | `15.3 GiB` |
+| **[SmolVLA 32K EMA](recipes/smolvla.md)** | SmolVLM2-500M + Flow-Matching Expert | `~100M` | `H=50` / `H=8` | `512K` (`6.20×`) | **`26/40` (65.0%)** | `26/40` (65.0%) | **`25/40` (62.5%)** | **`89.89 ms`** (`0.22×`) | **`5.98 GiB`** / *Not rec.* | **`14.15 GiB`** |
+| **[X-VLA v5 12K PowerEMA](recipes/xvla.md)** | 880M Soft-Prompted VLA (`12→20→12`) | `880M` | `H=30` / `H=8` | **`192K` (`2.33×`)** | **`24/40` (60.0%)** | `24/40` (60.0%) | **`24/40` (60.0%)** | **`57.78 ms`** (`0.14×`) | `24.14 GiB` alloc / `24.53 GiB` res. (driver total: *Not rec.*) | `16.84 GiB` (`17,247 MiB`) |
+| **[ACT Adaptive v2 EMA](recipes/act.md)** | Shared ResNet-18 + CVAE Transformer | `51.6M` | `H=30` / `H=8` | `1.792M` (`22.5×`) | **`20/40` (50.0%)** | `20/40` (50.0%) | **`18/40` (45.0%)** | **`21.50 ms`** (`0.05×`) | **`8.89 GiB`** / `11.8 GiB` | `14.6 GiB` |
 
 *Simulation only — policy-only latency measured on RTX 5090 at `H=8` (`400 ms` chunk budget). Zero simulator FPS benchmarks. For **8 GB laptop recipes** (SmolVLA `B8×2`, ACT `B8×12`, and Diffusion H32 `HOLD` — `5.86 GB` decimal / `5.46 GiB` binary static estimate), see [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) and [Windows 11 Laptop Guide](WINDOWS11_LAPTOP_QUALIFICATION.md).*
 
@@ -78,9 +78,9 @@ For **SmolVLA**, use either `factory.py train --model smolvla` (guarded wrapper 
 - **Corrective80 dataset (separate recovery corpus):** [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12)
 - **Assets Pack (`portable_dual_assets` + `box` source):** [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) (`9c4c6cc3deed3986cb28858ca165901dcad7ca90`)
 - **Cosmos3-Edge R32 `36K` EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`420e4146671a82db1d402c58d46c829b35a8fb63`)
-- **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) (`25613a765b6e6c82f50ea273def92200e9046ee4`)
+- **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) (`6f29ace822e8029d1dcb0f80d2fc7752f4a998fb`)
 - **SmolVLA 32K EMA:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) (`3209b13356956ea6e74f363664aed2337db1a276`)
 - **X-VLA v5 12K PowerEMA:** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) (`304d6e273d10249c47a8f150075951a9b49ee577`)
-- **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) (`84c71d7d6ad69340061b66ffcca155c36cccf40f`)
+- **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) (`152511908e684cc30f806465bdcbc8ffcd498dac`)
 
 [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Eval Studio v3](EVAL_STUDIO.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md)
