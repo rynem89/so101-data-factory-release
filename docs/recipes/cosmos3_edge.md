@@ -6,7 +6,7 @@
 
 **Cosmos3-Edge R32 `36K` EMA** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our **accuracy & sample-efficiency leader** on `handover` (`Clean100`, `locked40`, simulation only): **`36/40` (90.0%) `RW1650` Basket Task Completion** (`16/20` nom, **`20/20` rand**), **`34/40` (85.0%) `+Retreat Bonus`** (`16/20` nom, `18/20` rand), **`32/40` (80.0%) `Strict1050`** (`16/20` nom, `16/20` rand), and **`29/40` (72.5%) `Strict900`** on only **`~288K` cumulative draws (`3.79×` passes)** — roughly **`6.2×` fewer draws** than ACT and Diffusion.
 
-- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`3d09891cda89028db59206db12b3e972f8cf97a7` — replaced superseded `32K` weights in-place; LoRA adapter only; upstream base [`lerobot/Cosmos3-Edge`](https://huggingface.co/lerobot/Cosmos3-Edge/tree/35d07f7f5ebedc020125dd06e87eee47109276ed) downloaded separately)
+- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`41bd59b1ad306b6122f5ef4a3e2d54cd97b8ea7b` — replaced superseded `32K` weights in-place; LoRA adapter only; upstream base [`lerobot/Cosmos3-Edge`](https://huggingface.co/lerobot/Cosmos3-Edge/tree/35d07f7f5ebedc020125dd06e87eee47109276ed) downloaded separately)
 - **Download base + adapter & evaluate:**
   ```bash
   hf download lerobot/Cosmos3-Edge --revision 35d07f7f5ebedc020125dd06e87eee47109276ed
@@ -59,17 +59,28 @@ For custom factory datasets (`stack`, `sorting`, `box`, or custom `handover`), u
 
 ### B. `32K → 36K` Low-LR Cosine Tail Continuation (produced the `36/40` Basket / `34/40` +Retreat champion)
 
-`scripts/train_cosmos.py` supports `--warm-start-ema <064000/pretrained_model_ema> --tail-updates 4000` to emit the exact verified `native_argv` for standalone `lerobot-train` (never silently restarts from step 0!):
+`scripts/train_cosmos.py --warm-start-ema <064000/pretrained_model_ema> --tail-updates 4000` loads the trained PEFT adapter + action heads via `--policy.path=<warm_start_ema>` (verified against LeRobot v0.7.1 `TrainPipelineConfig.validate()`) and runs through the **exact same patched `worker()`** so all three patches remain active (`drop_n_last_frames=65`, `Cosmos3IdleFrameProcessorStep.min_streak=18`, and runtime prompt override `SHA 5ee9de4a...`):
 
 ```bash
-# 1. Generate the exact verified warm-start tail plan JSON (reads --peft.adapter_path from 32K EMA)
+# 1. Inspect the warm-start tail plan JSON (CPU-only)
 python scripts/train_cosmos.py --data-profile causal12 --dataset "$DATA" --hub-cache "$HUB" \
   --warm-start-ema outputs/cosmos_base_32k/checkpoints/064000/pretrained_model_ema \
-  --tail-updates 4000 --out outputs/cosmos_r32_tail_32k_to_36k --mode plan > outputs/cosmos_tail_plan.json
+  --tail-updates 4000 --out outputs/cosmos_r32_tail_32k_to_36k --mode plan
 
-# 2. Launch standalone lerobot-train with native_argv (peak_lr=5e-5 -> decay_lr=2.5e-6,
-#    warmup=200 micro-steps, decay=8000 micro-steps = 4K applied @ B4x2=8, wd=0.0, PowerEMA 0.1)
-lerobot-train $(python -c 'import json,shlex; print(" ".join(shlex.quote(a) for a in json.load(open("outputs/cosmos_tail_plan.json"))["native_argv"]))')
+# 2. Run CPU preflight and capture its SHA-256 receipt
+python scripts/train_cosmos.py --data-profile causal12 --dataset "$DATA" --hub-cache "$HUB" \
+  --warm-start-ema outputs/cosmos_base_32k/checkpoints/064000/pretrained_model_ema \
+  --tail-updates 4000 --out outputs/cosmos_r32_tail_32k_to_36k \
+  --mode cpu-preflight --cpu-receipt outputs/cosmos_tail_cpu.json
+export TAIL_CPU_SHA=$(sha256sum outputs/cosmos_tail_cpu.json | cut -d' ' -f1)
+
+# 3. Execute live tail continuation (peak_lr=5e-5 -> decay_lr=2.5e-6, warmup=200,
+#    decay=8000, B4x2=8, wd=0.0, PowerEMA 0.1) via patched worker()
+CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python scripts/train_cosmos.py \
+  --data-profile causal12 --dataset "$DATA" --hub-cache "$HUB" \
+  --warm-start-ema outputs/cosmos_base_32k/checkpoints/064000/pretrained_model_ema \
+  --tail-updates 4000 --out outputs/cosmos_r32_tail_32k_to_36k --mode execute \
+  --cpu-receipt outputs/cosmos_tail_cpu.json --cpu-receipt-sha "$TAIL_CPU_SHA" --wall-s 14400 --explicit-go
 ```
 
 > **Live Cosmos Evaluation Gate (`--execute`):** `--check` validates CPU preflight only. Live closed-loop evaluation (`--execute --explicit-go`) via `scripts/eval_cosmos_portable.py` requires an existing **verified CPU preflight / approval receipt** (matching dataset manifest, adapter SHA-256, and owner lock) alongside `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1`.

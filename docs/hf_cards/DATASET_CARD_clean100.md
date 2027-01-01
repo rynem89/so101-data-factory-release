@@ -1,7 +1,5 @@
 ---
-license: other
-license_name: owner-selected-before-publish
-license_link: https://choosealicense.com/
+license: cc-by-4.0
 task_categories:
   - robotics
 tags:

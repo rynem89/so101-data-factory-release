@@ -124,30 +124,30 @@
           {
             "seed": 5000,
             "randomized": false,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
             "pickup": false,
             "handover": false,
             "steps": 120,
-            "reason": "torque_guard"
+            "reason": "guard"
           },
           {
             "seed": 5001,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 885,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5002,
             "randomized": false,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
             "pickup": false,
             "handover": false,
@@ -157,52 +157,52 @@
           {
             "seed": 5003,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 752,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5004,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 779,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5005,
             "randomized": false,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
             "pickup": false,
             "handover": false,
             "steps": 125,
-            "reason": "torque_guard"
+            "reason": "guard"
           },
           {
             "seed": 5006,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 827,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5007,
             "randomized": false,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
             "pickup": false,
             "handover": false,
@@ -212,354 +212,354 @@
           {
             "seed": 5008,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 769,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5009,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 754,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5010,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 929,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5011,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 807,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5012,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 747,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5013,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 847,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5014,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 726,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5015,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 838,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5016,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 785,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5017,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 790,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5018,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 903,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5019,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 789,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5100,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 752,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5101,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 896,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5102,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 755,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5103,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 790,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5104,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 780,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5105,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 793,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5106,
             "randomized": true,
-            "rw_retreat": false,
             "rw_basket": true,
+            "rw_retreat": false,
             "strict1050": false,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 1650,
-            "reason": "no_retreat"
+            "reason": "success_placed"
           },
           {
             "seed": 5107,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 864,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5108,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": false,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 847,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5109,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": false,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 1062,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5110,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 820,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5111,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 860,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5112,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 788,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5113,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 793,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5114,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 800,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5115,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 784,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5116,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 811,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5117,
             "randomized": true,
-            "rw_retreat": false,
             "rw_basket": true,
+            "rw_retreat": false,
             "strict1050": false,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 1650,
-            "reason": "no_retreat"
+            "reason": "success_placed"
           },
           {
             "seed": 5118,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 919,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5119,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 761,
-            "reason": ""
+            "reason": "success_with_retreat"
           }
         ],
         "policy_telemetry": {
@@ -615,12 +615,12 @@
             "Reverting drop_n_last_frames=65 to 16 re-introduces idle parked frames",
             "Omitting saved processor stats or altering the task prompt breaks inference"
           ],
-          "train_cmd": "python scripts/train_cosmos.py --dataset $DATA --hub-cache $HUB --warm-start-ema outputs/cosmos_base_32k/checkpoints/064000/pretrained_model_ema --tail-updates 4000 --out outputs/cosmos_r32_tail_32k_to_36k --mode plan",
-          "eval_cmd": "python scripts/factory.py evaluate --task handover --model cosmos --split locked40 --checkpoint $CKPT --dataset $DATA --hub-cache $HUB --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_cosmos_36k_40 --check",
+          "train_cmd": "python scripts/train_cosmos.py --dataset $DATA --hub-cache $HUB --warm-start-ema outputs/cosmos_base_32k/checkpoints/064000/pretrained_model_ema --tail-updates 4000 --data-profile causal12 --out outputs/cosmos_r32_tail_32k_to_36k --mode plan",
+          "eval_cmd": "python scripts/factory.py evaluate --task handover --model cosmos --split locked40 --checkpoint $CKPT --dataset $DATA --hub-cache $HUB --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_cosmos_36k --check",
           "recipe_doc": "docs/recipes/cosmos3_edge.md",
           "hf_repo": "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",
           "eval_vram_total": "24,275 MiB (23.71 GiB; policy server 12,721 MiB)",
-          "hf_revision": "3d09891cda89028db59206db12b3e972f8cf97a7",
+          "hf_revision": "41bd59b1ad306b6122f5ef4a3e2d54cd97b8ea7b",
           "tail_continuation": "32K -> 36K applied (+4K low-LR cosine tail, peak_lr=5e-5 -> decay_lr=2.5e-6, warmup=200 micro-steps, decay=8000 micro-steps, B4x2=8, wd=0.0, PowerEMA sigma_rel=0.1); 40K overfits (27/40 RW+retreat, 24/40 Strict1050)."
         }
       },
@@ -1137,9 +1137,7 @@
           "train_cmd": "python scripts/train_cosmos.py --dataset $DATA --hub-cache $HUB --data-profile causal12 --out outputs/cosmos_base_32k --mode plan",
           "eval_cmd": "python scripts/factory.py evaluate --task handover --model cosmos --split locked40 --checkpoint $CKPT --dataset $DATA --hub-cache $HUB --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_cosmos_32k_40 --check",
           "recipe_doc": "docs/recipes/cosmos3_edge.md",
-          "hf_repo": "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",
-          "eval_vram_total": "24,275 MiB (23.71 GiB; policy server 12,721 MiB)",
-          "hf_revision": "3d09891cda89028db59206db12b3e972f8cf97a7"
+          "hf_repo": "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema"
         }
       },
       {
@@ -1209,8 +1207,8 @@
           {
             "seed": 5000,
             "randomized": false,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
             "pickup": false,
             "handover": false,
@@ -1220,19 +1218,19 @@
           {
             "seed": 5001,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 748,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5002,
             "randomized": false,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
             "pickup": false,
             "handover": false,
@@ -1242,52 +1240,52 @@
           {
             "seed": 5003,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 734,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5004,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 804,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5005,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 743,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5006,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 804,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5007,
             "randomized": false,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
             "pickup": false,
             "handover": false,
@@ -1297,10 +1295,10 @@
           {
             "seed": 5008,
             "randomized": false,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
-            "pickup": false,
+            "pickup": true,
             "handover": false,
             "steps": 300,
             "reason": "drop"
@@ -1308,63 +1306,63 @@
           {
             "seed": 5009,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 973,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5010,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": false,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 1076,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5011,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 778,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5012,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 790,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5013,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": false,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 842,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5014,
             "randomized": false,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
             "pickup": false,
             "handover": false,
@@ -1374,8 +1372,8 @@
           {
             "seed": 5015,
             "randomized": false,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
             "pickup": false,
             "handover": false,
@@ -1385,208 +1383,208 @@
           {
             "seed": 5016,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 776,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5017,
             "randomized": false,
-            "rw_retreat": false,
             "rw_basket": true,
+            "rw_retreat": false,
             "strict1050": false,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 1650,
-            "reason": "no_retreat"
+            "reason": "success_placed"
           },
           {
             "seed": 5018,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 813,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5019,
             "randomized": false,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 745,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5100,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 738,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5101,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 821,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5102,
             "randomized": true,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
             "pickup": false,
             "handover": false,
             "steps": 116,
-            "reason": "torque_guard"
+            "reason": "guard"
           },
           {
             "seed": 5103,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 774,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5104,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 807,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5105,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 784,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5106,
             "randomized": true,
-            "rw_retreat": false,
             "rw_basket": true,
+            "rw_retreat": false,
             "strict1050": false,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 1650,
-            "reason": "no_retreat"
+            "reason": "success_placed"
           },
           {
             "seed": 5107,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 782,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5108,
             "randomized": true,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 1122,
             "reason": "forbidden"
           },
           {
             "seed": 5109,
             "randomized": true,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 981,
             "reason": "forbidden"
           },
           {
             "seed": 5110,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 804,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5111,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 803,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5112,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 772,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5113,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 779,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5114,
             "randomized": true,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
-            "pickup": false,
+            "pickup": true,
             "handover": false,
             "steps": 336,
             "reason": "drop"
@@ -1594,57 +1592,57 @@
           {
             "seed": 5115,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 1039,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5116,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 775,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5117,
             "randomized": true,
-            "rw_retreat": false,
             "rw_basket": false,
+            "rw_retreat": false,
             "strict1050": false,
             "pickup": false,
             "handover": false,
             "steps": 126,
-            "reason": "torque_guard"
+            "reason": "guard"
           },
           {
             "seed": 5118,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": true,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 757,
-            "reason": ""
+            "reason": "success_with_retreat"
           },
           {
             "seed": 5119,
             "randomized": true,
-            "rw_retreat": true,
             "rw_basket": true,
+            "rw_retreat": true,
             "strict1050": false,
-            "pickup": false,
-            "handover": false,
+            "pickup": true,
+            "handover": true,
             "steps": 778,
-            "reason": ""
+            "reason": "success_with_retreat"
           }
         ],
         "eval_peak_vram_mib": 23895.0,

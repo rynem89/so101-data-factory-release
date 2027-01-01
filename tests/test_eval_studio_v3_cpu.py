@@ -172,14 +172,14 @@ def test_studio_http_endpoints_security_filter_compare_range_and_export(tmp_path
         assert by_cid["cosmos3_edge_r32_032000_ema"]["training_recipe"]["optimizer_updates"] == 32000
         assert by_cid["cosmos3_edge_r32_040k_ema"]["training_recipe"] is None
         assert by_cid["smolvla_032000_ema"]["training_recipe"]["optimizer_updates"] == 32000
-        assert "--steps=32000" in by_cid["smolvla_032000_ema"]["training_recipe"]["train_cmd"]
+        assert "--model smolvla" in by_cid["smolvla_032000_ema"]["training_recipe"]["train_cmd"]
         assert "--policy-type diffusion" not in by_cid["smolvla_032000_ema"]["training_recipe"]["eval_cmd"]
         assert by_cid["smolvla_048000_ema"]["training_recipe"] is None
         assert by_cid["smolvla_016000_ema"]["rw_basket"]["passed"] == 15
         assert by_cid["smolvla_016000_ema"]["rw_retreat"]["passed"] == 13
         assert by_cid["xvla_v5_12k_ema"]["training_recipe"]["optimizer_updates"] == 12000
         assert "PowerEMA" in by_cid["xvla_v5_12k_ema"]["training_recipe"]["ema"]
-        assert "train_v5_ema12k.py" in by_cid["xvla_v5_12k_ema"]["training_recipe"]["train_cmd"]
+        assert "lerobot-train" in by_cid["xvla_v5_12k_ema"]["training_recipe"]["train_cmd"]
         assert "--policy-type diffusion" not in by_cid["xvla_v5_12k_ema"]["training_recipe"]["eval_cmd"]
         assert by_cid["xvla_auto_008000"]["training_recipe"] is None
         assert by_cid["diffusion_016000_ema"]["training_recipe"] is None
@@ -254,3 +254,54 @@ def test_factory_studio_cli_dry_run_and_export_html(tmp_path: Path) -> None:
     assert rec["ok"] is True and rec["locked40_count"] >= 4 and out_html.is_file()
     txt = out_html.read_text(encoding="utf-8")
     assert "Cosmos3-Edge R32" in txt and "SmolVLA 32K EMA" in txt and "Diffusion 28K EMA" in txt
+
+
+def test_studio_video_isolation_per_seed_stages_and_recipe_integrity() -> None:
+    from bimanual_so101.studio.scanner import scan_sources
+
+    runs_roots = [DataRoot.from_path("runs-0", "runs", REPO_ROOT / "results", "results")]
+    vids_roots = [DataRoot.from_path("videos-0", "videos", REPO_ROOT / "assets" / "media" / "eval", "eval")]
+    runs, _ = scan_sources(runs_roots, vids_roots)
+    by_cid = {r.checkpoint_id: r for r in runs if r.is_locked40}
+
+    # 1. Exact video isolation: 5 champions get bundled GIFs; ALL 11 non-champion/historical runs get videos == []
+    champs = {
+        "cosmos3_edge_r32_036k_ema",
+        "diffusion_028000_ema",
+        "smolvla_032000_ema",
+        "xvla_v5_12k_ema",
+        "act_adaptive_v2_d1792000_u018667_ema",
+    }
+    for cid, r in by_cid.items():
+        if cid in champs:
+            assert len(r.videos) >= 2, f"expected champion GIFs for {cid}"
+        else:
+            assert r.videos == [], f"non-champion {cid} falsely inherited videos: {r.videos}"
+
+    # 2. Cosmos 36K & 40K true per_seed stages and rw_basket vs rw_retreat
+    c36 = by_cid["cosmos3_edge_r32_036k_ema"]
+    assert c36.rw_basket.passed == 36 and c36.rw_retreat.passed == 34 and c36.strict1050.passed == 32
+    assert sum(1 for s in c36.seeds if s["pickup"]) == 36
+    assert sum(1 for s in c36.seeds if s["handover"]) == 36
+    for sid in (5106, 5117):
+        srow = next(s for s in c36.seeds if s["seed"] == sid)
+        assert srow["rw_basket"] is True and srow["rw_retreat"] is False
+
+    c40 = by_cid["cosmos3_edge_r32_040k_ema"]
+    assert sum(1 for s in c40.seeds if s["pickup"]) == 33
+    assert sum(1 for s in c40.seeds if s["handover"]) == 31
+
+    # 3. Diffusion latency directly from JSON (no hardcoded fallback) & VRAM separation
+    diff = by_cid["diffusion_028000_ema"]
+    assert diff.eval_peak_vram_mib == 15678.0 and diff.train_total_gpu_mib == 18050.0
+    assert diff.latency_ms["mean_ms"] == 56.51
+
+    # 4. X-VLA VRAM matches real log & ZERO nonexistent script names / invalid --policy-type flags across all recipes
+    xv = by_cid["xvla_v5_12k_ema"]
+    assert xv.train_pytorch_mem_gb == 24.53 and xv.train_total_gpu_mib == 25120.0
+    for cid, r in by_cid.items():
+        if r.training_recipe is None:
+            continue
+        blob = json.dumps(r.training_recipe)
+        for bad in ("train_v5_ema12k.py", "serve_xvla_v5.py", "--policy-type smolvla", "--policy-type xvla", "--peft.adapter_path"):
+            assert bad not in blob, f"stale/invalid command token {bad!r} in {cid}"

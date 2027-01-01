@@ -32,12 +32,12 @@ export HF_HUB_CACHE="${HF_HUB_CACHE:-$HOME/.cache/huggingface/hub}"
 # CPU environment check & opt-in bootstrap + verify 21-dependency robot bundle (pinned HF SHA)
 CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/check_env.py
 CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/prepare_portable_dual_assets.py \
-  --bootstrap-hf rynem8/so101-newton-assets@eb219677330c33a3a7d52a2d00f4027a05ed7b4c \
+  --bootstrap-hf rynem8/so101-newton-assets@3998a4ca76cc18dca497e38c00291f0161b26ba3 \
   --out-dir "$SO101_ASSET_ROOT"
 # Already have a local bundle? Verify directly instead:
 # CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"
 # Optional `box` task source bundle (52.48 MiB, 15 files):
-# CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/prepare_portable_dual_assets.py --bootstrap-box-source rynem8/so101-newton-assets@eb219677330c33a3a7d52a2d00f4027a05ed7b4c --out-dir "$SO101_BOX_SOURCE"
+# CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/prepare_portable_dual_assets.py --bootstrap-box-source rynem8/so101-newton-assets@3998a4ca76cc18dca497e38c00291f0161b26ba3 --out-dir "$SO101_BOX_SOURCE"
 
 # Automated ResNet-18 backbone download + SHA-256 verification (needed only for ACT / Diffusion)
 export BACKBONE="$PWD/assets/local/resnet18-f37072fd.pth"
@@ -68,10 +68,10 @@ CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/factory.py export --task handover --fo
   --python "$TRAIN_PY" --dataset "$DATA" --manifest "$MANIFEST" --manifest-sha "$SHA" \
   --backbone "$BACKBONE" --video-backend torchcodec --out outputs/act_handover_10 --check
 
-# 6. Evaluate checkpoint on dev4 (saving failing rollout MP4s for visual inspection)
+# 6. Evaluate checkpoint on dev4 (saving failing rollout MP4s; auto-resolves latest checkpoints/d*_u*/pretrained_model_ema when run dir is passed)
 "$CPU_PY" scripts/factory.py evaluate --task handover --model act --split dev4 \
   --python "$SIM_PY" --lerobot-python "$TRAIN_PY" --asset-root "$SO101_ASSET_ROOT" \
-  --checkpoint outputs/act_handover_10/pretrained_model_ema --record-videos failed --out outputs/eval_act_dev4 --check
+  --checkpoint outputs/act_handover_10/checkpoints/d<draws>_u<updates>/pretrained_model_ema --record-videos failed --out outputs/eval_act_dev4 --check
 
 # 7. Inspect results, 40-seed chips, recipe cards & videos in Eval Studio v3.1 (CPU-only, zero Node.js)
 CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/factory.py studio --runs-dir outputs/eval_act_dev4 --videos-dir outputs/eval_act_dev4/videos --host 127.0.0.1 --port 8420
@@ -103,7 +103,7 @@ $env:SO101_ASSET_ROOT = "C:\robotics\portable_dual_assets"
 $env:CUDA_VISIBLE_DEVICES = ""
 & $CPU_PY scripts\check_env.py
 & $TRAIN_PY scripts\check_env.py
-& $CPU_PY scripts\prepare_portable_dual_assets.py --bootstrap-hf rynem8/so101-newton-assets@eb219677330c33a3a7d52a2d00f4027a05ed7b4c --out-dir $env:SO101_ASSET_ROOT
+& $CPU_PY scripts\prepare_portable_dual_assets.py --bootstrap-hf rynem8/so101-newton-assets@3998a4ca76cc18dca497e38c00291f0161b26ba3 --out-dir $env:SO101_ASSET_ROOT
 # Or verify an existing local copy:
 # & $CPU_PY scripts\prepare_portable_dual_assets.py --verify-bundle $env:SO101_ASSET_ROOT
 
@@ -136,8 +136,8 @@ $SHA = (Get-FileHash $MANIFEST -Algorithm SHA256).Hash.ToLower()
 & $CPU_PY scripts\factory.py train --task handover --model act --data-profile fresh --profile laptop_8gb --max-updates 50 --phys-batch 8 --eff-batch 96 --video-backend pyav --python $TRAIN_PY --dataset $DATA --manifest $MANIFEST --manifest-sha $SHA --backbone $env:BACKBONE --out outputs\win_act_probe --check
 & $CPU_PY scripts\factory.py train --task handover --model act --data-profile fresh --profile laptop_8gb --max-updates 50 --phys-batch 8 --eff-batch 96 --video-backend pyav --python $TRAIN_PY --dataset $DATA --manifest $MANIFEST --manifest-sha $SHA --backbone $env:BACKBONE --out outputs\win_act_probe --execute --explicit-go
 
-# 6. N=1 sequential evaluation matching the trained ACT checkpoint & 7. Native Eval Studio v3.1 (zero Node.js)
-& $CPU_PY scripts\factory.py evaluate --task handover --model act --split dev4 --profile laptop_8gb --python $SIM_PY --lerobot-python $TRAIN_PY --asset-root $env:SO101_ASSET_ROOT --checkpoint outputs\win_act_probe\pretrained_model_ema --record-videos failed --out outputs\win_eval --check
+# 6. N=1 sequential evaluation matching the trained ACT checkpoint (exact checkpoints\d*_u*\pretrained_model_ema or run dir) & 7. Native Eval Studio v3.1 (zero Node.js)
+& $CPU_PY scripts\factory.py evaluate --task handover --model act --split dev4 --profile laptop_8gb --python $SIM_PY --lerobot-python $TRAIN_PY --asset-root $env:SO101_ASSET_ROOT --checkpoint outputs\win_act_probe\checkpoints\d<draws>_u<updates>\pretrained_model_ema --record-videos failed --out outputs\win_eval --check
 & $CPU_PY scripts\factory.py studio --host 127.0.0.1 --port 8420
 ```
 

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 from bimanual_so101.core.dual_assets import build_asset_contract, dual_asset_contract_digest
@@ -31,6 +32,42 @@ from bimanual_so101.evaluation.eval_semantics import (
 from bimanual_so101.evaluation.vram_guard import DEFAULT_MAX_TOTAL_VRAM_MIB
 from bimanual_so101.policies.server_manager import build_policy_server_command
 from bimanual_so101.sim.gpu_guard import DEFAULT_GPU_LOCK_PATH, enforce_live_gpu_guards
+
+
+_CHECKPOINT_STEP_RE = re.compile(r"^d(\d+)_u(\d+)$")
+
+
+def resolve_checkpoint_dir(ckpt: Path, *, must_exist: bool = False) -> Path:
+    """Resolve a direct checkpoint dir or auto-pick the latest ``checkpoints/d*_u*/pretrained_model_ema``."""
+    ckpt = Path(ckpt).expanduser()
+    marker_files = ("config.json", "model.safetensors", "adapter_config.json", "adapter_model.safetensors")
+    if ckpt.is_dir() and any((ckpt / m).is_file() for m in marker_files):
+        return ckpt
+    run_candidates = [ckpt]
+    if ckpt.name in ("pretrained_model_ema", "pretrained_model"):
+        run_candidates.append(ckpt.parent)
+    for run_root in run_candidates:
+        ck_root = run_root / "checkpoints"
+        if not ck_root.is_dir():
+            continue
+        found: list[tuple[tuple[int, int, str], Path]] = []
+        for child in ck_root.iterdir():
+            if not child.is_dir():
+                continue
+            m = _CHECKPOINT_STEP_RE.match(child.name)
+            ema_dir = child / "pretrained_model_ema"
+            if ema_dir.is_dir() and any((ema_dir / mk).is_file() for mk in marker_files):
+                key = (int(m.group(1)), int(m.group(2)), child.name) if m else (-1, -1, child.name)
+                found.append((key, ema_dir))
+        if found:
+            found.sort(key=lambda item: item[0])
+            return found[-1][1]
+    if must_exist:
+        raise SystemExit(
+            f"Checkpoint directory not found or missing model files: {ckpt}. "
+            "Pass an explicit checkpoints/d<draws>_u<updates>/pretrained_model_ema directory or its parent training run directory."
+        )
+    return ckpt
 
 
 def _resolve_seeds(split: str, custom_seeds: list[int] | None) -> list[int]:
@@ -125,9 +162,10 @@ def main(argv: list[str] | None = None) -> int:
         )
         dual_preview_verified = True
         dual_preview_digest = dual_asset_contract_digest(dual_preview)
+    resolved_ckpt = resolve_checkpoint_dir(args.checkpoint_dir, must_exist=False) if args.checkpoint_dir is not None else None
     server_cmd = build_policy_server_command(
         policy_type=args.policy_type,
-        policy_path=args.checkpoint_dir or Path("<checkpoint-dir>"),
+        policy_path=resolved_ckpt or Path("<checkpoint-dir>"),
         subfolder=args.subfolder,
         host=args.host,
         port=args.port,
@@ -195,11 +233,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     if args.checkpoint_dir is None:
         raise SystemExit("--checkpoint-dir is required for --execute.")
+    exec_ckpt = resolve_checkpoint_dir(args.checkpoint_dir, must_exist=True)
     from bimanual_so101.evaluation.runner_v4_1 import run_closed_loop_eval_v4_1
 
     summary = run_closed_loop_eval_v4_1(
         policy_type=args.policy_type,
-        policy_path=args.checkpoint_dir,
+        policy_path=exec_ckpt,
         seeds=seeds if args.split == "custom" else (seeds if args.split != "locked40" else None),
         subfolder=args.subfolder,
         host=args.host,
@@ -251,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
         args.output_dir,
         policy_type=args.policy_type,
         split=args.split,
-        checkpoint_dir=args.checkpoint_dir,
+        checkpoint_dir=exec_ckpt,
         per_seed=per_seed_compact,
         record_videos=args.record_videos,
         video_paths=video_map,

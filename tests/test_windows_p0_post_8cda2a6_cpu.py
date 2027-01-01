@@ -857,22 +857,30 @@ def test_hf_bootstrap_retries_sequentially_without_xet(tmp_path: Path) -> None:
     import prepare_portable_dual_assets as ppda
 
     attempts: list[dict[str, object]] = []
+    fake_constants = SimpleNamespace(HF_HUB_DISABLE_XET=False)
 
     def _fake_snapshot_download(**kwargs):
-        attempts.append({"max_workers": kwargs.get("max_workers"), "xet": os.environ.get("HF_HUB_DISABLE_XET")})
+        attempts.append(
+            {
+                "max_workers": kwargs.get("max_workers"),
+                "xet_env": os.environ.get("HF_HUB_DISABLE_XET"),
+                "xet_const": fake_constants.HF_HUB_DISABLE_XET,
+            }
+        )
         if len(attempts) == 1:
             raise OSError("HTTPX2/Xet transient error")
         p = Path(kwargs["local_dir"]) / "portable_dual_assets"
         p.mkdir(parents=True, exist_ok=True)
         (p / "ok.txt").write_text("ok", encoding="utf-8")
 
-    fake_hub = SimpleNamespace(snapshot_download=_fake_snapshot_download)
+    fake_hub = SimpleNamespace(snapshot_download=_fake_snapshot_download, constants=fake_constants)
     os.environ.pop("HF_HUB_DISABLE_XET", None)
-    with mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}):
+    with mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub, "huggingface_hub.constants": fake_constants}):
         ppda._download_hf_subdir("rynem8/so101-test", "deadbeef", "portable_dual_assets", tmp_path / "dst")
     assert len(attempts) == 2
-    assert attempts[1] == {"max_workers": 1, "xet": "1"}
+    assert attempts[1] == {"max_workers": 1, "xet_env": "1", "xet_const": True}
     assert "HF_HUB_DISABLE_XET" not in os.environ
+    assert fake_constants.HF_HUB_DISABLE_XET is False
     assert (tmp_path / "dst/ok.txt").read_text(encoding="utf-8") == "ok"
 
 
@@ -908,7 +916,76 @@ def test_train_cosmos_warm_start_ema_tail_plan_and_validation(tmp_path: Path) ->
     assert plan["tail_applied_updates"] == 4000 and plan["tail_micro_steps"] == 8000
     assert plan["peak_lr"] == 5e-5 and plan["decay_lr"] == 2.5e-6
     assert plan["num_warmup_steps"] == 200 and plan["num_decay_steps"] == 8000
-    assert any(a.startswith("--peft.adapter_path=") for a in plan["native_argv"])
+    assert any(a == f"--policy.path={warm.resolve()}" for a in plan["native_argv"])
+    assert not any(a.startswith("--peft.adapter_path=") for a in plan["native_argv"])
+    assert set(plan["worker_patches_active"]) == {
+        "drop_n_last_frames=65",
+        "idle_processor.min_streak=18",
+        "runtime_prompt_override_5ee9de4a",
+    }
+
+
+def test_snapshot_windows_ppid_map_sets_64bit_ctypes_signatures() -> None:
+    import ctypes
+    from ctypes import wintypes
+
+    class _Fn:
+        def __init__(self, impl):
+            self.impl = impl
+            self.argtypes = None
+            self.restype = None
+
+        def __call__(self, *args):
+            return self.impl(*args)
+
+    calls = {"first": 0}
+
+    def _first(snap, entry_ref):
+        entry = entry_ref._obj
+        entry.th32ProcessID = 1234
+        entry.th32ParentProcessID = 567
+        calls["first"] += 1
+        return 1
+
+    fake_k32 = SimpleNamespace(
+        CreateToolhelp32Snapshot=_Fn(lambda _flags, _pid: 42),
+        Process32FirstW=_Fn(_first),
+        Process32NextW=_Fn(lambda _snap, _ref: 0),
+        CloseHandle=_Fn(lambda _h: 1),
+    )
+    fake_windll = SimpleNamespace(kernel32=fake_k32)
+    with mock.patch.object(gpu_guard.os, "name", "nt"), mock.patch.object(ctypes, "windll", fake_windll, create=True):
+        ppid_map = gpu_guard._snapshot_windows_ppid_map()
+    assert ppid_map == {1234: 567}
+    assert fake_k32.CreateToolhelp32Snapshot.argtypes == [wintypes.DWORD, wintypes.DWORD]
+    assert fake_k32.CreateToolhelp32Snapshot.restype is wintypes.HANDLE
+    assert fake_k32.Process32FirstW.restype is wintypes.BOOL
+    assert fake_k32.Process32NextW.restype is wintypes.BOOL
+    assert fake_k32.CloseHandle.argtypes == [wintypes.HANDLE]
+    assert fake_k32.CloseHandle.restype is wintypes.BOOL
+
+
+def test_eval_closed_loop_resolve_checkpoint_dir_latest_ema(tmp_path: Path) -> None:
+    if str(SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+    import eval_closed_loop as ecl
+
+    run_dir = tmp_path / "act_run"
+    c1 = run_dir / "checkpoints" / "d960_u10" / "pretrained_model_ema"
+    c2 = run_dir / "checkpoints" / "d4800_u50" / "pretrained_model_ema"
+    c1.mkdir(parents=True)
+    c2.mkdir(parents=True)
+    (c1 / "model.safetensors").write_bytes(b"a")
+    (c2 / "model.safetensors").write_bytes(b"b")
+
+    assert ecl.resolve_checkpoint_dir(c1) == c1
+    assert ecl.resolve_checkpoint_dir(run_dir) == c2
+    assert ecl.resolve_checkpoint_dir(run_dir / "pretrained_model_ema") == c2
+    # Nonexistent without must_exist returns unchanged; must_exist fails closed.
+    missing = tmp_path / "does_not_exist"
+    assert ecl.resolve_checkpoint_dir(missing, must_exist=False) == missing
+    with pytest.raises(SystemExit):
+        ecl.resolve_checkpoint_dir(missing, must_exist=True)
 
 
 # --- P0-7: Guarded laptop_8gb train CLI for ACT & SmolVLA + Diffusion HOLD ---

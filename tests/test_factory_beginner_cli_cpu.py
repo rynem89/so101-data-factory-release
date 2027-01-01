@@ -46,7 +46,9 @@ def test_clean_and_corrected_are_distinct(tmp_path):
 
 def test_expert_and_full_owner_delegation(tmp_path):
     o = tmp_path / "out"
-    a = args("expert", "--out", str(o), "--asset-root", str(tmp_path / "assets"), "--manifest-sha", "a" * 64)
+    assets = tmp_path / "assets"
+    assets.mkdir()
+    a = args("expert", "--out", str(o), "--asset-root", str(assets), "--manifest-sha", "a" * 64)
     d = m.make_generation(a)
     assert d["execute"][d["execute"].index("--mode") + 1] == "full" and "--execute" in d["execute"]
     assert "stage1_cert" in d["outputs"][0] and "lerobot_v3_dataset" in d["outputs"][-2]
@@ -77,10 +79,12 @@ def test_python_preserves_venv_symlink(tmp_path):
 
 
 def test_act_diagnostic_and_qualified_selection(tmp_path):
+    assets = tmp_path / "assets"
+    assets.mkdir()
     a = [
         "evaluate", "--model", "act", "--checkpoint", str(tmp_path / "ck"),
         "--lerobot-python", sys.executable, "--out", str(tmp_path / "o"),
-        "--asset-root", str(tmp_path / "assets"), "--manifest-sha", "a" * 64,
+        "--asset-root", str(assets), "--manifest-sha", "a" * 64,
     ]
     assert cli(*a, "--split", "locked40").returncode == 4
     d = plan(*a, "--split", "locked40", "--diagnostic")

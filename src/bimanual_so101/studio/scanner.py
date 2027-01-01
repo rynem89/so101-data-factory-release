@@ -20,19 +20,14 @@ from .pathjail import DataRoot, walk_limited
 CHUNK_BUDGET_MS = 400.0
 MEDIA_SUFFIXES: tuple[str, ...] = (".mp4", ".m4v", ".webm", ".gif", ".png", ".jpg", ".jpeg")
 
-# Measured RTX 5090 policy-only telemetry supplement for immutable legacy result JSONs
-# that intentionally omit latency fields (never simulator FPS/throughput metrics).
-_KNOWN_POLICY_TELEMETRY: dict[str, dict[str, Any]] = {
-    "diffusion_028000_ema": {
-        "mean_ms": 56.51,
-        "p50_ms": 52.11,
-        "p95_ms": 63.60,
-        "chunk_budget_ms": CHUNK_BUDGET_MS,
-        "acc_l2_mean": 5.85,
-        "jerk_l2_mean": 205.30,
-        "boundary_to_within_ratio": 1.246,
-        "precision": "bfloat16",
-    },
+# Strict allowlist mapping bundled champion checkpoint_ids to their exact asset filenames.
+# Historical / non-champion runs NEVER inherit another checkpoint's videos.
+_BUNDLED_CHAMPION_VIDEO_PREFIXES: dict[str, tuple[str, ...]] = {
+    "cosmos3_edge_r32_036k_ema": ("cosmos36k_",),
+    "diffusion_028000_ema": ("diffusion_",),
+    "smolvla_032000_ema": ("smolvla_",),
+    "xvla_v5_12k_ema": ("xvla_",),
+    "act_adaptive_v2_d1792000_u018667_ema": ("act_",),
 }
 
 _FAMILY_ALIASES: tuple[tuple[str, str], ...] = (
@@ -192,18 +187,29 @@ def _discover_videos(videos_roots: list[DataRoot]) -> list[dict[str, Any]]:
 
 def _match_videos(run: EvalRun, all_videos: list[dict[str, Any]]) -> list[dict[str, Any]]:
     matches: list[dict[str, Any]] = []
-    fam_token = run.policy_family.split("_")[0]
     run_seeds = {int(s["seed"]) for s in run.seeds if s.get("seed") is not None}
     explicit_paths = {str(s["video_path"]) for s in run.seeds if s.get("video_path")}
+    champ_prefixes = _BUNDLED_CHAMPION_VIDEO_PREFIXES.get(run.checkpoint_id, ())
+    is_catalog_run = run.status == "verified" and Path(run.source_file).name.endswith("_verified.json")
+    run_dir = Path(run.source_file).parent.as_posix()
     for v in all_videos:
-        name_low = v["path"].lower()
+        name_low = v["name"].lower()
         basename = Path(v["path"]).name
-        if (
-            v["family_hint"] == run.policy_family
-            or fam_token in name_low
-            or any(ep.endswith(basename) for ep in explicit_paths)
-            or (v["family_hint"] == "other" and v["seed"] is not None and v["seed"] in run_seeds)
+        v_rel = str(v["path"])
+        matched = False
+        if any(ep == v_rel or ep.endswith("/" + basename) or ep == basename for ep in explicit_paths):
+            matched = True
+        elif champ_prefixes and any(name_low.startswith(pfx) for pfx in champ_prefixes):
+            matched = True
+        elif (
+            not is_catalog_run
+            and v["family_hint"] == "other"
+            and v["seed"] is not None
+            and v["seed"] in run_seeds
+            and (run_dir in ("", ".") or v_rel.startswith(run_dir + "/") or v["root_id"] != run.source_root_id)
         ):
+            matched = True
+        if matched:
             matches.append(v)
     # Show MP4 videos first, then GIF previews, sorted by seed.
     matches.sort(key=lambda x: (0 if x["kind"] == "video" else 1, x["seed"] or 999999, x["name"]))
@@ -220,10 +226,12 @@ def _normalize_per_seed_list(raw_rows: Any) -> list[dict[str, Any]]:
         rw_st = r.get("rw_stages") or {}
         st_st = r.get("strict_stages") or {}
         rwr = bool(r["rw_retreat"]) if "rw_retreat" in r else bool(r.get("real_world_passed") and r.get("retreat_bonus"))
+        rwb = bool(r["rw_basket"]) if "rw_basket" in r else (bool(r["real_world_passed"]) if "real_world_passed" in r else rwr)
         st_ok = bool(r["strict1050"]) if "strict1050" in r else bool(r.get("strict_passed"))
         entry = {
             "seed": int(r["seed"]),
             "randomized": bool(r.get("randomized")),
+            "rw_basket": rwb,
             "rw_retreat": rwr,
             "strict1050": st_ok,
             "pickup": bool(r["pickup"]) if "pickup" in r else bool(rw_st.get("pickup") or st_st.get("pickup")),
@@ -299,7 +307,7 @@ def _parse_benchmark_result_v1(doc: dict[str, Any], rel_path: str, root: DataRoo
     for row in evaluation.get("locked40") or []:
         cid = str(row.get("checkpoint_id") or doc.get("record_id") or "ckpt")
         total = int(row.get("total_episodes", 40))
-        tel_raw = row.get("policy_telemetry") or _KNOWN_POLICY_TELEMETRY.get(cid)
+        tel_raw = row.get("policy_telemetry")
         lat, smooth = _format_latency(tel_raw)
         # Strict VRAM separation: NEVER substitute training VRAM into eval peak_vram_mib!
         eval_vram = row.get("eval_peak_vram_mib")
@@ -406,12 +414,20 @@ def _parse_native_summary(doc: dict[str, Any], rel_path: str, root: DataRoot) ->
     for s in doc.get("per_seed") or []:
         if not isinstance(s, dict):
             continue
+        rw_st = s.get("rw_stages") or {}
+        st_st = s.get("strict_stages") or {}
+        rwb = bool(s.get("real_world_passed"))
+        rwr = bool(s.get("real_world_passed") and s.get("retreat_bonus"))
         seeds.append(
             {
                 "seed": s.get("seed"),
                 "randomized": bool(s.get("randomized")),
-                "rw_retreat": bool(s.get("real_world_passed") and s.get("retreat_bonus")),
+                "rw_basket": rwb,
+                "rw_retreat": rwr,
                 "strict1050": bool(s.get("strict_passed")),
+                "pickup": bool(rw_st.get("pickup") or st_st.get("pickup")),
+                "handover": bool(rw_st.get("handover") or st_st.get("handover")),
+                "steps": int(s.get("rw_control_steps") or s.get("control_steps") or 0),
                 "reason": str(s.get("rw_reason") or s.get("strict_failure") or s.get("guard_failure") or ""),
             }
         )

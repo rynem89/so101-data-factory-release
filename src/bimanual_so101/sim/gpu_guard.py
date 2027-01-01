@@ -975,6 +975,14 @@ def _snapshot_windows_ppid_map() -> dict[int, int]:
         ]
 
     k32 = ctypes.windll.kernel32
+    k32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    k32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
+    k32.Process32FirstW.restype = wintypes.BOOL
+    k32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(_PROCESSENTRY32W)]
+    k32.Process32NextW.restype = wintypes.BOOL
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    k32.CloseHandle.restype = wintypes.BOOL
     snap = k32.CreateToolhelp32Snapshot(th32cs_snapprocess, 0)
     if snap == invalid_handle_value or not snap:
         raise RuntimeError("CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS) failed")

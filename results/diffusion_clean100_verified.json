@@ -580,7 +580,19 @@
           "train_cmd": "python scripts/factory.py train --task handover --model diffusion --data-profile fresh --dataset $DATA --manifest $MANIFEST --manifest-sha $SHA --backbone $RESNET18 --out outputs/diff_run --check",
           "eval_cmd": "python scripts/factory.py evaluate --task handover --model diffusion --split locked40 --checkpoint $CKPT --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_diff_40 --check",
           "recipe_doc": "docs/recipes/diffusion.md",
-          "hf_repo": "https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema"
+          "hf_repo": "https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema",
+          "hf_revision": "ea6894956cd1bf14cffd99caf2fc49d5006348d3"
+        },
+        "policy_telemetry": {
+          "mean_ms": 56.51,
+          "p50_ms": 52.11,
+          "p95_ms": 63.6,
+          "chunk_budget_ms": 400.0,
+          "acc_l2_mean": 5.85,
+          "jerk_l2_mean": 205.3,
+          "boundary_to_within_ratio": 1.246,
+          "precision": "bfloat16",
+          "scope": "policy_only_locked40_rtx5090"
         }
       },
       {

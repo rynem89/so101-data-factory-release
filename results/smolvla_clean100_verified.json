@@ -562,10 +562,11 @@
             "Omitting --rename_map mismatches pretrained camera1/2/3 keys",
             "Training past 32K on Clean100 overfits (torque guards rose 8->13 at 48K)"
           ],
-          "train_cmd": "lerobot-train --policy.path=$SMOLVLA_BASE --policy.n_action_steps=8 --policy.chunk_size=50 --policy.push_to_hub=false --trackio.enable=false --dataset.repo_id=local/so101_clean100 --dataset.root=$DATA --rename_map='{\"observation.images.overview\":\"observation.images.camera1\",\"observation.images.left_wrist\":\"observation.images.camera2\",\"observation.images.right_wrist\":\"observation.images.camera3\"}' --batch_size=16 --steps=32000 --accelerator.mixed_precision=bf16 --ema.type=power --ema.sigma_rel=0.1 --output_dir=outputs/smolvla_32k",
-          "eval_cmd": "python scripts/eval_closed_loop.py --policy-type smolvla --checkpoint-dir $CKPT --split locked40 --record-videos failed --output-dir outputs/eval_smolvla_32k_40 --plan-only",
+          "train_cmd": "python scripts/factory.py train --task handover --model smolvla --data-profile fresh --python $TRAIN_PY --dataset $DATA --out outputs/smolvla_32k --check",
+          "eval_cmd": "See docs/recipes/smolvla.md (standalone LeRobot SmolVLA policy-server & locked40 evaluation workflow; factory.py studio inspects receipts)",
           "recipe_doc": "docs/recipes/smolvla.md",
-          "hf_repo": "https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema"
+          "hf_repo": "https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema",
+          "hf_revision": "b36eda591307ab5a10365fad43180979b8696cff"
         }
       },
       {

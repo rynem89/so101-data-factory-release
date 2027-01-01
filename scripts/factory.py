@@ -21,6 +21,7 @@ import json
 import os
 import random
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -56,8 +57,9 @@ CATEGORIES = {
 }
 DEFAULT_SEEDS = {"handover": 985100, "stack": 991050, "sorting": 996800, "box": 0}
 METRICS = {
-    "relaxed_rw_retreat": "Primary (SIM): full task completed within 82.5 s with stable basket settle and 3 s simultaneous rest + both arms home; slip logged rather than auto-failed; all hard safety guards active.",
-    "strict1050": "Secondary (SIM): full task + 3 s rest + both arms home within 52.5 s; in-jaw slip >5 mm or >10 deg fails strict.",
+    "rw_basket": "Primary (SIM): Task Completion — full pickup, mid-air handover, and settled cube inside the basket (≥0.5 s) within 82.5 s; in-jaw slip logged rather than auto-failed; all hard safety guards active.",
+    "relaxed_rw_retreat": "Bonus (SIM): same basket completion plus 3 s simultaneous rest + both arms home (within 3°).",
+    "strict1050": "Strict (SIM): full task + 3 s rest + both arms home within 52.5 s; in-jaw slip >5 mm or >10 deg fails strict.",
     "strict900": "Crosscheck (SIM): same strict criteria within 45 s.",
     "domain": "simulation only; identical native task/metric for reference policy comparisons",
 }
@@ -83,7 +85,12 @@ def path(v: str | Path) -> str:
 
 def interpreter(v: str | Path) -> str:
     # Preserve virtualenv symlink path so adjacent pyvenv.cfg resolves correctly.
-    return os.path.abspath(os.path.expanduser(str(v)))
+    raw = str(v)
+    if os.sep not in raw and (os.altsep is None or os.altsep not in raw):
+        found = shutil.which(raw)
+        if found:
+            return found
+    return os.path.abspath(os.path.expanduser(raw))
 
 
 def digest(v: str) -> str:
@@ -255,11 +262,22 @@ def plan(
         and live
         and gpu
         and a.op in ("expert", "generate", "export", "evaluate")
-        and resolve_asset_root(a) is None
         and not (a.op == "expert" and (a.gui or a.mode == "gui"))
     ):
-        live = None
-        blocker = "Supply --asset-root (or set SO101_ASSET_ROOT) to enable native GPU execution."
+        aroot = resolve_asset_root(a)
+        if aroot is None:
+            live = None
+            blocker = "Supply --asset-root (or set SO101_ASSET_ROOT) to enable native GPU execution."
+        elif not aroot.is_dir():
+            live = None
+            blocker = f"--asset-root / SO101_ASSET_ROOT directory does not exist: {aroot}"
+        elif (
+            getattr(a, "task", None) != "box"
+            and not (aroot / "camera_equipped/portable_manifest.json").is_file()
+            and not getattr(a, "manifest_sha", None)
+        ):
+            live = None
+            blocker = f"--asset-root is missing camera_equipped/portable_manifest.json (and no --manifest-sha given): {aroot}"
     return {
         "scope": scope,
         "execute_blocker": blocker,

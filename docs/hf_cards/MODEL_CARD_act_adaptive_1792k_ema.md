@@ -1,7 +1,7 @@
 ---
 license: other
-license_name: owner-selected-before-publish
-license_link: https://choosealicense.com/
+license_name: apache-2.0-with-imagenet-resnet18-notice
+license_link: https://huggingface.co/rynem8/so101-newton-act-clean100-ema/blob/main/LICENSE
 library_name: lerobot
 tags:
   - robotics

@@ -69,7 +69,7 @@ PINNED_PORTABLE_MANIFEST_SHA256 = da.PINNED_PORTABLE_MANIFEST_SHA256
 PINNED_BOX_MANIFEST_SHA256 = "6b7de99c9f7e4d74bca1f0741a2fdf32aaa0fcdf1bf45030cbb77ae7903dabca"
 LEGACY_BOX_MANIFEST_SHA256 = "138493ef88f8fd8cffe6b0a7b5fdcaffaacff025ab5195ebecef3dd867fa3ce2"
 DEFAULT_ASSETS_HF_REPO = "rynem8/so101-newton-assets"
-DEFAULT_ASSETS_HF_REVISION = "eb219677330c33a3a7d52a2d00f4027a05ed7b4c"
+DEFAULT_ASSETS_HF_REVISION = "3998a4ca76cc18dca497e38c00291f0161b26ba3"
 DEFAULT_ASSETS_HF_REF = f"{DEFAULT_ASSETS_HF_REPO}@{DEFAULT_ASSETS_HF_REVISION}"
 
 
@@ -141,17 +141,22 @@ def _download_hf_subdir(
     with tempfile.TemporaryDirectory(prefix=".so101_hf_boot_", dir=str(dst.parent)) as tmp_root:
         tmp_path = Path(tmp_root)
         if download_fn is None:
-            from huggingface_hub import snapshot_download  # type: ignore[import-not-found]
-
             prev_xet = os.environ.get("HF_HUB_DISABLE_XET")
             # On Windows, default straight to sequential non-Xet transfer to avoid HTTPX2/Xet stalls.
             disable_xet = os.name == "nt"
             workers = 1 if os.name == "nt" else 4
+            if disable_xet:
+                os.environ["HF_HUB_DISABLE_XET"] = "1"
+            import huggingface_hub.constants as hf_constants  # type: ignore[import-not-found]
+            from huggingface_hub import snapshot_download  # type: ignore[import-not-found]
+
+            prev_const_xet = getattr(hf_constants, "HF_HUB_DISABLE_XET", None)
             last_exc: Exception | None = None
             try:
                 for attempt in range(max(1, int(max_attempts))):
                     if disable_xet:
                         os.environ["HF_HUB_DISABLE_XET"] = "1"
+                        hf_constants.HF_HUB_DISABLE_XET = True
                     try:
                         snapshot_download(
                             repo_id=repo_id,
@@ -177,6 +182,8 @@ def _download_hf_subdir(
                     os.environ.pop("HF_HUB_DISABLE_XET", None)
                 else:
                     os.environ["HF_HUB_DISABLE_XET"] = prev_xet
+                if prev_const_xet is not None:
+                    hf_constants.HF_HUB_DISABLE_XET = prev_const_xet
         else:
             try:
                 download_fn(

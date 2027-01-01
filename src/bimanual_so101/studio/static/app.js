@@ -287,7 +287,7 @@
     for (const r of state.runs) {
       const opt = document.createElement("option");
       opt.value = r.id;
-      opt.textContent = `${r.label} (${r.rw_retreat.passed}/${r.rw_retreat.total})`;
+      opt.textContent = `${r.label} (${r.rw_basket.passed}/${r.rw_basket.total})`;
       selRun.appendChild(opt);
     }
     if (state.runs.some((r) => r.id === prev)) selRun.value = prev;
@@ -341,8 +341,9 @@
       return;
     }
     const filtered = allSeeds.filter((s) => {
-      if (state.seedFilter === "pass") return s.rw_retreat;
-      if (state.seedFilter === "fail") return !s.rw_retreat;
+      const basketOk = s.rw_basket != null ? Boolean(s.rw_basket) : Boolean(s.rw_retreat);
+      if (state.seedFilter === "pass") return basketOk;
+      if (state.seedFilter === "fail") return !basketOk;
       if (state.seedFilter === "video") return Boolean(findVideoForSeed(run, s.seed) || s.video_path);
       return true;
     });
@@ -359,11 +360,14 @@
       grid.className = "seed-chips";
       for (const s of rows) {
         const hasVid = Boolean(findVideoForSeed(run, s.seed) || s.video_path);
+        const basketOk = s.rw_basket != null ? Boolean(s.rw_basket) : Boolean(s.rw_retreat);
+        const basketNoRetreat = basketOk && !s.rw_retreat;
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = `seed-chip ${s.rw_retreat ? "pass" : "fail"}${state.selectedSeed === s.seed ? " selected" : ""}`;
-        btn.title = s.reason || (s.rw_retreat ? "PASS" : "FAIL");
-        btn.innerHTML = `<span>${s.seed}</span><span class="vid-dot">${hasVid ? "▶ " : ""}${s.rw_retreat ? "✓" : "✗"}</span>`;
+        btn.className = `seed-chip ${basketOk ? "pass" : "fail"}${basketNoRetreat ? " basket-only" : ""}${state.selectedSeed === s.seed ? " selected" : ""}`;
+        btn.title = basketNoRetreat ? "BASKET PASS (NO RETREAT)" : (s.reason || (s.rw_retreat ? "PASS" : "FAIL"));
+        const sym = s.rw_retreat ? "✓" : (basketNoRetreat ? "◐" : "✗");
+        btn.innerHTML = `<span>${s.seed}</span><span class="vid-dot">${hasVid ? "▶ " : ""}${sym}</span>`;
         btn.addEventListener("click", () => selectSeed(run, s));
         grid.appendChild(btn);
       }
@@ -376,14 +380,20 @@
     renderSeedChips(run);
     const detail = $("seed-detail-card");
     detail.hidden = false;
+    const basketOk = s.rw_basket != null ? Boolean(s.rw_basket) : Boolean(s.rw_retreat);
+    const statusLabel = s.rw_retreat
+      ? "PASS RW1650+retreat"
+      : (basketOk ? "BASKET PASS (NO RETREAT)" : "FAIL");
+    const statusCls = basketOk ? "good" : "low";
     detail.innerHTML = `
-      <strong>Seed ${s.seed} (${s.randomized ? "Random" : "Nominal"}) — <span class="${s.rw_retreat ? "good" : "low"}">${s.rw_retreat ? "PASS RW1650+retreat" : "FAIL"}</span></strong>
+      <strong>Seed ${s.seed} (${s.randomized ? "Random" : "Nominal"}) — <span class="${statusCls}">${statusLabel}</span></strong>
       <div class="seed-detail-grid">
+        <div><span>RW1650 Basket</span><strong>${basketOk ? "PASS" : "FAIL"}</strong></div>
+        <div><span>+Retreat Bonus</span><strong>${s.rw_retreat ? "YES" : "NO"}</strong></div>
         <div><span>Strict1050</span><strong>${s.strict1050 ? "PASS" : "FAIL"}</strong></div>
-        <div><span>Pickup</span><strong>${s.pickup ? "Yes" : "No"}</strong></div>
-        <div><span>Handover</span><strong>${s.handover ? "Yes" : "No"}</strong></div>
+        <div><span>Pickup / Handover</span><strong>${s.pickup ? "Yes" : "No"} / ${s.handover ? "Yes" : "No"}</strong></div>
         <div><span>Control Steps</span><strong>${s.steps || "—"}</strong></div>
-        <div style="grid-column:span 2;"><span>Outcome / Guard Reason</span><strong>${esc(s.reason || "success_with_retreat")}</strong></div>
+        <div><span>Outcome / Guard</span><strong>${esc(s.reason || (s.rw_retreat ? "success_with_retreat" : (basketOk ? "success_placed" : "failed")))}</strong></div>
       </div>
     `;
     const matched = findVideoForSeed(run, s.seed);

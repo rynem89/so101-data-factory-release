@@ -161,9 +161,13 @@ def resolve_robot_usd_path(cli_override: str | Path | None = None, *, must_exist
 _WINDOWS_CORE_ENV_KEYS: tuple[str, ...] = (
     "SystemRoot",
     "SYSTEMROOT",
+    "SystemDrive",
     "WINDIR",
     "COMSPEC",
     "PATHEXT",
+    "ProgramFiles",
+    "ProgramFiles(x86)",
+    "CUDA_PATH",
     "TEMP",
     "TMP",
     "LOCALAPPDATA",

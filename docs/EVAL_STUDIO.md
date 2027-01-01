@@ -2,7 +2,7 @@
 
 > [← Back to README](../README.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md) · [Training Recipes](TRAINING_RECIPES.md) · [Factory CLI](FACTORY_CLI.md)
 
-**Eval Studio v3.1** (`src/bimanual_so101/studio/`) is a zero-Node.js, zero-external-dependency, strictly **read-only** web dashboard built right into the SO-101 Data Factory. Ships preloaded with **16** verified `locked40` benchmark records across **Cosmos3-Edge R32 (`36K`/`32K`/`40K`)**, **Diffusion H32**, **SmolVLA 32K/48K/16K**, **X-VLA v5 PowerEMA (`12K`/`16K`) + v4 (`3K`/`8K`)**, and **ACT Adaptive v2**. **13 of 16** records include full 40-seed outcome chips (**15 of 16** include `training_recipe` provenance cards; `act_032000` has 40-seed chips without a recipe card; Diffusion `12.5K`/`16K`/`32K` are summary-only with recipe cards).
+**Eval Studio v3.1** (`src/bimanual_so101/studio/`) is a zero-Node.js, zero-external-dependency, strictly **read-only** web dashboard built right into the SO-101 Data Factory. Ships preloaded with **16** verified `locked40` benchmark records across **Cosmos3-Edge R32 (`36K`/`32K`/`40K`)**, **Diffusion H32**, **SmolVLA 32K/48K/16K**, **X-VLA v5 PowerEMA (`12K`/`16K`) + v4 (`3K`/`8K`)**, and **ACT Adaptive v2**. **13 of 16** records include full 40-seed outcome chips, and **6 of 16** champion/base records include exact per-checkpoint `training_recipe` provenance cards (the 10 historical checkpoints intentionally set `training_recipe: null` with zero fallback inheritance).
 
 ## Quick Launch
 
