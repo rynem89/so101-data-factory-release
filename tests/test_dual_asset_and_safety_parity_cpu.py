@@ -293,6 +293,7 @@ def test_stage1_n2_default_all_wave_stop_and_early_finish_hold() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.sim_deps
 def test_dual_asset_portable_negatives_and_pre_torch_guards(tmp_path: Path) -> None:
     phys = tmp_path / "phys.usd"
     ana = tmp_path / "ana.usda"

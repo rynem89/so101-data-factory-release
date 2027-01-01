@@ -18,7 +18,7 @@
 |---|---|
 | ![X-VLA v5 12K seed 5002 pass](../../assets/media/eval/xvla_seed5002_nom.gif) | ![X-VLA v5 12K seed 5105 pass](../../assets/media/eval/xvla_seed5105_rand.gif) |
 
-*4-seed policy-only telemetry (`5001, 5002, 5101, 5105`; `n=610` calls): latency **`62.68 / 61.48 / 65.07 ms`** (`mean/p50/p95`, `0.16×/0.15×/0.16×` of `400 ms` budget — RT capable), acc L2 `5.2882 / 12.5701 rad/s²`, jerk L2 `185.6803 / 432.9505 rad/s³`, boundary/within `0.035 / 0.0204 rad` (`1.716×`).*
+*Policy-only latency: **`57.78 ms`** `locked40` mean; 4-seed preview (`5001, 5002, 5101, 5105`; `n=610` calls): **`62.68 / 61.48 / 65.07 ms`** (`mean/p50/p95`, `0.16×/0.15×/0.16×` — **policy latency within `400 ms` chunk budget**), acc L2 `5.2882 / 12.5701 rad/s²`, jerk L2 `185.6803 / 432.9505 rad/s³`, boundary/within `0.035 / 0.0204 rad` (`1.716×`).*
 
 ## Download & Inspect Checkpoint (Hosted on Hugging Face)
 

@@ -20,12 +20,12 @@ export PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES=""
 .venv-cpu/bin/python scripts/check_env.py
 .venv-cpu/bin/python scripts/factory.py studio --host 127.0.0.1 --port 8420
 ```
-Open **`http://127.0.0.1:8420`** to browse all **16** preloaded `locked40` benchmark records (**13 of 16** with full 40-seed outcome chips; **15 of 16** with recipe cards; **3** historical Diffusion runs are summary-only) and verified passing rollout GIFs.
+Open **`http://127.0.0.1:8420`** to browse all **16** preloaded `locked40` benchmark records (**13 of 16** with full 40-seed outcome chips; **5** champion/base records with exact per-checkpoint recipe cards, historical checkpoints marked unavailable with zero fallback inheritance) and verified passing rollout GIFs.
 
 ### Track B — Native Simulation (Generate Data or Evaluate)
 - **Ubuntu Linux (Verified — RTX 5090 32 GiB):** see the self-contained **[Ubuntu End-to-End `handover` Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-ubuntu-linux)**.
 - **Windows 11 Native (HOLD — awaiting live laptop retest on latest commit, RTX 4070 8 GB):** see the **[Windows 11 PowerShell Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-windows-11-powershell)** and **[Windows 11 Laptop Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md)**.
-- **External robot bundle (`portable_dual_assets`, `75.41 MiB`, 21 deps):** Excluded from Git to stay under `< 1 MiB`/file — the 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** (with `17` `OmniPBR` prim references and **zero `.mdl` shader bytes**). Verify an existing bundle with `scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"` or opt-in `--bootstrap-hf rynem8/so101-newton-assets@2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316 --out-dir "$SO101_ASSET_ROOT"` (see [Assets & Licenses](docs/ASSETS_AND_LICENSES.md)).
+- **External robot bundle (`portable_dual_assets`, `75.41 MiB`, 21 deps):** Excluded from Git to stay under `< 1 MiB`/file — the 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** (with `17` `OmniPBR` prim references and **zero `.mdl` shader bytes**). Verify an existing bundle with `scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"` or opt-in `--bootstrap-hf rynem8/so101-newton-assets@eb219677330c33a3a7d52a2d00f4027a05ed7b4c --out-dir "$SO101_ASSET_ROOT"` (see [Assets & Licenses](docs/ASSETS_AND_LICENSES.md)).
 
 ### Track C — Training-Only (Local GPU or Cloud, No Isaac Sim Required)
 ```bash
@@ -84,7 +84,7 @@ Click any task name to open its deep-dive (scene script, layout, parameters, Pyt
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | **`handover`** *(flagship)* | Yes | Yes | Clean + corrective | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | **Yes** (`act`/`diffusion`/`cosmos`; SmolVLA/X-VLA via standalone evaluators) | **Yes** |
 | **`stack`** | Yes | Yes | Clean* (`10-demo live GPU run: 5/10 accepted & exported`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
-| **`sorting`** | Yes | Yes | Clean* (`Stage-1 physics cert 0/10 on live rerun — under diagnosis`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
+| **`sorting`** | Yes | Yes | Clean* (`Stage-1 physics cert 0/10 on live rerun v3 — under diagnosis`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
 | **`box`** *(needs `SO101_BOX_SOURCE`)* | Yes | Yes | Clean* (`10-demo live GPU run: 6/10 accepted & exported`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
 
 *\*Built-in `factory.py evaluate` currently targets `handover` (`cube_handover_v1`). See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#evaluating-stack-sorting-box-or-custom-tasks-closed-loop) to wire `stack`, `sorting`, `box`, or custom evaluators.*
@@ -120,11 +120,11 @@ python scripts/factory.py view --task handover --view overview --seed 991100 --o
 ```
 
 ### Step 2 — Run 1 Expert Demo (`factory.py expert`)
-Plan, physically certify under 60 Hz guards, and render **1 demo** at any chosen or `random` seed.
+Plan, physically certify under 60 Hz guards, and render **1 demo** at any chosen or `random` seed (replace `--task handover` with `stack`, `sorting`, or `box` to test the other tasks).
 → Deep-dives: **[How the Expert Works](docs/EXPERT_AND_SCHEDULEGEN.md)** · **[Build Your Own Task](docs/BUILD_YOUR_OWN.md)**
 
 ```bash
-python scripts/factory.py expert --task stack --seed 991050 --out outputs/stack_ep1 --check
+python scripts/factory.py expert --task handover --seed 985100 --out outputs/handover_ep1 --check
 ```
 
 ### Step 3 — Multiply Clean Demos with ScheduleGen (`factory.py generate`)
@@ -134,7 +134,7 @@ Adapt expert motion across randomized seeds headless (`--gui` is single-demo han
 ![ScheduleGen 4-Stage Pipeline](assets/media/arch/schedulegen_pipeline.svg)
 
 ```bash
-python scripts/factory.py generate --task sorting --count 10 --workers 4 --seed 997300 --render --out outputs/sorting_10 --check
+python scripts/factory.py generate --task handover --count 10 --workers 4 --seed 985200 --render --out outputs/handover_10 --check
 ```
 
 ### Step 4 — Export to LeRobot v3 (`factory.py export`)
@@ -190,22 +190,23 @@ Evaluate closed-loop on `dev4`, `dev8`, or **`locked40`** (`20` nominal `5000..5
 → Deep-dives: **[Evaluation & Results](docs/EVALUATION_AND_RESULTS.md)** · **[Reproducibility](docs/REPRODUCIBILITY.md)**
 
 **Metric Definitions (Simulation Only — Zero Physical-Robot Claims):**
-- **`RW1650+retreat` (Relaxed Primary, `82.5 s` / `1,650` ticks):** Complete pickup, lift, mid-air handover, basket settle (≥0.5 s), and 3 s simultaneous resting cube + both arms within 3° of home. Logs in-jaw slip without failing solely for slip; **all hard safety guards remain active** (`3.35 Nm` torque, forbidden/distractor contacts, wrist camera clearance, drop).
-- **`Strict1050` (Secondary, `52.5 s` / `1,050` ticks):** Same full task + 3 s resting-at-home dwell; in-jaw slip `>5 mm` or `>10°` under sole support fails strict.
-- **Latency:** Policy-only inference measured on RTX 5090 at `H=8` (`400 ms` chunk execution budget at `20 Hz`). Zero simulator FPS benchmarks published.
+- **Task Completion — `RW1650` Basket (Primary, `82.5 s` / `1,650` ticks):** Full pickup, lift, mid-air handover, and settled cube inside the basket (≥0.5 s). Logs in-jaw slip without failing solely for slip; **all hard safety guards remain active** (`3.35 Nm` torque, forbidden/distractor contacts, wrist camera clearance, drop).
+- **`+Retreat Bonus`:** Same basket completion **plus** 3 s simultaneous resting cube and both arms within 3° of home.
+- **`Strict1050` (`52.5 s` / `1,050` ticks):** Same full task + 3 s resting-at-home dwell; in-jaw slip `>5 mm` or `>10°` under sole support fails strict.
+- **Latency:** Policy-only inference measured on RTX 5090 at `H=8` (`400 ms` chunk budget at `20 Hz`). Zero simulator FPS benchmarks published.
 
-| Supported Policy (Frozen EMA) | `RW1650+retreat` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | Training Exposure | Policy Latency (`mean / p95`, vs `400 ms`) |
-|---|---:|---:|---:|---:|
-| **[Cosmos3-Edge R32 `36K` EMA](docs/recipes/cosmos3_edge.md)** | **34/40 (85.0%)** (`16/18` · **`36/40` RW basket**) | **32/40 (80.0%)** (`16/16`) | **`~288K` draws (`3.79×`)** | `615.94 / 648.50 ms` (`1.62×` — > `400 ms` budget) |
-| **[Diffusion 28K EMA](docs/recipes/diffusion.md)** | **28/40 (70.0%)** (17/11) | **28/40 (70.0%)** (17/11) | `1.792M` draws (`21.9×`) | **`56.51 / 63.60 ms`** (**`0.14×` RT**) |
-| **[SmolVLA 32K EMA](docs/recipes/smolvla.md)** | **26/40 (65.0%)** (16/10) | **25/40 (62.5%)** (16/9) | `512K` draws (`6.20×`) | **`89.89 / 98.52 ms`** (**`0.22×` RT**) |
-| **[X-VLA v5 12K PowerEMA](docs/recipes/xvla.md)** | **24/40 (60.0%)** (11/13) | **24/40 (60.0%)** (11/13) | **`192K` draws (`2.33×`)** | **`62.68 / 65.07 ms`** (**`0.16×` RT**, 4-seed) |
-| **[ACT Adaptive v2 EMA](docs/recipes/act.md)** | **20/40 (50.0%)** (8/12) | **18/40 (45.0%)** (7/11) | `1.792M` draws (`22.5×`) | **`21.50 / 22.03 ms`** (**`0.05×` RT**) |
+| Supported Policy (Frozen EMA) | Task Completion: `RW1650` Basket (Nom / Rnd) | `+Retreat Bonus` | `Strict1050` (Nom / Rnd) | Training Exposure | Policy Latency (`mean / p95`, vs `400 ms`) |
+|---|---:|---:|---:|---:|---:|
+| **[Cosmos3-Edge R32 `36K` EMA](docs/recipes/cosmos3_edge.md)** | **36/40 (90.0%)** (`16/20`) | 34/40 (85.0%) | **32/40 (80.0%)** (`16/16`) | **`~288K` draws (`3.79×`)** | `615.94 / 648.50 ms` (`1.54×` / `1.62×` above 400 ms chunk budget) |
+| **[Diffusion 28K EMA](docs/recipes/diffusion.md)** | **28/40 (70.0%)** (`17/11`) | 28/40 (70.0%) | **28/40 (70.0%)** (`17/11`) | `1.792M` draws (`21.9×`) | `56.51 / 63.60 ms` (`0.14×` — within 400 ms chunk budget) |
+| **[SmolVLA 32K EMA](docs/recipes/smolvla.md)** | **26/40 (65.0%)** (`16/10`) | 26/40 (65.0%) | **25/40 (62.5%)** (`16/9`) | `512K` draws (`6.20×`) | `89.89 / 98.52 ms` (`0.22×` — within 400 ms chunk budget) |
+| **[X-VLA v5 12K PowerEMA](docs/recipes/xvla.md)** | **24/40 (60.0%)** (`11/13`) | 24/40 (60.0%) | **24/40 (60.0%)** (`11/13`) | **`192K` draws (`2.33×`)** | `57.78 ms` `locked40` / `62.68 ms` 4-seed (`0.14×` — within 400 ms chunk budget) |
+| **[ACT Adaptive v2 EMA](docs/recipes/act.md)** | **20/40 (50.0%)** (`8/12`) | 20/40 (50.0%) | **18/40 (45.0%)** (`7/11`) | `1.792M` draws (`22.5×`) | `21.50 / 22.03 ms` (`0.05×` — within 400 ms chunk budget) |
 
 *Training exposure and checkpoint selection differ across policies. See [Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md) for measured PyTorch vs total GPU VRAM and [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md) for smoothness/jerk telemetry.*
 
 ### Step 7 — Inspect & Compare in Eval Studio v3.1 (`factory.py studio`)
-Zero-Node.js, strictly read-only web dashboard shipping with **16** verified `locked40` records (**13 of 16** with full 40-seed outcome chips; **15 of 16** with recipe cards; **3** historical Diffusion runs are summary-only).
+Zero-Node.js, strictly read-only web dashboard shipping with **16** verified `locked40` records (**13 of 16** with full 40-seed outcome chips; **5** champion/base records with exact per-checkpoint recipe cards, historical checkpoints marked unavailable).
 → Deep-dive: **[Eval Studio v3.1 Guide](docs/EVAL_STUDIO.md)**
 
 ```bash

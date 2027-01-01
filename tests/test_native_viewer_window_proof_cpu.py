@@ -13,6 +13,7 @@ N=types.SimpleNamespace
 def fixture(monkeypatch):
     monkeypatch.setenv("DISPLAY",":mock")
     monkeypatch.setattr(m.subprocess,"run",lambda *a,**kw:N(stdout="Map State: IsViewable"))
+    monkeypatch.setattr(m,"_verify_win32_window_visible",lambda hwnd: {"hwnd": int(hwnd), "visible": True, "left": 0, "top": 0, "right": 1280, "bottom": 720})
     class NewtonGLVisualizer:
         pass
     viz=NewtonGLVisualizer();viz._is_initialized=True;viz.is_closed=False;viz.is_running=lambda:True
@@ -34,7 +35,9 @@ def test_false_gui_rejected(monkeypatch,mode):
     if mode=="no_view":sim.visualizers=[]
     elif mode=="headless":viz._runtime_headless=True
     elif mode=="hidden":w.visible=False
-    elif mode=="unmapped":monkeypatch.setattr(m.subprocess,"run",lambda *a,**kw:N(stdout="Map State: IsUnMapped"))
+    elif mode=="unmapped":
+        monkeypatch.setattr(m.subprocess,"run",lambda *a,**kw:N(stdout="Map State: IsUnMapped"))
+        monkeypatch.setattr(m,"_verify_win32_window_visible",lambda _hwnd: (_ for _ in ()).throw(ValueError("Window not visible")))
     elif mode=="no_frame":viz._viewer._frame_count=0
     elif mode=="blank":viz._viewer.get_frame=lambda **kw:N(numpy=lambda:np.zeros((160,160,3),np.uint8))
     elif mode=="no_rtx":viz.rtx_rendering=False
@@ -180,6 +183,7 @@ def test_native_frame_capture_scene_only_and_control_opt_in(monkeypatch):
     assert viewer._display_options_user["show_ui"] is True
 
 
+@pytest.mark.sim_deps
 def test_sensor_snapshot_native_api_contract_cpu(tmp_path):
     class Cam:
         def __init__(self,i):

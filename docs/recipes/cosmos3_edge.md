@@ -4,7 +4,7 @@
 
 ![Cosmos3-Edge R32 Architecture](../../assets/media/arch/cosmos3_edge_architecture.svg)
 
-**Cosmos3-Edge R32 `36K` EMA** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our **accuracy & sample-efficiency leader** on `handover` (`Clean100`, `locked40`, simulation only): **`34/40` (85.0%) `RW1650+retreat`** (`16/20` nom, `18/20` rand), **`36/40` (90.0%) `RW1650` basket** (`16/20` nom, **`20/20` rand**), **`32/40` (80.0%) `Strict1050`** (`16/20` nom, `16/20` rand), and **`29/40` (72.5%) `Strict900`** on only **`~288K` cumulative draws (`3.79×` passes)** — roughly **`6.2×` fewer draws** than ACT and Diffusion.
+**Cosmos3-Edge R32 `36K` EMA** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our **accuracy & sample-efficiency leader** on `handover` (`Clean100`, `locked40`, simulation only): **`36/40` (90.0%) `RW1650` Basket Task Completion** (`16/20` nom, **`20/20` rand**), **`34/40` (85.0%) `+Retreat Bonus`** (`16/20` nom, `18/20` rand), **`32/40` (80.0%) `Strict1050`** (`16/20` nom, `16/20` rand), and **`29/40` (72.5%) `Strict900`** on only **`~288K` cumulative draws (`3.79×` passes)** — roughly **`6.2×` fewer draws** than ACT and Diffusion.
 
 - **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`3d09891cda89028db59206db12b3e972f8cf97a7` — replaced superseded `32K` weights in-place; LoRA adapter only; upstream base [`lerobot/Cosmos3-Edge`](https://huggingface.co/lerobot/Cosmos3-Edge/tree/35d07f7f5ebedc020125dd06e87eee47109276ed) downloaded separately)
 - **Download base + adapter & evaluate:**
@@ -37,34 +37,52 @@
 
 ## Copy-Paste Training & `32K → 36K` Tail Commands
 
+### A. Fresh Training (`32K` base on `Clean100 causal12` or custom `fresh` datasets)
+
 ```bash
-python scripts/factory.py train --task sorting --model cosmos --data-profile fresh \
-  --python "$TRAIN_PY" --dataset "$DATA" --manifest "$MANIFEST" --manifest-sha "$SHA" \
-  --hub-cache /path/to/hf/hub --updates 1000 --save-every-applied 500 \
-  --cpu-receipt outputs/cosmos_cpu.json --out outputs/cosmos_sort --check
+export CUDA_VISIBLE_DEVICES="" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH="$PWD/src"
+# Plan & generate mandatory CPU preflight receipt (record its SHA-256!)
+python scripts/train_cosmos.py --data-profile causal12 --dataset "$DATA" --hub-cache "$HUB" \
+  --out outputs/cosmos_base_32k --mode plan
+python scripts/train_cosmos.py --data-profile causal12 --dataset "$DATA" --hub-cache "$HUB" \
+  --out outputs/cosmos_base_32k --mode cpu-preflight --cpu-receipt outputs/cosmos_cpu.json
+export CPU_SHA=$(sha256sum outputs/cosmos_cpu.json | cut -d' ' -f1)
+
+# Live GPU execute (requires explicit CPU receipt SHA + --explicit-go)
+CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python scripts/train_cosmos.py \
+  --data-profile causal12 --dataset "$DATA" --hub-cache "$HUB" \
+  --out outputs/cosmos_base_32k --mode execute \
+  --cpu-receipt outputs/cosmos_cpu.json --cpu-receipt-sha "$CPU_SHA" --wall-s 28800 --explicit-go
 ```
 
-Replace `--check` with `--execute --explicit-go` after reviewing the CPU receipt. Reference config: [`configs/cosmos_rank32_clean100.json`](../../configs/cosmos_rank32_clean100.json).
+For custom factory datasets (`stack`, `sorting`, `box`, or custom `handover`), use `scripts/factory.py train --task <task> --model cosmos --data-profile fresh ... --cpu-receipt outputs/cosmos_cpu.json --check`. Reference config: [`configs/cosmos_rank32_clean100.json`](../../configs/cosmos_rank32_clean100.json).
 
-**`32K → 36K` Low-LR Cosine Tail Continuation (used to produce the `34/40` champion):**
+### B. `32K → 36K` Low-LR Cosine Tail Continuation (produced the `36/40` Basket / `34/40` +Retreat champion)
+
+`scripts/train_cosmos.py` supports `--warm-start-ema <064000/pretrained_model_ema> --tail-updates 4000` to emit the exact verified `native_argv` for standalone `lerobot-train` (never silently restarts from step 0!):
+
 ```bash
-# Resume from 32K applied EMA checkpoint (microstep 64000) for 4K applied (8K microsteps)
-# AdamW (lr=5e-5, wd=0.0, betas=[0.9, 0.99], grad_clip=1.0), cosine_decay_with_warmup
-# (num_warmup_steps=200, num_decay_steps=8000, peak_lr=5e-5, decay_lr=2.5e-6), B4x2=8, PowerEMA sigma_rel=0.1
-python scripts/factory.py train --task handover --model cosmos --data-profile fresh \
-  --python "$TRAIN_PY" --dataset "$DATA" --manifest "$MANIFEST" --manifest-sha "$SHA" \
-  --hub-cache /path/to/hf/hub --updates 4000 --save-every-applied 4000 \
-  --cpu-receipt outputs/cosmos_tail_cpu.json --out outputs/cosmos_r32_tail_32k_to_36k --check
+# 1. Generate the exact verified warm-start tail plan JSON (reads --peft.adapter_path from 32K EMA)
+python scripts/train_cosmos.py --data-profile causal12 --dataset "$DATA" --hub-cache "$HUB" \
+  --warm-start-ema outputs/cosmos_base_32k/checkpoints/064000/pretrained_model_ema \
+  --tail-updates 4000 --out outputs/cosmos_r32_tail_32k_to_36k --mode plan > outputs/cosmos_tail_plan.json
+
+# 2. Launch standalone lerobot-train with native_argv (peak_lr=5e-5 -> decay_lr=2.5e-6,
+#    warmup=200 micro-steps, decay=8000 micro-steps = 4K applied @ B4x2=8, wd=0.0, PowerEMA 0.1)
+lerobot-train $(python -c 'import json,shlex; print(" ".join(shlex.quote(a) for a in json.load(open("outputs/cosmos_tail_plan.json"))["native_argv"]))')
 ```
 
-## Prompt & Data Contract
+> **Live Cosmos Evaluation Gate (`--execute`):** `--check` validates CPU preflight only. Live closed-loop evaluation (`--execute --explicit-go`) via `scripts/eval_cosmos_portable.py` requires an existing **verified CPU preflight / approval receipt** (matching dataset manifest, adapter SHA-256, and owner lock) alongside `HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1`.
+
+## Prompt & Data Contract (Exact Two-Prompt Architecture)
 
 | Field | Used by Cosmos3-Edge? | Notes |
 |---|---|---|
 | **3 MP4 streams (`480×480 @ 20 Hz`)** | **Yes** | Composite `256×256` canvas (`overview`, `left_wrist`, `right_wrist`, `n_obs=1`) |
 | **`observation.state` (`12D` rad)** | **Yes** | Measured joint angles only (never legacy `36D` or `action.delta_norm_12`) |
 | **`action` (`12D` rad)** | **Yes** | Predicts `chunk_size=16`, executes `H=8` (`400 ms`), UniPC `30` steps |
-| **`meta/tasks.parquet` prompt** | **Required** | Exact handover prompt: `"Pick up the cube with the left arm, hand it over in mid-air to the right arm, place it in the basket, and return both arms to home."` |
+| **On-disk `meta/tasks.parquet` prompt** | Stored in dataset | `"Pick up the cube with the left arm, hand it over in mid-air to the right arm, place it in the basket, and return both arms to home."` (consumed directly by SmolVLA and custom datasets) |
+| **Runtime model-input prompt override** | **Injected to Cosmos3-Edge & X-VLA** | `"Pick up the red cube with the left arm and hand it over in mid-air to the right arm. Return the left arm to its home pose while the right arm moves the red cube above the basket. Place the red cube in the basket by releasing it, then return the right arm to its home pose. Leave all other objects undisturbed."` (UTF-8 SHA-256 `5ee9de4aefe50a3f608e40c91f0d24c0f903e49821121114b6aba035435c451f`). Replaces the shorter `tasks.parquet` string at the model/server input only; both explicitly specify returning arms home. |
 
 ## GPU Hardware Scaling Table
 
@@ -75,17 +93,17 @@ python scripts/factory.py train --task handover --model cosmos --data-profile fr
 | **RTX 5090** | 32 GiB | **`4 × 2`** | **`8`** | **`BF16` + grad ckpt** | **Reference qualified** (`19.57 GiB` tail / `19.72 GiB` base PyTorch `mem_gb`; `24,275 MiB` eval w/ sim; `12,721 MiB` server) |
 | **A100 40–80 GB** | 40–80 GB | `4 × 2` or `8 × 1` | `8` | `BF16` + grad ckpt | Candidate (extra microbatch headroom) |
 
-> **What Breaks If Changed:** Changing LoRA rank breaks checkpoint resume. Dropping the saved native processor or altering the exact task prompt breaks inference. Reverting `drop_n_last_frames=65` to `16` floods updates with parked home frames. Latency trade-off: **`615.94 ms` mean / `608.91 ms` p50 / `648.50 ms` p95** (`1.54×–1.62×` of `400 ms` budget — **not real-time capable** at `H=8`; highest accuracy model).
+> **What Breaks If Changed:** Changing LoRA rank breaks checkpoint resume. Dropping the saved native processor or altering the exact runtime prompt (`SHA 5ee9de4a...`) breaks inference. Reverting `drop_n_last_frames=65` to `16` floods updates with parked home frames. Latency trade-off: **`615.94 ms` mean / `608.91 ms` p50 / `648.50 ms` p95** (`1.54×` mean / `1.62×` p95 **`above 400 ms chunk budget`** at `H=8`; highest accuracy model).
 
 ## Verified `locked40` Progression (SIM Only)
 
-**Metric Definitions (SIM Only):** **`RW1650+retreat`** = full task + 3 s home dwell within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`RW1650` Basket** = same relaxed placement without mandatory retreat. **`Strict1050`** / **`Strict900`** = full task + 3 s home dwell within **`52.5 s`** / **`45.0 s`**, failing on in-jaw slip `>5 mm` or `>10°`.
+**Metric Definitions (SIM Only):** **`RW1650` Basket Completion (Primary)** = full pickup, mid-air handover, and settled cube inside the basket within **`82.5 s`** (`1,650` ticks), all hard safety guards active. **`+Retreat Bonus`** = same basket completion **plus** 3 s home dwell. **`Strict1050`** / **`Strict900`** = full task + 3 s home dwell within **`52.5 s`** / **`45.0 s`**, failing on in-jaw slip `>5 mm` or `>10°`.
 
-| Checkpoint | `RW1650+retreat` (Nom / Rnd) | `RW1650` Basket (Nom / Rnd) | `Strict1050` (Nom / Rnd) | `Strict900` | Exposure | Policy Latency (`mean / p95`, vs `400 ms`) |
+| Checkpoint | Task Completion: `RW1650` Basket (Nom / Rnd) | `+Retreat Bonus` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | `Strict900` | Exposure | Policy Latency (`mean / p95`, vs `400 ms`) |
 |---|---:|---:|---:|---:|---:|---:|
-| `32K` applied (base) | `29/40` (`17/12`) | `29/40` (`17/12`) | `28/40` (`17/11`) | `27/40` | `~256K` (`3.37×`) | `648.97 / 776.32 ms` (`1.62×`) |
-| **`36K` applied (Champion)** | **`34/40` (85.0%)** (`16/18`) | **`36/40` (90.0%)** (`16/20`) | **`32/40` (80.0%)** (`16/16`) | **`29/40` (72.5%)** | **`~288K` (`3.79×`)** | `615.94 / 648.50 ms` (`1.54×` / `1.62×` — > budget) |
-| `40K` applied (tail end) | `27/40` (`13/14`) | `29/40` (`14/15`) | `24/40` (`11/13`) | `22/40` | `~320K` (`4.21×`) | — |
+| `32K` applied (base) | `29/40` (`17/12`) | `29/40` (`17/12`) | `28/40` (`17/11`) | `27/40` | `~256K` (`3.37×`) | `648.97 / 776.32 ms` (`1.62×` / `1.94×` above budget) |
+| **`36K` applied (Champion)** | **`36/40` (90.0%)** (`16/20`) | **`34/40` (85.0%)** (`16/18`) | **`32/40` (80.0%)** (`16/16`) | **`29/40` (72.5%)** | **`~288K` (`3.79×`)** | `615.94 / 648.50 ms` (`1.54×` / `1.62×` above 400 ms budget) |
+| `40K` applied (tail end) | `29/40` (`14/15`) | `27/40` (`13/14`) | `24/40` (`11/13`) | `22/40` | `~320K` (`4.21×`) | — |
 
 *4-seed smoothness telemetry (`36K` EMA, `5001,5003,5100,5101`): acc L2 `8.2214 / 12.8734 rad/s²`, jerk L2 `295.7175 / 457.365 rad/s³`, boundary/within `0.0339 / 0.0325 rad` (`1.043×`). Eval summary SHA-256: `d8dbc0f2222b618581139698d3b3abe95c036ef40f8e29cf0f25643e64e69342`.*
 

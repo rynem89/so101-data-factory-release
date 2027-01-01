@@ -306,7 +306,11 @@ def test_ingest_verified_results_and_export_report_separation(tmp_path: Path) ->
     assert len(entries) == 7
     for e in entries:
         if e["execution_domain"] == "gpu_measured":
-            assert e["wall_clock_s"] is None and e["gpu_hours"] is None and e["peak_vram_mib"] is None
+            assert e["wall_clock_s"] is None and e["gpu_hours"] is None
+            if e["experiment_id"] == "clean100_diffusion_028000_ema":
+                assert e["peak_vram_mib"] == 15678.0
+            else:
+                assert e["peak_vram_mib"] is None
     by_id = {e["experiment_id"]: e for e in entries}
     assert by_id["clean100_diffusion_028000_ema"]["outcome"] == "positive"
     assert by_id["clean100_diffusion_028000_ema"]["eval_metrics"]["rw_retreat_passed"] == 28
@@ -566,6 +570,7 @@ def test_lower_cost_profiles_and_example_yaml_configs() -> None:
         assert doc["native_scene_check"]["ok"] is True
 
 
+@pytest.mark.sim_deps
 def test_workflow_profile_and_cli_forwarding_and_no_top_level_heavy_imports(tmp_path: Path) -> None:
     out_dir = tmp_path / "prof"
     summary = run_cpu_workflow_profile(

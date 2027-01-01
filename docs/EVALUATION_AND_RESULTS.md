@@ -24,10 +24,15 @@ Checked after 12 settle ticks at 60 Hz: cube position error `<= 0.1 mm`, orienta
 
 | Metric | Horizon | Slip Rule | Retreat / Settle Rule | Role |
 |---|---|---|---|---|
-| **`RW+retreat`** | `1650` steps (82.5 s) | Logs slip (`>5 mm / >10°`) without instant kill | Full RW basket pass AND 180 consecutive physics ticks (3.0 s) with resting cube and both arms home, zero hard guard failures | **Headline Primary (SIM)** |
-| **`RW basket`** | `1650` steps (82.5 s) | Same | Valid reset, lift, handover, clean stable basket settle (30 physics ticks = 0.5 s), final contained and no pad contact, no guard or evaluator failure; no retreat requirement | Secondary |
-| **`strict1050`** | `1050` steps (52.5 s) | Fails on `stable_grasp_slip` (`>5 mm` or `>10°` under sole support) | `resting_in_bin` AND `arms_retreated` continuously for **180 ticks (3.0 s)** | **Secondary Safety/Retreat** |
+| **`RW1650` Basket** | `1650` steps (82.5 s) | Logs slip (`>5 mm / >10°`) without instant kill | Valid reset, lift, handover, clean stable basket settle (30 physics ticks = 0.5 s), final contained and no pad contact, zero hard guard failures; no retreat requirement | **Headline Primary Task Completion (SIM)** |
+| **`+Retreat Bonus` (`RW+retreat`)** | `1650` steps (82.5 s) | Same | Full RW basket pass **AND** 180 consecutive physics ticks (3.0 s) with resting cube and both arms home, zero hard guard failures | Secondary Bonus |
+| **`strict1050`** | `1050` steps (52.5 s) | Fails on `stable_grasp_slip` (`>5 mm` or `>10°` under sole support) | `resting_in_bin` AND `arms_retreated` continuously for **180 ticks (3.0 s)** | **Strict Safety/Retreat** |
 | **`strict900`** | `900` steps (45.0 s) | Same as `strict1050` | Same as `strict1050` completed by step 900 | Secondary speed crosscheck |
+
+> **Exact Prompt Contract (Both Prompts Explicitly Include Returning Arms Home):**
+> - **ACT & Diffusion:** RGB + measured `q12` only (no text prompt).
+> - **On-disk `meta/tasks.parquet` (`Clean100` & `DEFAULT_CLEAN100_PROMPT`, consumed directly by SmolVLA):** `"Pick up the cube with the left arm, hand it over in mid-air to the right arm, place it in the basket, and return both arms to home."`
+> - **Runtime model-input override (Cosmos3-Edge & X-VLA `native.PROMPT`, UTF-8 SHA-256 `5ee9de4aefe50a3f608e40c91f0d24c0f903e49821121114b6aba035435c451f`):** `"Pick up the red cube with the left arm and hand it over in mid-air to the right arm. Return the left arm to its home pose while the right arm moves the red cube above the basket. Place the red cube in the basket by releasing it, then return the right arm to its home pose. Leave all other objects undisturbed."` (replaces the shorter dataset string at the model/server input only).
 
 ### Hard Safety Guards (Stop the Lane; Fail Active Strict and RW)
 1. **Torque Guard (`3.35 Nm`):** Pre-step `|gravity| > 3.35 Nm` or `|kp*(q_tgt - q) - kd*qd + grav| > 3.35 Nm` (`kp=17.8, kd=0.60`), plus computed-vs-applied check (`|computed - applied| > 1e-6 Nm`). Failed lanes hold `q_cur` with zero feedforward.
@@ -140,13 +145,13 @@ python scripts/factory.py evaluate --task handover --model cosmos --split locked
 
 Measured across shared `locked40` seeds (`5001, 5002, 5100, 5101`) at `20 Hz` control / `H=8` execution (`400 ms` chunk budget). **Policy-only** inference timings — zero simulator generation throughput metrics.
 
-| Policy (Frozen EMA) | Precision | Latency `mean / p50 / p95 ms` | Ratio vs `400 ms` | Acc `L2 mean / p95` (`rad/s²`) | Jerk `L2 mean / p95` (`rad/s³`) | Chunk Jump `boundary / within` (`ratio`) |
+| Policy (Frozen EMA) | Precision | Latency `mean / p50 / p95 ms` | Ratio vs `400 ms` Chunk Budget | Acc `L2 mean / p95` (`rad/s²`) | Jerk `L2 mean / p95` (`rad/s³`) | Chunk Jump `boundary / within` (`ratio`) |
 |---|---|---:|---:|---:|---:|---:|
-| **Cosmos3-Edge R32 `36K` EMA** *(4 recorded seeds)* | `bfloat16` | `615.94 / 608.91 / 648.50` | `1.54× / 1.52× / 1.62×` | `8.22 / 12.87` | `295.72 / 457.37` | `0.0339 / 0.0325` (`1.043×`) |
-| **Diffusion H32** | `bfloat16` | **`56.51 / 52.11 / 63.60`** | **`0.14× / 0.13× / 0.16×`** (RT) | `5.85 / 12.88` | `205.30 / 425.98` | `0.0375 / 0.0301` (`1.246×`) |
-| **SmolVLA 32K EMA** | `bfloat16` | **`94.28 / 92.51 / 98.52`** | **`0.24× / 0.23× / 0.25×`** (RT) | `13.11 / 23.08` | `473.20 / 814.92` | `0.0450 / 0.0371` (`1.213×`) |
-| **ACT Adaptive v2** | `float32` | **`21.50 / 20.66 / 22.03`** | **`0.05× / 0.05× / 0.06×`** (RT) | `5.45 / 25.10` | `195.82 / 897.72` | `0.0490 / 0.0261` (`1.877×`) |
-| **X-VLA v5 12K PowerEMA** *(4-seed preview)* | `float32` | **`62.68 / 61.48 / 65.07`** | **`0.16× / 0.15× / 0.16×`** (RT) | `5.29 / 12.57` | `185.68 / 432.95` | `0.0350 / 0.0204` (`1.716×`) |
+| **Cosmos3-Edge R32 `36K` EMA** *(4 recorded seeds)* | `bfloat16` | `615.94 / 608.91 / 648.50` | `1.54× / 1.52× / 1.62×` *(above budget)* | `8.22 / 12.87` | `295.72 / 457.37` | `0.0339 / 0.0325` (`1.043×`) |
+| **Diffusion H32** | `bfloat16` | `56.51 / 52.11 / 63.60` | `0.14× / 0.13× / 0.16×` *(within budget)* | `5.85 / 12.88` | `205.30 / 425.98` | `0.0375 / 0.0301` (`1.246×`) |
+| **SmolVLA 32K EMA** *(4-seed; `locked40` mean `89.89 ms`)* | `bfloat16` | `94.28 / 92.51 / 98.52` | `0.24× / 0.23× / 0.25×` *(within budget)* | `13.11 / 23.08` | `473.20 / 814.92` | `0.0450 / 0.0371` (`1.213×`) |
+| **ACT Adaptive v2** | `float32` | `21.50 / 20.66 / 22.03` | `0.05× / 0.05× / 0.06×` *(within budget)* | `5.45 / 25.10` | `195.82 / 897.72` | `0.0490 / 0.0261` (`1.877×`) |
+| **X-VLA v5 12K PowerEMA** *(4-seed preview; `locked40` mean `57.78 ms`)* | `float32` | `62.68 / 61.48 / 65.07` | `0.16× / 0.15× / 0.16×` *(within budget)* | `5.29 / 12.57` | `185.68 / 432.95` | `0.0350 / 0.0204` (`1.716×`) |
 
 ### Verified Passing Eval Previews (`Strict` + `RW+retreat`)
 
@@ -170,7 +175,7 @@ Measured across shared `locked40` seeds (`5001, 5002, 5100, 5101`) at `20 Hz` co
 |---|---|---|---|
 | **Clean100 Dataset** (100 normal handover demos, causal12) | [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) | [Dataset Card](hf_cards/DATASET_CARD_clean100.md) | **Recommended baseline training corpus** (`7e6f3989a84a`) |
 | **Corrective80 Dataset** (80 scripted recovery demos, separate) | [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) | [Corrective Docs](CORRECTIVE_DEMONSTRATIONS.md) | Handover-only recovery research (`6f204a9c1c3a`) |
-| **Assets Pack** (`portable_dual_assets` + `box` source) | [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) | [Assets & Licenses](ASSETS_AND_LICENSES.md) | Pinned USD/box bundle (`2f3b5f28eb24`) |
+| **Assets Pack** (`portable_dual_assets` + `box` source) | [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) | [Assets & Licenses](ASSETS_AND_LICENSES.md) | Pinned USD/box bundle (`eb219677330c`) |
 | **Cosmos3-Edge R32 `36K` EMA** (`34/40` RW+retreat, `36/40` basket, `32/40` Strict1050) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](recipes/cosmos3_edge.md) | Adapter only (`3d09891cda89`) |
 | **Diffusion H32 EMA** (`28/40` RW, `28/40` Strict1050) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](hf_cards/MODEL_CARD_diffusion_28k_ema.md) | Frozen 28K EMA (`ebbbfdbcdb6b`) |
 | **SmolVLA 32K EMA** (`26/40` RW, `25/40` Strict1050) | [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) | [SmolVLA Recipe](recipes/smolvla.md) | Frozen 32K PowerEMA (`711524c62d2a`) |

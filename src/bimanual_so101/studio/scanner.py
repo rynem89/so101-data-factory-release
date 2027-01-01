@@ -87,6 +87,10 @@ class EvalRun:
     latency_ms: dict[str, Any] = field(default_factory=dict)
     smoothness: dict[str, Any] = field(default_factory=dict)
     peak_vram_mib: float | None = None
+    eval_peak_vram_mib: float | None = None
+    policy_server_vram_mib: float | None = None
+    train_pytorch_mem_gb: float | None = None
+    train_total_gpu_mib: float | None = None
     exposure_draws: int | None = None
     exposure_passes: float | None = None
     execution_horizon: int | None = None
@@ -96,7 +100,7 @@ class EvalRun:
     source_root_id: str = ""
     seeds: list[dict[str, Any]] = field(default_factory=list)
     videos: list[dict[str, Any]] = field(default_factory=list)
-    training_recipe: dict[str, Any] = field(default_factory=dict)
+    training_recipe: dict[str, Any] | None = None
     is_champion: bool = False
     notes: str = ""
 
@@ -265,12 +269,16 @@ def _parse_studio_record_v1(doc: dict[str, Any], rel_path: str, root: DataRoot) 
             stages={str(k): int(v) for k, v in (doc.get("rw_stages") or {}).items()},
             latency_ms=lat,
             smoothness=smooth or dict(doc.get("smoothness") or {}),
-            peak_vram_mib=float(doc["peak_total_vram_mib"]) if doc.get("peak_total_vram_mib") is not None else None,
+            peak_vram_mib=float(doc["eval_peak_vram_mib"]) if doc.get("eval_peak_vram_mib") is not None else (float(doc["peak_total_vram_mib"]) if doc.get("peak_total_vram_mib") is not None else None),
+            eval_peak_vram_mib=float(doc["eval_peak_vram_mib"]) if doc.get("eval_peak_vram_mib") is not None else (float(doc["peak_total_vram_mib"]) if doc.get("peak_total_vram_mib") is not None else None),
+            policy_server_vram_mib=float(doc["policy_server_vram_mib"]) if doc.get("policy_server_vram_mib") is not None else None,
+            train_pytorch_mem_gb=float(doc["train_pytorch_mem_gb"]) if doc.get("train_pytorch_mem_gb") is not None else None,
+            train_total_gpu_mib=float(doc["train_total_gpu_mib"]) if doc.get("train_total_gpu_mib") is not None else None,
             status="verified" if (split == "locked40" and total == 40) else split,
             source_file=rel_path,
             source_root_id=root.id,
             seeds=_normalize_per_seed_list(doc.get("per_seed")),
-            training_recipe=dict(doc.get("training_recipe") or {}),
+            training_recipe=dict(doc["training_recipe"]) if isinstance(doc.get("training_recipe"), dict) else None,
         )
     ]
 
@@ -287,21 +295,27 @@ def _parse_benchmark_result_v1(doc: dict[str, Any], rel_path: str, root: DataRoo
         return runs
 
     sample_exp = training.get("sample_exposure_28k") or {}
-    default_vram = (
-        training.get("peak_total_train_vram_mib")
-        or training.get("peak_reserved_mib")
-        or (training.get("peak_total_train_vram_mib_range") or [None])[-1]
-    )
 
     for row in evaluation.get("locked40") or []:
         cid = str(row.get("checkpoint_id") or doc.get("record_id") or "ckpt")
         total = int(row.get("total_episodes", 40))
         tel_raw = row.get("policy_telemetry") or _KNOWN_POLICY_TELEMETRY.get(cid)
         lat, smooth = _format_latency(tel_raw)
-        seg = row.get("training_segment") or {}
-        vram = row.get("peak_total_vram_mib") or seg.get("peak_total_train_vram_mib") or default_vram
-        draws = row.get("exposure_draws") or training.get("actual_sample_draws")
-        passes = row.get("exposure_passes") or training.get("nominal_anchor_equivalent_epochs") or training.get("window_equivalent_epochs")
+        # Strict VRAM separation: NEVER substitute training VRAM into eval peak_vram_mib!
+        eval_vram = row.get("eval_peak_vram_mib")
+        if eval_vram is None:
+            eval_vram = row.get("peak_total_vram_mib")
+        srv_vram = row.get("policy_server_vram_mib")
+        if srv_vram is None and isinstance(row.get("training_recipe"), dict):
+            srv_vram = row["training_recipe"].get("policy_server_vram_mib")
+        tr_pt_gb = row.get("train_pytorch_mem_gb")
+        if tr_pt_gb is None and isinstance(row.get("training_recipe"), dict):
+            tr_pt_gb = row["training_recipe"].get("train_pytorch_mem_gb")
+        tr_tot_mib = row.get("train_total_gpu_mib")
+        if tr_tot_mib is None and isinstance(row.get("training_recipe"), dict):
+            tr_tot_mib = row["training_recipe"].get("train_total_gpu_mib")
+        draws = row.get("exposure_draws")
+        passes = row.get("exposure_passes")
         if cid == "diffusion_028000_ema":
             draws = draws or sample_exp.get("sampled_eligible_anchors")
             passes = passes or (
@@ -309,6 +323,8 @@ def _parse_benchmark_result_v1(doc: dict[str, Any], rel_path: str, root: DataRoo
                 if sample_exp.get("nominal_anchor_equivalent_epochs") is not None
                 else None
             )
+        # Exact per-checkpoint recipe only — ZERO family/top-level fallback inheritance!
+        own_recipe = dict(row["training_recipe"]) if isinstance(row.get("training_recipe"), dict) else None
         runs.append(
             EvalRun(
                 id=_slug(f"{doc.get('record_id', fam)}-{cid}"),
@@ -328,7 +344,11 @@ def _parse_benchmark_result_v1(doc: dict[str, Any], rel_path: str, root: DataRoo
                 strict_failures={str(k): int(v) for k, v in (row.get("strict_failures") or {}).items()},
                 latency_ms=lat,
                 smoothness=smooth,
-                peak_vram_mib=float(vram) if vram is not None else None,
+                peak_vram_mib=float(eval_vram) if eval_vram is not None else None,
+                eval_peak_vram_mib=float(eval_vram) if eval_vram is not None else None,
+                policy_server_vram_mib=float(srv_vram) if srv_vram is not None else None,
+                train_pytorch_mem_gb=float(tr_pt_gb) if tr_pt_gb is not None else None,
+                train_total_gpu_mib=float(tr_tot_mib) if tr_tot_mib is not None else None,
                 exposure_draws=int(draws) if draws is not None else None,
                 exposure_passes=round(float(passes), 2) if passes is not None else None,
                 execution_horizon=row.get("execution_horizon") or model.get("execution_horizon"),
@@ -336,8 +356,8 @@ def _parse_benchmark_result_v1(doc: dict[str, Any], rel_path: str, root: DataRoo
                 status=status,
                 source_file=rel_path,
                 source_root_id=root.id,
-                seeds=_normalize_per_seed_list(row.get("per_seed") or doc.get("per_seed")),
-                training_recipe=dict(row.get("training_recipe") or doc.get("training_recipe") or {}),
+                seeds=_normalize_per_seed_list(row.get("per_seed")),
+                training_recipe=own_recipe,
             )
         )
 
@@ -596,13 +616,13 @@ def scan_sources(runs_roots: list[DataRoot], videos_roots: list[DataRoot]) -> tu
     for run in all_runs:
         run.videos = _match_videos(run, videos)
 
-    # Mark best passing locked40 run per policy_family as champion.
+    # Mark best passing locked40 run per policy_family as champion (Task Completion = RW1650 Basket primary).
     best_by_family: dict[str, EvalRun] = {}
     for run in all_runs:
-        if not run.is_locked40 or run.rw_retreat.passed <= 0:
+        if not run.is_locked40 or run.rw_basket.passed <= 0:
             continue
         cur = best_by_family.get(run.policy_family)
-        if cur is None or (run.rw_retreat.passed, run.strict1050.passed) > (cur.rw_retreat.passed, cur.strict1050.passed):
+        if cur is None or (run.rw_basket.passed, run.rw_retreat.passed, run.strict1050.passed) > (cur.rw_basket.passed, cur.rw_retreat.passed, cur.strict1050.passed):
             best_by_family[run.policy_family] = run
     for champ in best_by_family.values():
         champ.is_champion = True
@@ -610,6 +630,7 @@ def scan_sources(runs_roots: list[DataRoot], videos_roots: list[DataRoot]) -> tu
     all_runs.sort(
         key=lambda r: (
             0 if r.is_locked40 else 1,
+            -r.rw_basket.passed,
             -r.rw_retreat.passed,
             -r.strict1050.passed,
             r.latency_ms.get("mean_ms") if r.latency_ms.get("mean_ms") is not None else 999999.0,

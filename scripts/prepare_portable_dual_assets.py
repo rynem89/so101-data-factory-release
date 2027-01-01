@@ -69,7 +69,7 @@ PINNED_PORTABLE_MANIFEST_SHA256 = da.PINNED_PORTABLE_MANIFEST_SHA256
 PINNED_BOX_MANIFEST_SHA256 = "6b7de99c9f7e4d74bca1f0741a2fdf32aaa0fcdf1bf45030cbb77ae7903dabca"
 LEGACY_BOX_MANIFEST_SHA256 = "138493ef88f8fd8cffe6b0a7b5fdcaffaacff025ab5195ebecef3dd867fa3ce2"
 DEFAULT_ASSETS_HF_REPO = "rynem8/so101-newton-assets"
-DEFAULT_ASSETS_HF_REVISION = "2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316"
+DEFAULT_ASSETS_HF_REVISION = "eb219677330c33a3a7d52a2d00f4027a05ed7b4c"
 DEFAULT_ASSETS_HF_REF = f"{DEFAULT_ASSETS_HF_REPO}@{DEFAULT_ASSETS_HF_REVISION}"
 
 
@@ -131,7 +131,9 @@ def _download_hf_subdir(
     dst: Path,
     *,
     download_fn: object | None = None,
+    max_attempts: int = 3,
 ) -> None:
+    import os
     import tempfile
 
     need(not dst.exists() or (dst.is_dir() and not any(dst.iterdir())), f"destination must be empty or nonexistent: {dst}")
@@ -141,13 +143,40 @@ def _download_hf_subdir(
         if download_fn is None:
             from huggingface_hub import snapshot_download  # type: ignore[import-not-found]
 
-            snapshot_download(
-                repo_id=repo_id,
-                repo_type="dataset",
-                revision=revision,
-                allow_patterns=f"{subdir}/**",
-                local_dir=str(tmp_path),
-            )
+            prev_xet = os.environ.get("HF_HUB_DISABLE_XET")
+            # On Windows, default straight to sequential non-Xet transfer to avoid HTTPX2/Xet stalls.
+            disable_xet = os.name == "nt"
+            workers = 1 if os.name == "nt" else 4
+            last_exc: Exception | None = None
+            try:
+                for attempt in range(max(1, int(max_attempts))):
+                    if disable_xet:
+                        os.environ["HF_HUB_DISABLE_XET"] = "1"
+                    try:
+                        snapshot_download(
+                            repo_id=repo_id,
+                            repo_type="dataset",
+                            revision=revision,
+                            allow_patterns=f"{subdir}/**",
+                            local_dir=str(tmp_path),
+                            max_workers=workers,
+                        )
+                        last_exc = None
+                        break
+                    except Exception as exc:
+                        last_exc = exc
+                        # Fall back to sequential non-Xet retry on any transient/Xet/HTTPX2 error.
+                        disable_xet = True
+                        workers = 1
+                        if attempt + 1 >= max(1, int(max_attempts)):
+                            raise
+                if last_exc is not None:
+                    raise last_exc
+            finally:
+                if prev_xet is None:
+                    os.environ.pop("HF_HUB_DISABLE_XET", None)
+                else:
+                    os.environ["HF_HUB_DISABLE_XET"] = prev_xet
         else:
             try:
                 download_fn(

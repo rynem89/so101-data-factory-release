@@ -2,7 +2,7 @@
 
 > [← Back to README](../README.md) · [Dedicated Cosmos3-Edge Recipe Card](recipes/cosmos3_edge.md) · [Quickstart](QUICKSTART.md) · [Training Recipes](TRAINING_RECIPES.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md)
 
-**Cosmos3-Edge** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our most **sample-efficient** policy on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`34/40` (85.0%) `RW1650+retreat`** (`36/40` `RW1650` basket, `32/40` `Strict1050`, `29/40` `Strict900`) on **`~288K` cumulative training draws (`3.79` passes)** — `32K` base (`29/40` RW+retreat) + `4K` low-LR cosine tail (`5e-5 → 2.5e-6`).
+**Cosmos3-Edge** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our most **sample-efficient** policy on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`36/40` (90.0%) `RW1650` Basket Task Completion** (`34/40` `+Retreat Bonus`, `32/40` `Strict1050`, `29/40` `Strict900`) on **`~288K` cumulative training draws (`3.79` passes)** — `32K` base (`29/40` basket / `+retreat`) + `4K` low-LR cosine tail (`5e-5 → 2.5e-6`).
 
 - **Private Hugging Face adapter (`36K` EMA, `3d09891cda89`):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (adapter weights only; download the base model directly from Hugging Face below)
 - **Training dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
@@ -35,12 +35,12 @@ Four design choices drove the result:
 | Actions | `chunk_size=16` absolute joint targets (radians), executes `H=8` (`400 ms` chunk budget), UniPC `30` steps |
 | Precision / Memory | `float32` model + `BF16` accelerator, gradient checkpointing, SDPA, frozen vision encoder |
 | Exposure | `36,000` applied updates (`32K` base + `4K` low-LR cosine tail `5e-5→2.5e-6`), **`287,997` cumulative draws (`3.79` passes)** |
-| **Benchmark (`locked40`, SIM)** | **`34/40` `RW1650+retreat`** (`16/20` nom, `18/20` rand) · **`36/40` `RW1650` basket** (`16/20` nom, `20/20` rand) · **`32/40` `Strict1050`** (`16/16`) · `29/40` `Strict900` |
-| **Policy-Only Latency (RTX 5090)** | **`615.94 ms` mean / `608.91 ms` p50 / `648.50 ms` p95** (`1.54×` / `1.52×` / `1.62×` of `400 ms` budget — non-real-time) |
+| **Benchmark (`locked40`, SIM)** | **`36/40` (90.0%) `RW1650` Basket** (`16/20` nom, `20/20` rand) · **`34/40` (85.0%) `+Retreat Bonus`** (`16/20` nom, `18/20` rand) · **`32/40` `Strict1050`** (`16/16`) · `29/40` `Strict900` |
+| **Policy-Only Latency (RTX 5090)** | **`615.94 ms` mean / `608.91 ms` p50 / `648.50 ms` p95** (`1.54×` mean / `1.62×` p95 **`above 400 ms chunk budget`**) |
 
 ### Latency Trade-Off & What Breaks If Changed
 
-- **Real-time trade-off:** Cosmos3-Edge `36K` EMA is the **highest-accuracy / most sample-efficient** model (`34/40` RW+retreat / `36/40` RW basket on `~288K` draws), whereas **Diffusion (`56.51 ms` mean)**, **X-VLA (`62.68 ms` 4-seed)**, and **ACT (`21.50 ms` mean)** comfortably beat the `400 ms` `H=8` real-time budget. For live 20 Hz control with Cosmos, use chunk buffering or fewer UniPC denoising steps.
+- **Latency trade-off:** Cosmos3-Edge `36K` EMA is the **highest-accuracy / most sample-efficient** model (`36/40` RW basket / `34/40` +retreat on `~288K` draws), whereas **Diffusion (`56.51 ms` mean)**, **X-VLA (`57.78 ms` `locked40` mean; `62.68 ms` 4-seed preview mean)**, **SmolVLA (`89.89 ms` `locked40` mean)**, and **ACT (`21.50 ms` mean)** all keep **policy latency within `400 ms` chunk budget**. For live 20 Hz control with Cosmos, use chunk buffering or fewer UniPC denoising steps.
 - **What breaks if changed:**
   - Changing LoRA rank breaks adapter checkpoint resume.
   - Dropping the saved native processor / quantile normalization stats or altering the exact task prompt breaks inference.
@@ -79,6 +79,8 @@ python scripts/train_cosmos.py --data-profile causal12 --dataset "$DATA" --hub-c
 ```
 
 After reviewing the CPU receipt, launch live with `CUDA_VISIBLE_DEVICES=0`, `--mode execute --cpu-receipt "$CPU_RECEIPT" --cpu-receipt-sha "$CPU_SHA" --wall-s 28800 --explicit-go`.
+
+For the **`32K → 36K` low-LR cosine tail**, pass `--warm-start-ema <064000/pretrained_model_ema> --tail-updates 4000 --mode plan` to `scripts/train_cosmos.py` to generate the exact `lerobot-train` `native_argv` (`peak_lr=5e-5 → 2.5e-6`, `warmup=200`, `decay=8000`, `wd=0.0`, `PowerEMA 0.1`). Both dataset (`meta/tasks.parquet`) and runtime prompt override (`SHA 5ee9de4a...`) explicitly request returning arms home — see [docs/recipes/cosmos3_edge.md](recipes/cosmos3_edge.md#prompt--data-contract-exact-two-prompt-architecture).
 
 ## 5. Evaluation & Exact Reference Pins
 

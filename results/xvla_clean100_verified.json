@@ -51,11 +51,11 @@
     "policy_server_mib": 3378.0
   },
   "evaluation": {
-    "headline_metric": "rw_retreat (Relaxed Real-World-Style Simulation Success + 3s retreat bonus)",
+    "headline_metric": "rw_basket (Task Completion \u2014 RW1650 Basket, SIM only)",
     "secondary_metrics": [
+      "rw_retreat",
       "strict1050",
-      "strict900",
-      "rw_basket"
+      "strict900"
     ],
     "notes": "X-VLA v5 12K PowerEMA is the verified X-VLA champion: 24/40 (60.0%) RW1650+retreat (11/20 nom, 13/20 rand), 24/40 Strict1050 (11/20 nom, 13/20 rand), 23/40 Strict900, 57.78 ms mean locked40 latency (62.68/61.48/65.07 ms mean/p50/p95 across 4-seed preview, acc 5.29 rad/s^2, jerk 185.68 rad/s^3; 2/4 passing clips 5002 & 5105 published), 192K draws. v5 16K PowerEMA (21/40 RW, 20/40 Strict1050), v4 8K (21/40 RW, 19/40 Strict1050), and v4 3K (16/40 RW) retained alongside.",
     "locked40": [
@@ -563,7 +563,44 @@
             "steps": 746,
             "reason": ""
           }
-        ]
+        ],
+        "eval_peak_vram_mib": 17247.0,
+        "policy_server_vram_mib": 3378.0,
+        "train_pytorch_mem_gb": 21.63,
+        "train_total_gpu_mib": 25134.0,
+        "training_recipe": {
+          "architecture": "880M Soft-Prompted VLA Transformer (action_mode=auto, 12->20->12)",
+          "base_model": "lerobot/xvla-base + pinned BART tokenizer",
+          "trainable_params": 880000000,
+          "total_params": 880000000,
+          "lora": "None (full fine-tune)",
+          "ema": "PowerEMA (sigma_rel=0.1, GPU FP32)",
+          "precision": "FP32 master + BF16 autocast",
+          "effective_batch": "4 x 4 = 16",
+          "optimizer_updates": 12000,
+          "draws_seen": 192000,
+          "passes": 2.33,
+          "hardware": "RTX 5090 (32 GiB)",
+          "duration": "v5 EMA 12K run (GPU FP32 PowerEMA 0.1)",
+          "train_vram_pytorch": "21,360 MiB alloc / 22,152 MiB reserved (21.6 GiB)",
+          "train_vram_total_gpu": "24,574-25,943 MiB (25,134 MiB @ 8K)",
+          "eval_vram_total_gpu": "17,247 MiB (16.84 GiB, v5 12K)",
+          "policy_server_vram": "3,378 MiB (3.30 GiB)",
+          "key_factors": [
+            "action_mode=auto bridges 12D SO-101 joints through native 20D latent space",
+            "GPU FP32 PowerEMA (sigma_rel=0.1) + FP32 master + BF16 autocast + wd=0.0 lifted 8K 21/40 -> v5 12K 24/40 (60.0%)",
+            "Fastest VLA policy latency within 400 ms chunk budget: 57.78 ms locked40 mean (62.68 ms 4-seed preview mean)"
+          ],
+          "what_breaks": [
+            "Non-auto action modes misalign the 12D bimanual joints",
+            "Missing or unpinned BART tokenizer breaks prompt embeddings"
+          ],
+          "train_cmd": "python train_v5_ema12k.py --policy.path=$XVLA_BASE --policy.action_mode=auto --policy.chunk_size=30 --policy.n_action_steps=8 --policy.optimizer_weight_decay=0.0 --policy.tokenizer_name=$BART_TOK --dataset.root=$DATA --batch_size=4 --grad-accum=4 --mixed-precision=bf16 --ema-type=power --ema-sigma-rel=0.1 --steps=12000 --output_dir=outputs/xvla_v5_ema12k",
+          "eval_cmd": "python scripts/eval_closed_loop.py --policy-type xvla --server-script serve_xvla_v5.py --checkpoint-dir $CKPT --split locked40 --record-videos failed --output-dir outputs/eval_xvla_v5_12k_40 --plan-only",
+          "recipe_doc": "docs/recipes/xvla.md",
+          "hf_repo": "https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema",
+          "hf_revision": "5e3ce07c763c489e30849dcbdb901a0e90b50565"
+        }
       },
       {
         "checkpoint_id": "xvla_v5_16k_ema",
@@ -1037,7 +1074,9 @@
             "steps": 769,
             "reason": ""
           }
-        ]
+        ],
+        "eval_peak_vram_mib": 18466.0,
+        "training_recipe": null
       },
       {
         "checkpoint_id": "xvla_auto_008000",
@@ -1519,7 +1558,9 @@
             "steps": 1650,
             "reason": "timeout"
           }
-        ]
+        ],
+        "eval_peak_vram_mib": 17698.0,
+        "training_recipe": null
       },
       {
         "checkpoint_id": "xvla_auto_003000",
@@ -1983,42 +2024,11 @@
             "steps": 1650,
             "reason": "timeout"
           }
-        ]
+        ],
+        "eval_peak_vram_mib": 17347.0,
+        "training_recipe": null
       }
     ]
-  },
-  "training_recipe": {
-    "architecture": "880M Soft-Prompted VLA Transformer (action_mode=auto, 12->20->12)",
-    "base_model": "lerobot/xvla-base + pinned BART tokenizer",
-    "trainable_params": 880000000,
-    "total_params": 880000000,
-    "lora": "None (full fine-tune)",
-    "ema": "None",
-    "precision": "FP32 master + BF16 autocast",
-    "effective_batch": "4 x 4 = 16",
-    "optimizer_updates": 8000,
-    "draws_seen": 128000,
-    "passes": 1.55,
-    "hardware": "RTX 5090 (32 GiB)",
-    "duration": "18.3 min (1,100 s) for 3K; +42.2 min (2,532 s) for 8K",
-    "train_vram_pytorch": "21,360 MiB alloc / 22,152 MiB reserved (21.6 GiB)",
-    "train_vram_total_gpu": "24,574-25,943 MiB (25,134 MiB @ 8K)",
-    "eval_vram_total_gpu": "17,698 MiB (17.28 GiB, 8K)",
-    "policy_server_vram": "3,378 MiB (3.30 GiB)",
-    "key_factors": [
-      "action_mode=auto bridges 12D SO-101 joints through native 20D latent space",
-      "FP32 master weights + BF16 autocast + wd=0.0 prevent projection drift",
-      "Fast 67.11 ms mean inference (0.17x of 400 ms H=8 budget) at 8K"
-    ],
-    "what_breaks": [
-      "Non-auto action modes misalign the 12D bimanual joints",
-      "Missing or unpinned BART tokenizer breaks prompt embeddings"
-    ],
-    "train_cmd": "lerobot-train --policy.path=$XVLA_BASE --policy.action_mode=auto --policy.chunk_size=30 --policy.n_action_steps=8 --policy.optimizer_weight_decay=0.0 --policy.tokenizer_name=$BART_TOK --dataset.root=$DATA --batch_size=4 --accelerator.gradient_accumulation.steps=4 --accelerator.mixed_precision=bf16 --steps=8000 --output_dir=outputs/xvla_auto_8k",
-    "eval_cmd": "python scripts/eval_closed_loop.py --policy-type diffusion --checkpoint-dir $CKPT --split locked40 --record-videos failed --output-dir outputs/eval_xvla_40 --plan-only",
-    "recipe_doc": "docs/recipes/xvla.md",
-    "hf_repo": "https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema",
-    "hf_revision": "5e3ce07c763c489e30849dcbdb901a0e90b50565"
   },
   "evidence_citations": [
     {

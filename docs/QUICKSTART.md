@@ -32,12 +32,12 @@ export HF_HUB_CACHE="${HF_HUB_CACHE:-$HOME/.cache/huggingface/hub}"
 # CPU environment check & opt-in bootstrap + verify 21-dependency robot bundle (pinned HF SHA)
 CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/check_env.py
 CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/prepare_portable_dual_assets.py \
-  --bootstrap-hf rynem8/so101-newton-assets@2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316 \
+  --bootstrap-hf rynem8/so101-newton-assets@eb219677330c33a3a7d52a2d00f4027a05ed7b4c \
   --out-dir "$SO101_ASSET_ROOT"
 # Already have a local bundle? Verify directly instead:
 # CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"
 # Optional `box` task source bundle (52.48 MiB, 15 files):
-# CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/prepare_portable_dual_assets.py --bootstrap-box-source rynem8/so101-newton-assets@2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316 --out-dir "$SO101_BOX_SOURCE"
+# CUDA_VISIBLE_DEVICES="" "$CPU_PY" scripts/prepare_portable_dual_assets.py --bootstrap-box-source rynem8/so101-newton-assets@eb219677330c33a3a7d52a2d00f4027a05ed7b4c --out-dir "$SO101_BOX_SOURCE"
 
 # Automated ResNet-18 backbone download + SHA-256 verification (needed only for ACT / Diffusion)
 export BACKBONE="$PWD/assets/local/resnet18-f37072fd.pth"
@@ -103,7 +103,7 @@ $env:SO101_ASSET_ROOT = "C:\robotics\portable_dual_assets"
 $env:CUDA_VISIBLE_DEVICES = ""
 & $CPU_PY scripts\check_env.py
 & $TRAIN_PY scripts\check_env.py
-& $CPU_PY scripts\prepare_portable_dual_assets.py --bootstrap-hf rynem8/so101-newton-assets@2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316 --out-dir $env:SO101_ASSET_ROOT
+& $CPU_PY scripts\prepare_portable_dual_assets.py --bootstrap-hf rynem8/so101-newton-assets@eb219677330c33a3a7d52a2d00f4027a05ed7b4c --out-dir $env:SO101_ASSET_ROOT
 # Or verify an existing local copy:
 # & $CPU_PY scripts\prepare_portable_dual_assets.py --verify-bundle $env:SO101_ASSET_ROOT
 

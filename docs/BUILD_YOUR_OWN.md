@@ -21,11 +21,14 @@ export OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1
 This is a dependency recipe, not a claim that a clean external installation was exercised. CPU blueprint and real planning were tested from the current checkout with already installed dependencies. For actual simulation use separate Python environments: [qualified simulation package list](../configs/requirements-sim.txt) and [qualified LeRobot package list](../configs/requirements-lerobot.txt); do not install both torch stacks together. The simulation package indices are configured in `pyproject.toml` (PyPI, NVIDIA and CUDA PyTorch). Obtain any vendor packages under the applicable license; availability and dependency resolution depend on platform and index access. A user with access may try:
 
 ```bash
-uv venv --python 3.12.16 .venv-sim
-uv pip install --python .venv-sim/bin/python -e '.[sim,dev]'
-uv venv --python 3.12.16 .venv-lerobot
-uv pip install --python .venv-lerobot/bin/python -r configs/requirements-lerobot.txt
-export LEROBOT_PYTHON="$PWD/.venv-lerobot/bin/python"
+uv venv --python 3.12 .venv-sim
+uv --no-config pip install --python .venv-sim/bin/python --index-strategy unsafe-best-match \
+  --extra-index-url https://pypi.nvidia.com --extra-index-url https://download.pytorch.org/whl/cu130 \
+  -r configs/requirements-sim.txt -e .
+uv venv --python 3.12 .venv-train
+uv --no-config pip install --python .venv-train/bin/python \
+  -r configs/requirements-lerobot.txt "peft>=0.14.0" -e .
+export TRAIN_PY="$PWD/.venv-train/bin/python"
 ```
 
 Compare the actual installed versions with the qualified requirements lists before exact benchmark claims. Install ffmpeg/ffprobe locally for actual synchronized three-camera recording. Do not run an online model download as part of an offline experiment. Full CPU tests use the already installed simulation environment and require both offline flags.

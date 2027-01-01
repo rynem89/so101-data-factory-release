@@ -50,11 +50,11 @@
     "policy_server_mib": 714.0
   },
   "evaluation": {
-    "headline_metric": "rw_retreat (Relaxed Real-World-Style Simulation Success + 3s retreat bonus)",
+    "headline_metric": "rw_basket (Task Completion \u2014 RW1650 Basket, SIM only)",
     "secondary_metrics": [
+      "rw_retreat",
       "strict1050",
-      "strict900",
-      "rw_basket"
+      "strict900"
     ],
     "multistage_32k_selection_protocol": {
       "selection_split": "dev8",
@@ -537,7 +537,43 @@
             "steps": 1137,
             "reason": "guard"
           }
-        ]
+        ],
+        "eval_peak_vram_mib": 14982.0,
+        "policy_server_vram_mib": 714.0,
+        "train_pytorch_mem_gb": 8.89,
+        "train_total_gpu_mib": 12104.0,
+        "training_recipe": {
+          "architecture": "Shared ResNet-18 + CVAE (z=32) + Transformer (4 enc / 1 dec, d=512, h=8)",
+          "base_model": "ImageNet-1K ResNet-18",
+          "trainable_params": 51573644,
+          "total_params": 51573644,
+          "lora": "None (full fine-tune)",
+          "ema": "EMA (decay=0.9985)",
+          "precision": "bf16_fp32loss (FP32 KL & L1 losses)",
+          "effective_batch": "24 x 4 = 96",
+          "optimizer_updates": 18667,
+          "draws_seen": 1792000,
+          "passes": 22.5,
+          "hardware": "RTX 5090 (32 GiB)",
+          "duration": "100.5 min (6,031 s)",
+          "train_vram_pytorch": "9,100 MiB (8.89 GiB reserved)",
+          "train_vram_total_gpu": "12,104 MiB (11.82 GiB cap sweep)",
+          "eval_vram_total_gpu": "14,982 MiB (14.6 GiB)",
+          "policy_server_vram": "714 MiB (0.70 GiB)",
+          "key_factors": [
+            "bf16_fp32loss fixes pure-BF16 negative KL loss cancellation (0/40 -> 20/40 RW)",
+            "torchcodec + fast_equiv (workers=8) eliminates video decode stalls",
+            "Draw-indexed WSD LR schedule with sqrt batch scaling (lr_main=6.12e-5)"
+          ],
+          "what_breaks": [
+            "Reverting to pure BF16 loss re-introduces negative KL collapse (0/40)",
+            "Avoid enabling temporal_ensemble_coeff without re-evaluating against H=8"
+          ],
+          "train_cmd": "python scripts/factory.py train --task handover --model act --data-profile fresh --dataset $DATA --manifest $MANIFEST --manifest-sha $SHA --backbone $RESNET18 --out outputs/act_run --check",
+          "eval_cmd": "python scripts/factory.py evaluate --task handover --model act --split locked40 --checkpoint $CKPT --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_act_40 --check",
+          "recipe_doc": "docs/recipes/act.md",
+          "hf_repo": "https://huggingface.co/rynem8/so101-newton-act-clean100-ema"
+        }
       }
     ]
   },
@@ -552,37 +588,5 @@
       "receipt_sha256": "853a0935dde7f5554ab256d2249c62973d7b51929f3b98a5547528021a75c913",
       "source_role": "disjoint dev8 selection receipt"
     }
-  ],
-  "training_recipe": {
-    "architecture": "Shared ResNet-18 + CVAE (z=32) + Transformer (4 enc / 1 dec, d=512, h=8)",
-    "base_model": "ImageNet-1K ResNet-18",
-    "trainable_params": 51573644,
-    "total_params": 51573644,
-    "lora": "None (full fine-tune)",
-    "ema": "EMA (decay=0.9985)",
-    "precision": "bf16_fp32loss (FP32 KL & L1 losses)",
-    "effective_batch": "24 x 4 = 96",
-    "optimizer_updates": 18667,
-    "draws_seen": 1792000,
-    "passes": 22.5,
-    "hardware": "RTX 5090 (32 GiB)",
-    "duration": "100.5 min (6,031 s)",
-    "train_vram_pytorch": "9,100 MiB (8.89 GiB reserved)",
-    "train_vram_total_gpu": "12,104 MiB (11.82 GiB cap sweep)",
-    "eval_vram_total_gpu": "14,982 MiB (14.6 GiB)",
-    "policy_server_vram": "714 MiB (0.70 GiB)",
-    "key_factors": [
-      "bf16_fp32loss fixes pure-BF16 negative KL loss cancellation (0/40 -> 20/40 RW)",
-      "torchcodec + fast_equiv (workers=8) eliminates video decode stalls",
-      "Draw-indexed WSD LR schedule with sqrt batch scaling (lr_main=6.12e-5)"
-    ],
-    "what_breaks": [
-      "Reverting to pure BF16 loss re-introduces negative KL collapse (0/40)",
-      "Avoid enabling temporal_ensemble_coeff without re-evaluating against H=8"
-    ],
-    "train_cmd": "python scripts/factory.py train --task handover --model act --data-profile fresh --dataset $DATA --manifest $MANIFEST --manifest-sha $SHA --backbone $RESNET18 --out outputs/act_run --check",
-    "eval_cmd": "python scripts/factory.py evaluate --task handover --model act --split locked40 --checkpoint $CKPT --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_act_40 --check",
-    "recipe_doc": "docs/recipes/act.md",
-    "hf_repo": "https://huggingface.co/rynem8/so101-newton-act-clean100-ema"
-  }
+  ]
 }

@@ -93,14 +93,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--bootstrap-hf",
         nargs="?",
-        const="rynem8/so101-newton-assets@2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316",
+        const="rynem8/so101-newton-assets@eb219677330c33a3a7d52a2d00f4027a05ed7b4c",
         default=None,
         help="Explicit opt-in Hugging Face dataset repo[@rev] to download portable_dual_assets into --out-dir and SHA-256 verify (never automatic).",
     )
     parser.add_argument(
         "--bootstrap-box-source",
         nargs="?",
-        const="rynem8/so101-newton-assets@2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316",
+        const="rynem8/so101-newton-assets@eb219677330c33a3a7d52a2d00f4027a05ed7b4c",
         default=None,
         help="Explicit opt-in Hugging Face dataset repo[@rev] to download handled_box_source_bundle into --out-dir and verify via SourceBundle.load.",
     )

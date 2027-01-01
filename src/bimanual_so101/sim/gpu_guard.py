@@ -1221,12 +1221,12 @@ def _parse_nvidia_smi_compute_apps(
     return conflicts
 
 
-def _try_enable_sedebug_privilege() -> bool:
-    """Best-effort read-only ``SeDebugPrivilege`` enable on elevated Windows tokens.
+def _set_sedebug_privilege(enable: bool) -> bool:
+    """Enable or disable ``SeDebugPrivilege`` on the current Windows token (read-only helper).
 
     Clean no-op returning ``False`` when running non-elevated (``ERROR_NOT_ALL_ASSIGNED=1300``).
-    Used strictly so ``OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`` can read the live
-    executable path of protected OS processes such as ``dwm.exe`` without weakening any guard.
+    Always pair ``enable=True`` with ``enable=False`` via ``_scoped_sedebug_privilege()`` so
+    elevated privilege is NEVER left active across child simulation or training processes.
     """
     if os.name != "nt":
         return False
@@ -1274,7 +1274,7 @@ def _try_enable_sedebug_privilege() -> bool:
             tp = _TOKEN_PRIVILEGES()
             tp.PrivilegeCount = 1
             tp.Privileges[0].Luid = luid
-            tp.Privileges[0].Attributes = 0x00000002  # SE_PRIVILEGE_ENABLED
+            tp.Privileges[0].Attributes = 0x00000002 if enable else 0  # SE_PRIVILEGE_ENABLED or 0
             ctypes.set_last_error(0)
             ok = bool(adv.AdjustTokenPrivileges(h_tok, False, ctypes.byref(tp), ctypes.sizeof(tp), None, None))
             return ok and ctypes.get_last_error() == 0
@@ -1285,11 +1285,28 @@ def _try_enable_sedebug_privilege() -> bool:
         return False
 
 
+def _try_enable_sedebug_privilege() -> bool:
+    """Backward-compatible wrapper returning whether ``SeDebugPrivilege`` could be enabled."""
+    return _set_sedebug_privilege(True)
+
+
+@contextlib.contextmanager
+def _scoped_sedebug_privilege() -> Iterator[bool]:
+    """Enable ``SeDebugPrivilege`` ONLY for the enclosed read-only query, then disable in ``finally:``."""
+    enabled = _set_sedebug_privilege(True)
+    try:
+        yield enabled
+    finally:
+        if enabled:
+            _set_sedebug_privilege(False)
+
+
 def _query_windows_process_image_path(pid: int) -> str | None:
     """Resolve Windows full executable image path via QueryFullProcessImageNameW (64-bit safe).
 
-    On ``ERROR_ACCESS_DENIED`` (5), attempts read-only ``SeDebugPrivilege`` once (clean no-op
-    when non-elevated) and retries ``OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)``.
+    On ``ERROR_ACCESS_DENIED`` (5), scopes read-only ``SeDebugPrivilege`` strictly around the
+    single retry of ``OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`` + ``QueryFullProcessImageNameW``
+    and immediately disables it in ``finally:``.
     """
     if os.name != "nt" or int(pid) <= 0:
         return None
@@ -1309,22 +1326,31 @@ def _query_windows_process_image_path(pid: int) -> str | None:
     k32.CloseHandle.argtypes = [wintypes.HANDLE]
     k32.CloseHandle.restype = wintypes.BOOL
 
+    def _read_from_handle(h_proc: Any) -> str | None:
+        try:
+            buf_len = wintypes.DWORD(1024)
+            buf = ctypes.create_unicode_buffer(buf_len.value)
+            if not k32.QueryFullProcessImageNameW(h_proc, 0, buf, ctypes.byref(buf_len)):
+                return None
+            return buf.value
+        finally:
+            with contextlib.suppress(Exception):
+                k32.CloseHandle(h_proc)
+
     # PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
     ctypes.set_last_error(0)
     h_proc = k32.OpenProcess(0x1000, False, int(pid))
-    if not h_proc and ctypes.get_last_error() == 5 and _try_enable_sedebug_privilege():
-        h_proc = k32.OpenProcess(0x1000, False, int(pid))
-    if not h_proc:
-        return None
-    try:
-        buf_len = wintypes.DWORD(1024)
-        buf = ctypes.create_unicode_buffer(buf_len.value)
-        if not k32.QueryFullProcessImageNameW(h_proc, 0, buf, ctypes.byref(buf_len)):
-            return None
-        return buf.value
-    finally:
-        with contextlib.suppress(Exception):
-            k32.CloseHandle(h_proc)
+    if h_proc:
+        return _read_from_handle(h_proc)
+    if ctypes.get_last_error() == 5:
+        with _scoped_sedebug_privilege() as enabled:
+            if not enabled:
+                return None
+            h_retry = k32.OpenProcess(0x1000, False, int(pid))
+            if not h_retry:
+                return None
+            return _read_from_handle(h_retry)
+    return None
 
 
 def _query_windows_wts_process_sid(pid: int) -> dict[str, Any]:

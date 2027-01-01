@@ -30,15 +30,18 @@ from bimanual_so101.factory import (
     validate_factory_combination,
 )
 
-_ENV = {
-    "PATH": "/usr/local/bin:/usr/bin:/bin",
-    "PYTHONPATH": str(SRC_DIR),
-    "CUDA_VISIBLE_DEVICES": "",
-    "HF_HUB_OFFLINE": "1",
-    "TRANSFORMERS_OFFLINE": "1",
-    "OMP_NUM_THREADS": "2",
-    "OPENBLAS_NUM_THREADS": "1",
-}
+from bimanual_so101.core.paths import build_safe_subprocess_env
+
+_ENV = build_safe_subprocess_env(
+    {
+        "PYTHONPATH": str(SRC_DIR),
+        "CUDA_VISIBLE_DEVICES": "",
+        "HF_HUB_OFFLINE": "1",
+        "TRANSFORMERS_OFFLINE": "1",
+        "OMP_NUM_THREADS": "2",
+        "OPENBLAS_NUM_THREADS": "1",
+    }
+)
 
 
 def test_all_16_profiles_and_sole_qualified() -> None:

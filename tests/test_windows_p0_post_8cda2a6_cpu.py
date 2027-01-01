@@ -836,6 +836,81 @@ def test_handled_box_source_bundle_accepts_sanitized_manifest_and_rejects_drift(
         SourceBundle.load(tmp_path)
 
 
+def test_sedebug_privilege_scoped_and_dropped_in_finally() -> None:
+    calls: list[bool] = []
+
+    def _fake_set(enable: bool) -> bool:
+        calls.append(enable)
+        return True
+
+    with mock.patch.object(gpu_guard, "_set_sedebug_privilege", side_effect=_fake_set):
+        with pytest.raises(RuntimeError, match="boom"):
+            with gpu_guard._scoped_sedebug_privilege() as enabled:
+                assert enabled is True
+                raise RuntimeError("boom")
+    assert calls == [True, False]
+
+
+def test_hf_bootstrap_retries_sequentially_without_xet(tmp_path: Path) -> None:
+    if str(SCRIPTS_DIR) not in sys.path:
+        sys.path.insert(0, str(SCRIPTS_DIR))
+    import prepare_portable_dual_assets as ppda
+
+    attempts: list[dict[str, object]] = []
+
+    def _fake_snapshot_download(**kwargs):
+        attempts.append({"max_workers": kwargs.get("max_workers"), "xet": os.environ.get("HF_HUB_DISABLE_XET")})
+        if len(attempts) == 1:
+            raise OSError("HTTPX2/Xet transient error")
+        p = Path(kwargs["local_dir"]) / "portable_dual_assets"
+        p.mkdir(parents=True, exist_ok=True)
+        (p / "ok.txt").write_text("ok", encoding="utf-8")
+
+    fake_hub = SimpleNamespace(snapshot_download=_fake_snapshot_download)
+    os.environ.pop("HF_HUB_DISABLE_XET", None)
+    with mock.patch.dict(sys.modules, {"huggingface_hub": fake_hub}):
+        ppda._download_hf_subdir("rynem8/so101-test", "deadbeef", "portable_dual_assets", tmp_path / "dst")
+    assert len(attempts) == 2
+    assert attempts[1] == {"max_workers": 1, "xet": "1"}
+    assert "HF_HUB_DISABLE_XET" not in os.environ
+    assert (tmp_path / "dst/ok.txt").read_text(encoding="utf-8") == "ok"
+
+
+def test_train_cosmos_warm_start_ema_tail_plan_and_validation(tmp_path: Path) -> None:
+    warm = tmp_path / "064000" / "pretrained_model_ema"
+    warm.mkdir(parents=True)
+    # Missing adapter files must fail closed
+    p_bad = subprocess.run(
+        [
+            sys.executable, "-B", str(SCRIPTS_DIR / "train_cosmos.py"),
+            "--dataset", str(tmp_path), "--hub-cache", str(tmp_path),
+            "--warm-start-ema", str(warm), "--tail-updates", "4000",
+            "--out", str(tmp_path / "tail_out"), "--mode", "plan",
+        ],
+        cwd=str(REPO_ROOT), env=_cpu_env(), capture_output=True, text=True, timeout=20, check=False,
+    )
+    assert p_bad.returncode != 0
+
+    (warm / "adapter_model.safetensors").write_bytes(b"stub_weights")
+    (warm / "adapter_config.json").write_text('{"r": 32}', encoding="utf-8")
+    p_ok = subprocess.run(
+        [
+            sys.executable, "-B", str(SCRIPTS_DIR / "train_cosmos.py"),
+            "--dataset", str(tmp_path), "--hub-cache", str(tmp_path),
+            "--warm-start-ema", str(warm), "--tail-updates", "4000",
+            "--out", str(tmp_path / "tail_out"), "--mode", "plan",
+        ],
+        cwd=str(REPO_ROOT), env=_cpu_env(), capture_output=True, text=True, timeout=20, check=False,
+    )
+    assert p_ok.returncode == 0, p_ok.stderr + p_ok.stdout
+    plan = json.loads(p_ok.stdout)
+    assert plan["mode"] == "warm_start_tail_continuation"
+    assert plan["tail_applied_updates"] == 4000 and plan["tail_micro_steps"] == 8000
+    assert plan["peak_lr"] == 5e-5 and plan["decay_lr"] == 2.5e-6
+    assert plan["num_warmup_steps"] == 200 and plan["num_decay_steps"] == 8000
+    assert any(a.startswith("--peft.adapter_path=") for a in plan["native_argv"])
+
+
 # --- P0-7: Guarded laptop_8gb train CLI for ACT & SmolVLA + Diffusion HOLD ---
 
 

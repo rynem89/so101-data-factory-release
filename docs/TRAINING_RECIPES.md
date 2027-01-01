@@ -76,7 +76,7 @@ For **SmolVLA**, use either `factory.py train --model smolvla` (guarded wrapper 
 
 - **Clean100 dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - **Corrective80 dataset (separate recovery corpus):** [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12)
-- **Assets Pack (`portable_dual_assets` + `box` source):** [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) (`2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316`)
+- **Assets Pack (`portable_dual_assets` + `box` source):** [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) (`eb219677330c33a3a7d52a2d00f4027a05ed7b4c`)
 - **Cosmos3-Edge R32 `36K` EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`3d09891cda89028db59206db12b3e972f8cf97a7`)
 - **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) (`ebbbfdbcdb6b8d71186b5e6b71122f15d98f0bb3`)
 - **SmolVLA 32K EMA:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) (`711524c62d2a2dcc1be291f4a14693cb72bb9100`)

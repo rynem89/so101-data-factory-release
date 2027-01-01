@@ -727,6 +727,7 @@ def test_both_online_replans_perturbed_measured_poses_and_sha_parity() -> None:
     assert r2_ho.clearance_report["stack_xy_error_mm"] <= 4.0
 
 
+@pytest.mark.sim_deps
 def test_native_scene_builder_and_stage1_record_validator_positive(tmp_path: Path) -> None:
     ns_r = build_cooperative_bimanual_stack_native_scene_cfg(
         physics_backend="ov_physx",

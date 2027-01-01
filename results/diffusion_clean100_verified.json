@@ -68,11 +68,11 @@
     "policy_server_mib": null
   },
   "evaluation": {
-    "headline_metric": "rw_retreat (Relaxed Real-World-Style Simulation Success + 3s retreat bonus)",
+    "headline_metric": "rw_basket (Task Completion \u2014 RW1650 Basket, SIM only)",
     "secondary_metrics": [
+      "rw_retreat",
       "strict1050",
-      "strict900",
-      "rw_basket"
+      "strict900"
     ],
     "locked40_note": "The same fixed 40 simulation seeds were reused for Diffusion checkpoint comparison and D28 selection; D28 is the best observed on reused40, not an untouched/blind heldout result. ACT32K is selected separately on dev4 before its locked40. Both use same demonstration corpus but different anchor selection/exposure and compute budgets.",
     "locked40": [
@@ -544,7 +544,44 @@
             "steps": 894,
             "reason": ""
           }
-        ]
+        ],
+        "peak_total_vram_mib": 15678.0,
+        "eval_peak_vram_mib": 15678.0,
+        "policy_server_vram_mib": null,
+        "train_pytorch_mem_gb": null,
+        "train_total_gpu_mib": 18050.0,
+        "training_recipe": {
+          "architecture": "3x separate ResNet-18 (SpatialSoftmax 32) + Temporal 1D U-Net [512,1024,2048] DDIM",
+          "base_model": "ImageNet-1K ResNet-18 x3 (pretrained visual encoders)",
+          "trainable_params": 293052524,
+          "total_params": 293081768,
+          "lora": "None (full fine-tune)",
+          "ema": "EMA enabled",
+          "precision": "bf16",
+          "effective_batch": "64 x 1 = 64",
+          "optimizer_updates": 28000,
+          "draws_seen": 1792000,
+          "passes": 21.9,
+          "hardware": "RTX 5090 (32 GiB)",
+          "duration": "~94 min cumulative to 28K (~109 min to 32K)",
+          "train_vram_pytorch": "Not recorded",
+          "train_vram_total_gpu": "18,050 MiB @ 28K (18,034-18,455 MiB range)",
+          "eval_vram_total_gpu": "15,678 MiB (15.31 GiB)",
+          "policy_server_vram": "Not recorded",
+          "key_factors": [
+            "3 independent ResNet-18 encoders + n_obs=2 velocity context",
+            "DDIM 100 train steps -> 10 infer steps with H=32 / exec H=8",
+            "Policy latency within 400 ms chunk budget: 56.51 ms mean (0.14x), acc 5.85, jerk 205.3"
+          ],
+          "what_breaks": [
+            "Fine-tuning on small off-center/corrective shards drifts 60 BatchNorm layers (180 buffers)",
+            "Always freeze BN running stats for small fine-tunes and keep flow_seed=0"
+          ],
+          "train_cmd": "python scripts/factory.py train --task handover --model diffusion --data-profile fresh --dataset $DATA --manifest $MANIFEST --manifest-sha $SHA --backbone $RESNET18 --out outputs/diff_run --check",
+          "eval_cmd": "python scripts/factory.py evaluate --task handover --model diffusion --split locked40 --checkpoint $CKPT --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_diff_40 --check",
+          "recipe_doc": "docs/recipes/diffusion.md",
+          "hf_repo": "https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema"
+        }
       },
       {
         "checkpoint_id": "diffusion_016000_ema",
@@ -611,7 +648,9 @@
           "distractor_contact": 0,
           "timeout": 3,
           "other": 0
-        }
+        },
+        "eval_peak_vram_mib": null,
+        "training_recipe": null
       },
       {
         "checkpoint_id": "diffusion_032000_ema",
@@ -679,7 +718,9 @@
           "distractor_contact": 0,
           "timeout": 4,
           "other": 0
-        }
+        },
+        "eval_peak_vram_mib": null,
+        "training_recipe": null
       },
       {
         "checkpoint_id": "diffusion_012500_ema",
@@ -746,7 +787,9 @@
           "distractor_contact": 2,
           "timeout": 4,
           "other": 0
-        }
+        },
+        "eval_peak_vram_mib": null,
+        "training_recipe": null
       }
     ],
     "paired_strict1050_comparisons": {
@@ -907,37 +950,5 @@
     "native_performance_fields_withheld": true,
     "original_private_record_sha256": "88aa74f71b9c8da4e66d987de432be175844e2fdc054204dcdddc0027282630c",
     "scope": "Accuracy/task/validation summary only; native software timing, hardware utilization and latency withheld. Not the original immutable receipt. Training-only metadata retained."
-  },
-  "training_recipe": {
-    "architecture": "3x separate ResNet-18 (SpatialSoftmax 32) + Temporal 1D U-Net [512,1024,2048] DDIM",
-    "base_model": "ImageNet-1K ResNet-18 x3 (pretrained visual encoders)",
-    "trainable_params": 293052524,
-    "total_params": 293081768,
-    "lora": "None (full fine-tune)",
-    "ema": "EMA enabled",
-    "precision": "bf16",
-    "effective_batch": "64 x 1 = 64",
-    "optimizer_updates": 28000,
-    "draws_seen": 1792000,
-    "passes": 21.9,
-    "hardware": "RTX 5090 (32 GiB)",
-    "duration": "~94 min cumulative to 28K (~109 min to 32K)",
-    "train_vram_pytorch": "Not recorded",
-    "train_vram_total_gpu": "18,034-18,455 MiB (18,050 MiB @ 28K)",
-    "eval_vram_total_gpu": "15,678 MiB (15.3 GiB)",
-    "policy_server_vram": "Not recorded",
-    "key_factors": [
-      "3 independent ResNet-18 encoders + n_obs=2 velocity context",
-      "DDIM 100 train steps -> 10 infer steps with H=32 / exec H=8",
-      "Smooth real-time actions: 56.51 ms mean (0.14x RT), acc 5.85, jerk 205.3"
-    ],
-    "what_breaks": [
-      "Fine-tuning on small off-center/corrective shards drifts 60 BatchNorm layers (180 buffers)",
-      "Always freeze BN running stats for small fine-tunes and keep flow_seed=0"
-    ],
-    "train_cmd": "python scripts/factory.py train --task handover --model diffusion --data-profile fresh --dataset $DATA --manifest $MANIFEST --manifest-sha $SHA --backbone $RESNET18 --out outputs/diff_run --check",
-    "eval_cmd": "python scripts/factory.py evaluate --task handover --model diffusion --split locked40 --checkpoint $CKPT --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_diff_40 --check",
-    "recipe_doc": "docs/recipes/diffusion.md",
-    "hf_repo": "https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema"
   }
 }

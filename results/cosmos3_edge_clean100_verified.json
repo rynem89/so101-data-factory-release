@@ -50,11 +50,11 @@
     "policy_server_mib": 12721.0
   },
   "evaluation": {
-    "headline_metric": "rw_retreat (Relaxed Real-World-Style Simulation Success + 3s retreat bonus)",
+    "headline_metric": "rw_basket (Task Completion \u2014 RW1650 Basket, SIM only)",
     "secondary_metrics": [
+      "rw_retreat",
       "strict1050",
-      "strict900",
-      "rw_basket"
+      "strict900"
     ],
     "locked40": [
       {
@@ -580,6 +580,48 @@
           "boundary_to_within_ratio": 1.043,
           "precision": "bfloat16",
           "scope": "policy_only_4_recorded_seeds_5001_5003_5100_5101"
+        },
+        "eval_peak_vram_mib": 24275.0,
+        "policy_server_vram_mib": 12721.0,
+        "train_pytorch_mem_gb": 19.57,
+        "train_total_gpu_mib": null,
+        "training_recipe": {
+          "architecture": "Cosmos3-Edge 4.6B WAM + LoRA r=32 alpha=64 + 5 full action tensors",
+          "base_model": "lerobot/Cosmos3-Edge (rev 35d07f7f5e)",
+          "trainable_params": 21303296,
+          "total_params": 4600000000,
+          "lora": "r=32, alpha=64, dropout=0 (112 attn proj = 12.85M) + 5 action tensors (8.46M)",
+          "ema": "PowerEMA (sigma_rel=0.1)",
+          "precision": "bf16 + gradient checkpointing",
+          "effective_batch": "4 x 2 = 8",
+          "optimizer_updates": 36000,
+          "draws_seen": 287997,
+          "passes": 3.79,
+          "hardware": "RTX 5090 (32 GiB)",
+          "duration": "24,808 s (6h 53m)",
+          "train_vram_pytorch": "19.57 GiB (32K->36K tail)",
+          "train_vram_total_gpu": "Not recorded",
+          "eval_vram_total_gpu": "24,275 MiB (23.71 GiB)",
+          "policy_server_vram": "12,721 MiB (12.42 GiB)",
+          "key_factors": [
+            "4K low-LR cosine tail (32K->36K, 5e-5->2.5e-6) lifted RW1650 Basket 29->36/40 (90.0%), +retreat 29->34/40 (85.0%), Strict1050 28->32/40 (80.0%)",
+            "load_action_modules=false trains fresh SO-101 action projections (8.46M params) + LoRA r=32 alpha=64 (12.85M)",
+            "drop_n_last_frames=65 removes parked end-of-episode frames (76,027 active anchors) + PowerEMA (sigma_rel=0.1)",
+            "Runtime prompt override (SHA 5ee9de4a...) replaces shorter meta/tasks.parquet prompt at model input",
+            "Policy latency 615.94 ms mean / 648.50 ms p95 (1.54x / 1.62x above 400 ms chunk budget)"
+          ],
+          "what_breaks": [
+            "Changing LoRA rank breaks adapter checkpoint resume",
+            "Reverting drop_n_last_frames=65 to 16 re-introduces idle parked frames",
+            "Omitting saved processor stats or altering the task prompt breaks inference"
+          ],
+          "train_cmd": "python scripts/train_cosmos.py --dataset $DATA --hub-cache $HUB --warm-start-ema outputs/cosmos_base_32k/checkpoints/064000/pretrained_model_ema --tail-updates 4000 --out outputs/cosmos_r32_tail_32k_to_36k --mode plan",
+          "eval_cmd": "python scripts/factory.py evaluate --task handover --model cosmos --split locked40 --checkpoint $CKPT --dataset $DATA --hub-cache $HUB --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_cosmos_36k_40 --check",
+          "recipe_doc": "docs/recipes/cosmos3_edge.md",
+          "hf_repo": "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",
+          "eval_vram_total": "24,275 MiB (23.71 GiB; policy server 12,721 MiB)",
+          "hf_revision": "3d09891cda89028db59206db12b3e972f8cf97a7",
+          "tail_continuation": "32K -> 36K applied (+4K low-LR cosine tail, peak_lr=5e-5 -> decay_lr=2.5e-6, warmup=200 micro-steps, decay=8000 micro-steps, B4x2=8, wd=0.0, PowerEMA sigma_rel=0.1); 40K overfits (27/40 RW+retreat, 24/40 Strict1050)."
         }
       },
       {
@@ -1057,7 +1099,48 @@
             "steps": 782,
             "reason": ""
           }
-        ]
+        ],
+        "eval_peak_vram_mib": 24561.0,
+        "policy_server_vram_mib": 13123.0,
+        "train_pytorch_mem_gb": 19.72,
+        "train_total_gpu_mib": null,
+        "training_recipe": {
+          "architecture": "Cosmos3-Edge 4.6B WAM + LoRA r=32 alpha=64 + 5 full action tensors",
+          "base_model": "lerobot/Cosmos3-Edge (rev 35d07f7f5e)",
+          "trainable_params": 21303296,
+          "total_params": 4600000000,
+          "lora": "r=32, alpha=64, dropout=0 (112 attn proj = 12.85M) + 5 action tensors (8.46M)",
+          "ema": "PowerEMA (sigma_rel=0.1)",
+          "precision": "bf16 + gradient checkpointing",
+          "effective_batch": "4 x 2 = 8",
+          "optimizer_updates": 32000,
+          "draws_seen": 255997,
+          "passes": 3.37,
+          "hardware": "RTX 5090 (32 GiB)",
+          "duration": "24,808 s (6h 53m)",
+          "train_vram_pytorch": "19.70-19.72 GiB (base legs 4K..32K)",
+          "train_vram_total_gpu": "Not recorded",
+          "eval_vram_total_gpu": "24,561 MiB (24.0 GiB)",
+          "policy_server_vram": "13,123 MiB (12.8 GiB)",
+          "key_factors": [
+            "4K low-LR cosine tail (32K->36K, 5e-5->2.5e-6) lifted RW1650+retreat 29->34/40, RW1650 basket 29->36/40, Strict1050 28->32/40; 40K regressed",
+            "load_action_modules=false trains fresh SO-101 action projections (8.46M params)",
+            "drop_n_last_frames=65 removes parked end-of-episode frames (76,027 active anchors)",
+            "PowerEMA (sigma_rel=0.1) + exact handover language prompt in meta/tasks.parquet",
+            "~7x more sample-efficient than from-scratch ResNet-18 policies (~256K vs 1.792M draws)"
+          ],
+          "what_breaks": [
+            "Changing LoRA rank breaks adapter checkpoint resume",
+            "Reverting drop_n_last_frames=65 to 16 re-introduces idle parked frames",
+            "Omitting saved processor stats or altering the task prompt breaks inference"
+          ],
+          "train_cmd": "python scripts/train_cosmos.py --dataset $DATA --hub-cache $HUB --data-profile causal12 --out outputs/cosmos_base_32k --mode plan",
+          "eval_cmd": "python scripts/factory.py evaluate --task handover --model cosmos --split locked40 --checkpoint $CKPT --dataset $DATA --hub-cache $HUB --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_cosmos_32k_40 --check",
+          "recipe_doc": "docs/recipes/cosmos3_edge.md",
+          "hf_repo": "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",
+          "eval_vram_total": "24,275 MiB (23.71 GiB; policy server 12,721 MiB)",
+          "hf_revision": "3d09891cda89028db59206db12b3e972f8cf97a7"
+        }
       },
       {
         "checkpoint_id": "cosmos3_edge_r32_040k_ema",
@@ -1563,7 +1646,9 @@
             "steps": 778,
             "reason": ""
           }
-        ]
+        ],
+        "eval_peak_vram_mib": 23895.0,
+        "training_recipe": null
       }
     ]
   },
@@ -1578,43 +1663,5 @@
       "receipt_sha256": "a1cdc515065745eee259d083af9bf548cd826540538be3e71821f222265c7641",
       "source_role": "EMA adapter weights"
     }
-  ],
-  "training_recipe": {
-    "architecture": "Cosmos3-Edge 4.6B WAM + LoRA r=32 alpha=64 + 5 full action tensors",
-    "base_model": "lerobot/Cosmos3-Edge (rev 35d07f7f5e)",
-    "trainable_params": 21303296,
-    "total_params": 4600000000,
-    "lora": "r=32, alpha=64, dropout=0 (112 attn proj = 12.85M) + 5 action tensors (8.46M)",
-    "ema": "PowerEMA (sigma_rel=0.1)",
-    "precision": "bf16 + gradient checkpointing",
-    "effective_batch": "4 x 2 = 8",
-    "optimizer_updates": 32000,
-    "draws_seen": 255997,
-    "passes": 3.37,
-    "hardware": "RTX 5090 (32 GiB)",
-    "duration": "24,808 s (6h 53m)",
-    "train_vram_pytorch": "19.57 GiB (32K->36K tail; 19.70-19.72 GiB across base legs 4K..32K)",
-    "train_vram_total_gpu": "Not recorded",
-    "eval_vram_total_gpu": "24,561 MiB (24.0 GiB)",
-    "policy_server_vram": "13,123 MiB (12.8 GiB)",
-    "key_factors": [
-      "4K low-LR cosine tail (32K->36K, 5e-5->2.5e-6) lifted RW1650+retreat 29->34/40, RW1650 basket 29->36/40, Strict1050 28->32/40; 40K regressed",
-      "load_action_modules=false trains fresh SO-101 action projections (8.46M params)",
-      "drop_n_last_frames=65 removes parked end-of-episode frames (76,027 active anchors)",
-      "PowerEMA (sigma_rel=0.1) + exact handover language prompt in meta/tasks.parquet",
-      "~7x more sample-efficient than from-scratch ResNet-18 policies (~256K vs 1.792M draws)"
-    ],
-    "what_breaks": [
-      "Changing LoRA rank breaks adapter checkpoint resume",
-      "Reverting drop_n_last_frames=65 to 16 re-introduces idle parked frames",
-      "Omitting saved processor stats or altering the task prompt breaks inference"
-    ],
-    "train_cmd": "python scripts/factory.py train --task handover --model cosmos --data-profile fresh --dataset $DATA --manifest $MANIFEST --manifest-sha $SHA --hub-cache $HUB --updates 1000 --save-every-applied 500 --out outputs/cosmos_run --check",
-    "eval_cmd": "python scripts/factory.py evaluate --task handover --model cosmos --split locked40 --checkpoint $CKPT --dataset $DATA --hub-cache $HUB --lerobot-python $TRAIN_PY --record-videos failed --out outputs/eval_cosmos_40 --check",
-    "recipe_doc": "docs/recipes/cosmos3_edge.md",
-    "hf_repo": "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",
-    "eval_vram_total": "24,275 MiB (23.71 GiB; policy server 12,721 MiB)",
-    "hf_revision": "3d09891cda89028db59206db12b3e972f8cf97a7",
-    "tail_continuation": "32K -> 36K applied (+4K low-LR cosine tail, peak_lr=5e-5 -> decay_lr=2.5e-6, warmup=200 micro-steps, decay=8000 micro-steps, B4x2=8, wd=0.0, PowerEMA sigma_rel=0.1); 40K overfits (27/40 RW+retreat, 24/40 Strict1050)."
-  }
+  ]
 }

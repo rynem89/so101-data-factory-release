@@ -46,11 +46,11 @@
     "policy_server_mib": 906.0
   },
   "evaluation": {
-    "headline_metric": "rw_retreat (Relaxed Real-World-Style Simulation Success + 3s retreat bonus)",
+    "headline_metric": "rw_basket (Task Completion \u2014 RW1650 Basket, SIM only)",
     "secondary_metrics": [
+      "rw_retreat",
       "strict1050",
-      "strict900",
-      "rw_basket"
+      "strict900"
     ],
     "locked40": [
       {
@@ -530,7 +530,43 @@
             "steps": 1358,
             "reason": "strict_fail"
           }
-        ]
+        ],
+        "eval_peak_vram_mib": 14490.0,
+        "policy_server_vram_mib": 906.0,
+        "train_pytorch_mem_gb": 5.98,
+        "train_total_gpu_mib": null,
+        "training_recipe": {
+          "architecture": "SmolVLM2-500M backbone + Flow-Matching Action Expert (~100M trainable)",
+          "base_model": "lerobot/smolvla_base",
+          "trainable_params": 100000000,
+          "total_params": 450000000,
+          "lora": "None (Flow-Matching Action Expert fine-tune)",
+          "ema": "PowerEMA (sigma_rel=0.1)",
+          "precision": "bf16",
+          "effective_batch": "16 x 1 = 16",
+          "optimizer_updates": 32000,
+          "draws_seen": 512000,
+          "passes": 6.2,
+          "hardware": "RTX 5090 (32 GiB)",
+          "duration": "~75 min to 32K (1h 52m 51s to 48K)",
+          "train_vram_pytorch": "5.98 GiB (mem_gb @ B16; 5.97-5.98 GiB)",
+          "train_vram_total_gpu": "Not recorded",
+          "eval_vram_total_gpu": "14,490 MiB (14.15 GiB)",
+          "policy_server_vram": "906 MiB (0.88 GiB)",
+          "key_factors": [
+            "camera_map: overview->camera1, left_wrist->camera2, right_wrist->camera3",
+            "H=50 chunk / H=8 exec with PowerEMA (sigma_rel=0.1) & BF16 at 32K updates (512K draws)",
+            "Policy latency within 400 ms chunk budget: 89.89 ms mean (0.22x) and 5.98 GiB PyTorch train VRAM"
+          ],
+          "what_breaks": [
+            "Omitting --rename_map mismatches pretrained camera1/2/3 keys",
+            "Training past 32K on Clean100 overfits (torque guards rose 8->13 at 48K)"
+          ],
+          "train_cmd": "lerobot-train --policy.path=$SMOLVLA_BASE --policy.n_action_steps=8 --policy.chunk_size=50 --policy.push_to_hub=false --trackio.enable=false --dataset.repo_id=local/so101_clean100 --dataset.root=$DATA --rename_map='{\"observation.images.overview\":\"observation.images.camera1\",\"observation.images.left_wrist\":\"observation.images.camera2\",\"observation.images.right_wrist\":\"observation.images.camera3\"}' --batch_size=16 --steps=32000 --accelerator.mixed_precision=bf16 --ema.type=power --ema.sigma_rel=0.1 --output_dir=outputs/smolvla_32k",
+          "eval_cmd": "python scripts/eval_closed_loop.py --policy-type smolvla --checkpoint-dir $CKPT --split locked40 --record-videos failed --output-dir outputs/eval_smolvla_32k_40 --plan-only",
+          "recipe_doc": "docs/recipes/smolvla.md",
+          "hf_repo": "https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema"
+        }
       },
       {
         "checkpoint_id": "smolvla_048000_ema",
@@ -999,7 +1035,9 @@
             "steps": 247,
             "reason": "guard"
           }
-        ]
+        ],
+        "eval_peak_vram_mib": 14970.0,
+        "training_recipe": null
       },
       {
         "checkpoint_id": "smolvla_016000_ema",
@@ -1468,7 +1506,9 @@
             "steps": 1650,
             "reason": "timeout"
           }
-        ]
+        ],
+        "eval_peak_vram_mib": 14493.0,
+        "training_recipe": null
       }
     ]
   },
@@ -1488,37 +1528,5 @@
       "receipt_sha256_prefix": "1dd57fd2d99d10dd",
       "source_role": "locked40 summary"
     }
-  ],
-  "training_recipe": {
-    "architecture": "SmolVLM2-500M backbone + Flow-Matching Action Expert (~100M trainable)",
-    "base_model": "lerobot/smolvla_base",
-    "trainable_params": 100000000,
-    "total_params": 450000000,
-    "lora": "None (Flow-Matching Action Expert fine-tune)",
-    "ema": "PowerEMA (sigma_rel=0.1)",
-    "precision": "bf16",
-    "effective_batch": "16 x 1 = 16",
-    "optimizer_updates": 32000,
-    "draws_seen": 512000,
-    "passes": 6.2,
-    "hardware": "RTX 5090 (32 GiB)",
-    "duration": "~75 min to 32K (1h 52m 51s to 48K)",
-    "train_vram_pytorch": "5.98 GiB (mem_gb @ B16; 5.97-5.98 GiB)",
-    "train_vram_total_gpu": "Not recorded",
-    "eval_vram_total_gpu": "14,490 MiB (14.15 GiB)",
-    "policy_server_vram": "906 MiB (0.88 GiB)",
-    "key_factors": [
-      "Required --rename_map: overview->camera1, left_wrist->camera2, right_wrist->camera3",
-      "H=50 chunk / H=8 exec with PowerEMA (sigma_rel=0.1) & BF16",
-      "Best real-time VLA balance: 26/40 RW at 89.89 ms mean (0.22x RT) and 5.98 GiB train VRAM"
-    ],
-    "what_breaks": [
-      "Omitting --rename_map mismatches pretrained camera1/2/3 keys",
-      "Training past 32K on Clean100 overfits (torque guards rose 8->13 at 48K)"
-    ],
-    "train_cmd": "lerobot-train --policy.path=$SMOLVLA_BASE --policy.n_action_steps=8 --policy.chunk_size=50 --dataset.root=$DATA --rename_map='{\"observation.images.overview\":\"observation.images.camera1\",\"observation.images.left_wrist\":\"observation.images.camera2\",\"observation.images.right_wrist\":\"observation.images.camera3\"}' --batch_size=16 --steps=48000 --accelerator.mixed_precision=bf16 --ema.type=power --ema.sigma_rel=0.1 --output_dir=outputs/smolvla_48k",
-    "eval_cmd": "python scripts/eval_closed_loop.py --policy-type diffusion --checkpoint-dir $CKPT --split locked40 --record-videos failed --output-dir outputs/eval_smolvla_40 --plan-only",
-    "recipe_doc": "docs/recipes/smolvla.md",
-    "hf_repo": "https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema"
-  }
+  ]
 }

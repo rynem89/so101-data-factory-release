@@ -24,24 +24,26 @@ def _fmt_lat(run: EvalRun) -> str:
         return "—"
     p95 = run.latency_ms.get("p95_ms")
     p95_txt = f" / {p95:.2f}" if p95 is not None else ""
-    rt_txt = f" ({ratio:.2f}x RT)" if ratio is not None else ""
+    rt_txt = f" ({ratio:.2f}x of 400 ms)" if ratio is not None else ""
     return f"{mean_ms:.2f}{p95_txt} ms{rt_txt}"
 
 
 def render_markdown_leaderboard(runs: Sequence[EvalRun]) -> str:
-    """Render a clean GFM leaderboard table (``RW1650+retreat`` primary, SIM only)."""
+    """Render a clean GFM leaderboard table (``RW1650`` Basket Task Completion primary, SIM only)."""
     lines = [
-        "| Model / Checkpoint | Family | RW1650+retreat (Primary, SIM) | Strict1050 | Nom / Rnd | Exposure | Policy Latency (vs 400 ms) | Peak VRAM |",
-        "|---|---|---:|---:|---:|---:|---:|---:|",
+        "| Model / Checkpoint | Family | Task Completion (RW1650 Basket) | +Retreat Bonus | Strict1050 | Nom / Rnd (Basket) | Exposure | Policy Latency (vs 400 ms) | Eval VRAM (w/ Sim) |",
+        "|---|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for r in runs:
         badge = " ★" if r.is_champion else ""
-        rwr = f"**{r.rw_retreat.passed}/{r.rw_retreat.total} ({r.rw_retreat.rate_pct:.1f}%)**"
+        bsk = f"**{r.rw_basket.passed}/{r.rw_basket.total} ({r.rw_basket.rate_pct:.1f}%)**"
+        rwr = f"{r.rw_retreat.passed}/{r.rw_retreat.total} ({r.rw_retreat.rate_pct:.1f}%)"
         st = f"{r.strict1050.passed}/{r.strict1050.total} ({r.strict1050.rate_pct:.1f}%)"
-        nr = f"{r.rw_retreat.nominal}/20 · {r.rw_retreat.random}/20" if r.is_locked40 else "—"
-        vram = f"{r.peak_vram_mib:.0f} MiB" if r.peak_vram_mib is not None else "—"
+        nr = f"{r.rw_basket.nominal}/20 · {r.rw_basket.random}/20" if r.is_locked40 else "—"
+        ev_vram = r.eval_peak_vram_mib if r.eval_peak_vram_mib is not None else r.peak_vram_mib
+        vram = f"{ev_vram:.0f} MiB" if ev_vram is not None else "—"
         lines.append(
-            f"| {r.label}{badge} | `{r.policy_family}` | {rwr} | {st} | {nr} | "
+            f"| {r.label}{badge} | `{r.policy_family}` | {bsk} | {rwr} | {st} | {nr} | "
             f"{_fmt_draws(r.exposure_draws, r.exposure_passes)} | {_fmt_lat(r)} | {vram} |"
         )
     return "\n".join(lines) + "\n"
@@ -58,7 +60,7 @@ def export_standalone_html(
     runs_dirs = ", ".join(str(x) for x in sources.get("runs_dirs", []))
     videos_dirs = ", ".join(str(x) for x in sources.get("videos_dirs", []))
     locked_runs = [r for r in runs if r.is_locked40]
-    best_rw = max((r.rw_retreat.passed for r in locked_runs), default=0)
+    best_bsk = max((r.rw_basket.passed for r in locked_runs), default=0)
     best_lat = min(
         (float(r.latency_ms["mean_ms"]) for r in locked_runs if r.latency_ms.get("mean_ms") is not None),
         default=None,
@@ -67,8 +69,9 @@ def export_standalone_html(
     rows_html: list[str] = []
     for r in runs:
         champ = '<span class="pill champ">Champion</span>' if r.is_champion else ""
-        rwr_cls = "good" if r.rw_retreat.rate_pct >= 65 else ("mid" if r.rw_retreat.rate_pct >= 45 else "low")
-        vram_txt = f"{r.peak_vram_mib:,.0f} MiB" if r.peak_vram_mib is not None else "—"
+        bsk_cls = "good" if r.rw_basket.rate_pct >= 65 else ("mid" if r.rw_basket.rate_pct >= 45 else "low")
+        ev_vram = r.eval_peak_vram_mib if r.eval_peak_vram_mib is not None else r.peak_vram_mib
+        vram_txt = f"{ev_vram:,.0f} MiB" if ev_vram is not None else "—"
         smooth_txt = (
             f"acc {r.smoothness['acc_l2_mean']:.2f} · jerk {r.smoothness['jerk_l2_mean']:.1f}"
             if r.smoothness.get("acc_l2_mean") is not None
@@ -78,9 +81,9 @@ def export_standalone_html(
             "<tr>"
             f"<td><strong>{html.escape(r.label)}</strong> {champ}<div class='sub'>{html.escape(r.checkpoint_id)}</div></td>"
             f"<td><code>{html.escape(r.policy_family)}</code></td>"
-            f"<td class='num {rwr_cls}'><strong>{r.rw_retreat.passed}/{r.rw_retreat.total}</strong> ({r.rw_retreat.rate_pct:.1f}%)</td>"
+            f"<td class='num {bsk_cls}'><strong>{r.rw_basket.passed}/{r.rw_basket.total}</strong> ({r.rw_basket.rate_pct:.1f}%)<div class='sub'>{r.rw_retreat.passed}/{r.rw_retreat.total} ({r.rw_retreat.rate_pct:.1f}%) +retreat</div></td>"
             f"<td class='num'>{r.strict1050.passed}/{r.strict1050.total} ({r.strict1050.rate_pct:.1f}%)</td>"
-            f"<td class='num'>{r.rw_retreat.nominal}/{r.rw_retreat.random}</td>"
+            f"<td class='num'>{r.rw_basket.nominal}/{r.rw_basket.random}</td>"
             f"<td class='num'>{r.stages.get('pickup', '—')} / {r.stages.get('handover', '—')}</td>"
             f"<td class='num'>{html.escape(_fmt_draws(r.exposure_draws, r.exposure_passes))}</td>"
             f"<td class='num'>{html.escape(_fmt_lat(r))}</td>"
@@ -126,18 +129,18 @@ def export_standalone_html(
   <div class="meta">Generated {html.escape(ts)} · Simulation Only · Read-Only Snapshot · Sources: <code>{html.escape(runs_dirs)}</code></div>
   <div class="cards">
     <div class="card"><div class="k">Locked40 Runs</div><div class="v">{len(locked_runs)}</div></div>
-    <div class="card"><div class="k">Best RW1650+retreat</div><div class="v good">{best_rw}/40</div></div>
+    <div class="card"><div class="k">Best Task Completion (Basket)</div><div class="v good">{best_bsk}/40</div></div>
     <div class="card"><div class="k">Fastest Policy Mean</div><div class="v">{html.escape(best_lat_txt)}</div></div>
     <div class="card"><div class="k">Chunk Budget (H=8)</div><div class="v">400 ms</div></div>
   </div>
   <div class="tbl-wrap">
     <table>
       <thead><tr>
-        <th>Model / Checkpoint</th><th>Family</th><th class="num">RW1650+retreat</th>
-        <th class="num">Strict1050</th><th class="num">Nom / Rnd</th>
+        <th>Model / Checkpoint</th><th>Family</th><th class="num">Task Completion (RW1650 Basket)</th>
+        <th class="num">Strict1050</th><th class="num">Nom / Rnd (Basket)</th>
         <th class="num">Pick / HO</th><th class="num">Exposure</th>
         <th class="num">Policy Latency</th><th class="num">Smoothness</th>
-        <th class="num">Peak VRAM</th><th class="num">Torque / Dist</th>
+        <th class="num">Eval VRAM (w/ Sim)</th><th class="num">Torque / Dist</th>
       </tr></thead>
       <tbody>{''.join(rows_html) or '<tr><td colspan="11">No runs loaded.</td></tr>'}</tbody>
     </table>

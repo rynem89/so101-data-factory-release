@@ -96,7 +96,7 @@ Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
 
 ## 3. Supply or Bootstrap Dual SO-101 Assets
 
-The `portable_dual_assets` bundle (`75.41 MiB`, 21 deps) is excluded from Git for the `< 1 MiB`/file cap — its 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** with `17` `OmniPBR` prim references and zero `.mdl` shader bytes (see [Assets & Licenses](ASSETS_AND_LICENSES.md)). Either bootstrap directly from the pinned private Hugging Face asset pack **`rynem8/so101-newton-assets@2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316`** OR verify an existing local copy at `C:\robotics\portable_dual_assets` containing:
+The `portable_dual_assets` bundle (`75.41 MiB`, 21 deps) is excluded from Git for the `< 1 MiB`/file cap — its 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** with `17` `OmniPBR` prim references and zero `.mdl` shader bytes (see [Assets & Licenses](ASSETS_AND_LICENSES.md)). Either bootstrap directly from the pinned private Hugging Face asset pack **`rynem8/so101-newton-assets@eb219677330c33a3a7d52a2d00f4027a05ed7b4c`** OR verify an existing local copy at `C:\robotics\portable_dual_assets` containing:
 - `source_physx_native_hulls_GEOMETRY_ONLY.usd` (`27,855,688` bytes, SHA-256 `0750e2d969d0515be9c4770a74b46ff95a10805572649f70eb4118cc8de101b9`)
 - `camera_equipped\robotstudio_camera.usda` (`SHA-256 7b87484c1fb307fc19beffbd3b8e61cb997c6fba12e6bac99d36b01fdeff386b`)
 - `camera_equipped\portable_manifest.json` (`SHA-256 046c19d7bc02dd9cd42b9e7db681fbdfbe3a9a225906f8e2e817195e39176d69`, `21/21` internal hashes verified on Ubuntu)
@@ -104,7 +104,7 @@ The `portable_dual_assets` bundle (`75.41 MiB`, 21 deps) is excluded from Git fo
 ```powershell
 $env:SO101_ASSET_ROOT = "C:\robotics\portable_dual_assets"
 # Option A: Bootstrap & auto-verify all 21 dependencies from pinned private HF repo
-.\.venv-cpu\Scripts\python.exe scripts\prepare_portable_dual_assets.py --bootstrap-hf rynem8/so101-newton-assets@2f3b5f28eb24e1b7a306ca2b9b6c9c8570928316 --out-dir $env:SO101_ASSET_ROOT
+.\.venv-cpu\Scripts\python.exe scripts\prepare_portable_dual_assets.py --bootstrap-hf rynem8/so101-newton-assets@eb219677330c33a3a7d52a2d00f4027a05ed7b4c --out-dir $env:SO101_ASSET_ROOT
 # Option B: Verify an already-copied local bundle
 .\.venv-cpu\Scripts\python.exe scripts\prepare_portable_dual_assets.py --verify-bundle $env:SO101_ASSET_ROOT
 ```

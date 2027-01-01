@@ -151,12 +151,43 @@ def test_studio_http_endpoints_security_filter_compare_range_and_export(tmp_path
             assert c["training_recipe"].get("architecture"), f"{c['id']} missing training_recipe.architecture"
             assert c["training_recipe"].get("key_factors"), f"{c['id']} missing training_recipe.key_factors"
 
-        # Cosmos 36K exposes rw_basket 36/40 > rw_retreat 34/40 & UI renders compact basket sub-label
-        cosmos_champ = next(c for c in champs if c["policy_family"] == "cosmos3_edge")
-        assert cosmos_champ["rw_retreat"]["passed"] == 34
-        assert cosmos_champ["rw_basket"]["passed"] == 36
+        # Cosmos 36K leads at rw_basket 36/40 (90.0%) > rw_retreat 34/40 (85.0%) > strict1050 32/40 (80.0%)
+        code, _, body = _req("/api/runs?locked40_only=1")
+        all_locked = json.loads(body)["runs"]
+        assert all_locked[0]["checkpoint_id"] == "cosmos3_edge_r32_036k_ema"
+        assert all_locked[0]["rw_basket"]["passed"] == 36
+        assert all_locked[0]["rw_retreat"]["passed"] == 34
+        assert all_locked[0]["strict1050"]["passed"] == 32
+
+        # Strict VRAM separation: Diffusion 28K eval VRAM MUST be 15,678 MiB (NOT 18,050 training VRAM!)
+        diff28 = next(r for r in all_locked if r["checkpoint_id"] == "diffusion_028000_ema")
+        assert diff28["eval_peak_vram_mib"] == 15678.0
+        assert diff28["peak_vram_mib"] == 15678.0
+        assert diff28["train_total_gpu_mib"] == 18050.0
+
+        # Exact per-checkpoint recipes — ZERO family fallback inheritance, ZERO wrong eval/train commands!
+        by_cid = {r["checkpoint_id"]: r for r in all_locked}
+        assert by_cid["cosmos3_edge_r32_036k_ema"]["training_recipe"]["optimizer_updates"] == 36000
+        assert "--warm-start-ema" in by_cid["cosmos3_edge_r32_036k_ema"]["training_recipe"]["train_cmd"]
+        assert by_cid["cosmos3_edge_r32_032000_ema"]["training_recipe"]["optimizer_updates"] == 32000
+        assert by_cid["cosmos3_edge_r32_040k_ema"]["training_recipe"] is None
+        assert by_cid["smolvla_032000_ema"]["training_recipe"]["optimizer_updates"] == 32000
+        assert "--steps=32000" in by_cid["smolvla_032000_ema"]["training_recipe"]["train_cmd"]
+        assert "--policy-type diffusion" not in by_cid["smolvla_032000_ema"]["training_recipe"]["eval_cmd"]
+        assert by_cid["smolvla_048000_ema"]["training_recipe"] is None
+        assert by_cid["smolvla_016000_ema"]["rw_basket"]["passed"] == 15
+        assert by_cid["smolvla_016000_ema"]["rw_retreat"]["passed"] == 13
+        assert by_cid["xvla_v5_12k_ema"]["training_recipe"]["optimizer_updates"] == 12000
+        assert "PowerEMA" in by_cid["xvla_v5_12k_ema"]["training_recipe"]["ema"]
+        assert "train_v5_ema12k.py" in by_cid["xvla_v5_12k_ema"]["training_recipe"]["train_cmd"]
+        assert "--policy-type diffusion" not in by_cid["xvla_v5_12k_ema"]["training_recipe"]["eval_cmd"]
+        assert by_cid["xvla_auto_008000"]["training_recipe"] is None
+        assert by_cid["diffusion_016000_ema"]["training_recipe"] is None
+
+        # Verify UI renders Basket primary + +retreat sub-label + separated VRAM
         code, _, body = _req("/static/app.js")
-        assert code == 200 and b"basket \xc2\xb7" in body and b"fmtRwRetreatCell" in body
+        assert code == 200 and b"+retreat" in body and b"fmtTaskCompletionCell" in body
+        assert b"Exact recipe unavailable for this historical checkpoint." in body
 
         # Health version bumped to 3.1
         code, _, body = _req("/api/health")
@@ -189,7 +220,7 @@ def test_studio_http_endpoints_security_filter_compare_range_and_export(tmp_path
         assert code == 200 and b"SO-101 Data Factory" in body and b"Cosmos3-Edge R32" in body
         assert "attachment" in hdrs.get("Content-Disposition", "")
         code, _, body = _req("/api/export/markdown?locked40_only=1")
-        assert code == 200 and b"RW1650+retreat" in body
+        assert code == 200 and b"Task Completion (RW1650 Basket)" in body and b"+Retreat Bonus" in body
     finally:
         srv.shutdown()
         srv.server_close()

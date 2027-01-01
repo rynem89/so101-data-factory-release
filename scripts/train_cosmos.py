@@ -112,12 +112,84 @@ def worker(dataset,hub,out,profile):
         for k,v in orig.items():setattr(lt,k,v)
         train_utils.save_rng_state=orig_rng
 
+def tail_argv(dataset: Path, out: Path, warm_start_ema: Path, tail_updates: int, profile: str = "causal12") -> list[str]:
+    """Exact verified 32K->36K low-LR cosine tail continuation flags (B4x2=8, PowerEMA 0.1)."""
+    r.require(tail_updates > 0 and tail_updates % 500 == 0, "tail_updates must be a positive multiple of 500")
+    micro = int(tail_updates) * 2
+    args = r.argv(dataset, out, profile)
+    out_args: list[str] = []
+    skip_prefixes = (
+        "--steps=",
+        "--save_freq=",
+        "--policy.scheduler_decay_steps=",
+        "--policy.optimizer_lr=",
+        "--policy.optimizer_action_lr_multiplier=",
+    )
+    for a in args:
+        if any(a.startswith(pfx) for pfx in skip_prefixes):
+            continue
+        out_args.append(a)
+    out_args.extend(
+        [
+            f"--steps={micro}",
+            f"--save_freq={micro}",
+            "--policy.optimizer_lr=5e-5",
+            "--policy.optimizer_action_lr_multiplier=1.0",
+            "--policy.optimizer_weight_decay=0.0",
+            "--scheduler.type=cosine_decay_with_warmup",
+            "--scheduler.num_warmup_steps=200",
+            f"--scheduler.num_decay_steps={micro}",
+            "--scheduler.peak_lr=5e-5",
+            "--scheduler.decay_lr=2.5e-6",
+            f"--peft.adapter_path={warm_start_ema.resolve()}",
+        ]
+    )
+    return out_args
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--dataset",type=Path,required=True);p.add_argument("--hub-cache",type=Path,required=True);p.add_argument("--out",type=Path,required=True)
     p.add_argument("--data-profile",choices=("historical","causal12"),default="causal12");p.add_argument("--mode",choices=("plan","cpu-preflight","execute","_worker"),default="plan")
+    p.add_argument("--warm-start-ema",type=Path,default=None,help="Optional verified EMA adapter dir (e.g. 064000/pretrained_model_ema) for low-LR cosine tail continuation.")
+    p.add_argument("--tail-updates",type=int,default=0,help="Applied optimizer updates for --warm-start-ema tail continuation (e.g. 4000 for 32K->36K).")
     p.add_argument("--cpu-receipt",type=Path);p.add_argument("--cpu-receipt-sha");p.add_argument("--explicit-go",action="store_true");p.add_argument("--wall-s",type=int,default=28800)
     x=p.parse_args();dataset=x.dataset.resolve();hub=x.hub_cache.resolve();out=x.out.resolve()
+    is_tail=x.warm_start_ema is not None or int(x.tail_updates)>0
+    if is_tail:
+        r.require(x.warm_start_ema is not None and int(x.tail_updates)>0,"--warm-start-ema and positive --tail-updates must be provided together")
+        warm_ema=x.warm_start_ema.resolve()
+        r.require((warm_ema/"adapter_model.safetensors").is_file() and (warm_ema/"adapter_config.json").is_file(),"--warm-start-ema missing adapter_model.safetensors or adapter_config.json")
+        r.require(not out.exists(),"fresh output only")
+        t_argv=tail_argv(dataset,out/"lerobot_run",warm_ema,int(x.tail_updates),x.data_profile)
+        plan={
+            "recipe_sha256":r.sha(r.RECIPE),
+            "mode":"warm_start_tail_continuation",
+            "warm_start_ema_dir":str(warm_ema),
+            "warm_start_adapter_sha256":r.sha(warm_ema/"adapter_model.safetensors"),
+            "native_argv":t_argv,
+            "data_profile":x.data_profile,
+            "tail_applied_updates":int(x.tail_updates),
+            "tail_micro_steps":int(x.tail_updates)*2,
+            "peak_lr":5e-5,
+            "decay_lr":2.5e-6,
+            "num_warmup_steps":200,
+            "num_decay_steps":int(x.tail_updates)*2,
+            "ema_type":"power",
+            "ema_sigma_rel":0.1,
+            "effective_batch":8,
+            "native_training_candidate":True,
+            "fresh_continuous_not_segmented":False,
+            "physical_execution":False,
+        }
+        if x.mode=="plan":print(json.dumps(plan,indent=2));return 0
+        if x.mode=="cpu-preflight":
+            r.require(x.cpu_receipt and not x.cpu_receipt.exists(),"fresh CPU receipt")
+            proof=r.preflight_cpu(dataset,hub,x.data_profile);write(x.cpu_receipt,{"plan":plan,"proof":proof});print(json.dumps(proof,indent=2));return 0
+        r.require(x.explicit_go and x.cpu_receipt and x.cpu_receipt_sha and r.sha(x.cpu_receipt)==x.cpu_receipt_sha,"actual separately reviewed CPU proof")
+        prior=r.read(x.cpu_receipt);r.require(prior["plan"]==plan and prior["proof"]["status"]=="CPU_NATIVE_RECIPE_PASS","CPU proof plan binding")
+        r.require(1<=x.wall_s<=43200,"bounded training wall")
+        raise ValueError("Live tail execute uses standalone lerobot-train with native_argv in this plan JSON (see docs/recipes/cosmos3_edge.md).")
     if x.mode=="_worker":worker(dataset,hub,out,x.data_profile);return 0
     r.require(not out.exists(),"fresh output only")
     plan={"recipe_sha256":r.sha(r.RECIPE),"native_argv":r.argv(dataset,out/"lerobot_run",x.data_profile),"data_profile":x.data_profile,"expected_draws":r.DRAWS,"eligible":r.ANCHORS,"micro":r.MICROS,"applied":r.UPDATES,"native_training_candidate":True,"fresh_continuous_not_segmented":True,"physical_execution":False}
