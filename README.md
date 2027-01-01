@@ -25,7 +25,7 @@ Open **`http://127.0.0.1:8420`** to browse all **16** preloaded `locked40` bench
 ### Track B — Native Simulation (Generate Data or Evaluate)
 - **Ubuntu Linux (Verified — RTX 5090 32 GiB):** see the self-contained **[Ubuntu End-to-End `handover` Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-ubuntu-linux)**.
 - **Windows 11 Native (HOLD — awaiting live laptop retest on latest commit, RTX 4070 8 GB):** see the **[Windows 11 PowerShell Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-windows-11-powershell)** and **[Windows 11 Laptop Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md)**.
-- **External robot bundle (`portable_dual_assets`, `75.41 MiB`, 21 deps):** Excluded from Git to stay under `< 1 MiB`/file — the 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** (with `17` `OmniPBR` prim references and **zero `.mdl` shader bytes**). Verify an existing bundle with `scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"` or opt-in `--bootstrap-hf rynem8/so101-newton-assets@3998a4ca76cc18dca497e38c00291f0161b26ba3 --out-dir "$SO101_ASSET_ROOT"` (see [Assets & Licenses](docs/ASSETS_AND_LICENSES.md)).
+- **External robot bundle (`portable_dual_assets`, `75.41 MiB`, 21 deps):** Excluded from Git to stay under `< 1 MiB`/file — the 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** (with `17` `OmniPBR` prim references and **zero `.mdl` shader bytes**). Verify an existing bundle with `scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"` or opt-in `--bootstrap-hf rynem8/so101-newton-assets@9c4c6cc3deed3986cb28858ca165901dcad7ca90 --out-dir "$SO101_ASSET_ROOT"` (see [Assets & Licenses](docs/ASSETS_AND_LICENSES.md)).
 
 ### Track C — Training-Only (Local GPU or Cloud, No Isaac Sim Required)
 ```bash
@@ -191,11 +191,11 @@ Evaluate closed-loop on `dev4`, `dev8`, or **`locked40`** (`20` nominal `5000..5
 
 **Metric Definitions (Simulation Only — Zero Physical-Robot Claims):**
 - **Task Completion — `RW1650` Basket (Primary, `82.5 s` / `1,650` ticks):** Full pickup, lift, mid-air handover, and settled cube inside the basket (≥0.5 s). Logs in-jaw slip without failing solely for slip; **all hard safety guards remain active** (`3.35 Nm` torque, forbidden/distractor contacts, wrist camera clearance, drop).
-- **`+Retreat Bonus`:** Same basket completion **plus** 3 s simultaneous resting cube and both arms within 3° of home.
+- **`RW1650+retreat` (Retreat-Inclusive):** Same basket completion **plus** 3 s simultaneous resting cube and both arms within 3° of home.
 - **`Strict1050` (`52.5 s` / `1,050` ticks):** Same full task + 3 s resting-at-home dwell; in-jaw slip `>5 mm` or `>10°` under sole support fails strict.
 - **Latency:** Policy-only inference measured on RTX 5090 at `H=8` (`400 ms` chunk budget at `20 Hz`). Zero simulator FPS benchmarks published.
 
-| Supported Policy (Frozen EMA) | Task Completion: `RW1650` Basket (Nom / Rnd) | `+Retreat Bonus` | `Strict1050` (Nom / Rnd) | Training Exposure | Policy Latency (`mean / p95`, vs `400 ms`) |
+| Supported Policy (Frozen EMA) | Task Completion: `RW1650` Basket (Nom / Rnd) | `RW1650+retreat` (Retreat-Inclusive) | `Strict1050` (Nom / Rnd) | Training Exposure | Policy Latency (`mean / p95`, vs `400 ms`) |
 |---|---:|---:|---:|---:|---:|
 | **[Cosmos3-Edge R32 `36K` EMA](docs/recipes/cosmos3_edge.md)** | **36/40 (90.0%)** (`16 nom / 20 rnd`) | 34/40 (85.0%) | **32/40 (80.0%)** (`16/16`) | **`~288K` draws (`3.79×`)** | `615.94 / 648.50 ms` (`1.54×` / `1.62×` above 400 ms chunk budget) |
 | **[Diffusion 28K EMA](docs/recipes/diffusion.md)** | **28/40 (70.0%)** (`17/11`) | 28/40 (70.0%) | **28/40 (70.0%)** (`17/11`) | `1.792M` draws (`21.9×`) | `56.51 / 63.60 ms` (`0.14×` — within 400 ms chunk budget) |
@@ -236,10 +236,10 @@ python scripts/factory.py studio --host 127.0.0.1 --port 8420
 | **Clean100 Dataset** (100 normal handover demos, causal12) | [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) | [Dataset Card](docs/hf_cards/DATASET_CARD_clean100.md) |
 | **Corrective80 Dataset** (80 scripted recovery demos, separate) | [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) | [Corrective Docs & GIFs](docs/CORRECTIVE_DEMONSTRATIONS.md) |
 | **Assets Pack** (`portable_dual_assets` 75.41 MiB + `box` source 52.48 MiB) | [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) | [Assets & Licenses](docs/ASSETS_AND_LICENSES.md) |
-| **Cosmos3-Edge R32 `36K` EMA** (LoRA adapter, `41bd59b1ad30`; base downloaded separately) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](docs/recipes/cosmos3_edge.md) |
-| **Diffusion H32 EMA** (28K frozen EMA weights, `ea6894956cd1`) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_diffusion_28k_ema.md) |
-| **SmolVLA 32K EMA** (32K frozen PowerEMA weights, `b36eda591307`) | [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) | [SmolVLA Recipe](docs/recipes/smolvla.md) |
-| **X-VLA v5 12K PowerEMA** (12K frozen PowerEMA weights, `1d3a7e13e16b`, 2 passing videos) | [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) | [X-VLA Recipe](docs/recipes/xvla.md) |
-| **ACT Adaptive v2 EMA** (1.792M frozen EMA weights, `ec05b0fe9cf0`) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) |
+| **Cosmos3-Edge R32 `36K` EMA** (LoRA adapter, `420e4146671a`; base downloaded separately) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](docs/recipes/cosmos3_edge.md) |
+| **Diffusion H32 EMA** (28K frozen EMA weights, `25613a765b6e`) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_diffusion_28k_ema.md) |
+| **SmolVLA 32K EMA** (32K frozen PowerEMA weights, `3209b1335695`) | [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) | [SmolVLA Recipe](docs/recipes/smolvla.md) |
+| **X-VLA v5 12K PowerEMA** (12K frozen PowerEMA weights, `304d6e273d10`, 2 passing videos) | [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) | [X-VLA Recipe](docs/recipes/xvla.md) |
+| **ACT Adaptive v2 EMA** (1.792M frozen EMA weights, `84c71d7d6ad6`) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) |
 
 [Full documentation index](docs/README.md) · [Factory CLI](docs/FACTORY_CLI.md) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)

@@ -46,7 +46,9 @@ def direct_wire(backend,info,q,rgb):
     return {"direct_wire_max_abs_rad":delta,"batch_direct_wire_max_abs_rad":batch_delta,"passed":True,"same_backend_same_seed":True,"wire_closed":True}
 
 def worker(bundle,data,hub,out,planfile):
-    r.require(os.getenv("CUDA_VISIBLE_DEVICES")=="0" and int(os.getenv("COSMOS_PORTABLE_OWNER_PID","-1"))==os.getppid(),"owned worker")
+    from bimanual_so101.core.ownership import check_canonical_owner_pid
+    owner_ok,owner_diag=check_canonical_owner_pid("COSMOS_PORTABLE_OWNER_PID")
+    r.require(os.getenv("CUDA_VISIBLE_DEVICES")=="0" and owner_ok,f"owned worker: {json.dumps(owner_diag,sort_keys=True)}")
     plan,anchors=make_plan(bundle,data,hub);r.require(plan==r.read(planfile),"actual plan binding")
     b=CosmosBackend(bundle,hub,manifest=plan["ema_files"]);prompt=r.recipe()["prompt"]
     out.mkdir(exist_ok=False);proof=direct_wire(b,*[anchors[0][i] for i in (0,1,3)])

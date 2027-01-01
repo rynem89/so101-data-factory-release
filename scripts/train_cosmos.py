@@ -18,7 +18,9 @@ def write(path,value):
     with Path(path).open("x",encoding="utf8") as f:json.dump(value,f,indent=2,allow_nan=False);f.write("\n")
 
 def worker(dataset,hub,out,profile,warm_start_ema:Path|None=None,tail_updates:int=0):
-    r.require(os.environ.get("COSMOS_FACTORY_OWNER_PID") and int(os.environ["COSMOS_FACTORY_OWNER_PID"])==os.getppid(),"owned worker only")
+    from bimanual_so101.core.ownership import check_canonical_owner_pid
+    owner_ok,owner_diag=check_canonical_owner_pid("COSMOS_FACTORY_OWNER_PID")
+    r.require(owner_ok,f"owned worker only: {json.dumps(owner_diag,sort_keys=True)}")
     r.require(os.environ.get("CUDA_VISIBLE_DEVICES")=="0" and os.environ.get("HF_HUB_OFFLINE")=="1" and os.environ.get("TRANSFORMERS_OFFLINE")=="1","offline CUDA owner")
     is_tail=warm_start_ema is not None or int(tail_updates)>0
     if is_tail:

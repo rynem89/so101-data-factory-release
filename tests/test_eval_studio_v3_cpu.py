@@ -220,7 +220,7 @@ def test_studio_http_endpoints_security_filter_compare_range_and_export(tmp_path
         assert code == 200 and b"SO-101 Data Factory" in body and b"Cosmos3-Edge R32" in body
         assert "attachment" in hdrs.get("Content-Disposition", "")
         code, _, body = _req("/api/export/markdown?locked40_only=1")
-        assert code == 200 and b"Task Completion (RW1650 Basket)" in body and b"+Retreat Bonus" in body
+        assert code == 200 and b"RW1650 Basket-Placement Success" in body and b"Retreat-Inclusive" in body
     finally:
         srv.shutdown()
         srv.server_close()
@@ -296,9 +296,9 @@ def test_studio_video_isolation_per_seed_stages_and_recipe_integrity() -> None:
     assert diff.eval_peak_vram_mib == 15678.0 and diff.train_total_gpu_mib == 18050.0
     assert diff.latency_ms["mean_ms"] == 56.51
 
-    # 4. X-VLA VRAM matches real log & ZERO nonexistent script names / invalid --policy-type flags across all recipes
+    # 4. X-VLA VRAM matches real log (driver total GPU MiB not recorded) & ZERO nonexistent script names / invalid --policy-type flags
     xv = by_cid["xvla_v5_12k_ema"]
-    assert xv.train_pytorch_mem_gb == 24.53 and xv.train_total_gpu_mib == 25120.0
+    assert xv.train_pytorch_mem_gb == 24.53 and xv.train_total_gpu_mib is None
     for cid, r in by_cid.items():
         if r.training_recipe is None:
             continue

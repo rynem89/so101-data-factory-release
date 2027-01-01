@@ -620,7 +620,7 @@
           "recipe_doc": "docs/recipes/cosmos3_edge.md",
           "hf_repo": "https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema",
           "eval_vram_total": "24,275 MiB (23.71 GiB; policy server 12,721 MiB)",
-          "hf_revision": "41bd59b1ad306b6122f5ef4a3e2d54cd97b8ea7b",
+          "hf_revision": "420e4146671a82db1d402c58d46c829b35a8fb63",
           "tail_continuation": "32K -> 36K applied (+4K low-LR cosine tail, peak_lr=5e-5 -> decay_lr=2.5e-6, warmup=200 micro-steps, decay=8000 micro-steps, B4x2=8, wd=0.0, PowerEMA sigma_rel=0.1); 40K overfits (27/40 RW+retreat, 24/40 Strict1050)."
         }
       },

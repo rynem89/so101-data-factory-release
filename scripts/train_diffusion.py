@@ -74,8 +74,9 @@ def _run_tail_child(
     gate_stop_step: int | None,
     tail: DiffusionTailSchedule,
 ) -> int:
-    if os.environ.get("SO101_OWNER_PID") != str(os.getppid()):
-        raise PermissionError("Diffusion tail child must be launched by the owning trainer process.")
+    from bimanual_so101.core.ownership import verify_canonical_owner_pid
+
+    verify_canonical_owner_pid("SO101_OWNER_PID", message="Diffusion tail child must be launched by the owning trainer process")
     from lerobot.scripts import lerobot_train as lt
 
     original_make = lt.make_optimizer_and_scheduler

@@ -41,7 +41,9 @@ def main():
  out=a.out.resolve();need(not out.exists(),'fresh isolated output directory')
  if a.child:
   from bimanual_so101.core.file_lock import default_gpu_lock_path, is_file_locked
-  need(os.environ.get('SO101_OWNER_PID')==str(os.getppid()),'not retained native owner child')
+  from bimanual_so101.core.ownership import check_canonical_owner_pid
+  owner_ok,owner_diag=check_canonical_owner_pid('SO101_OWNER_PID')
+  need(owner_ok,f'not retained native owner child: {json.dumps(owner_diag,sort_keys=True)}')
   if not is_file_locked(default_gpu_lock_path()):
    raise RuntimeError('canonical GPU owner lock not held')
   out.mkdir(parents=True);from bimanual_so101.factory.handled_box.runtime import run_native

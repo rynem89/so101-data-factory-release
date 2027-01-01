@@ -55,7 +55,9 @@ def gate_module(native):
     return g
 
 def worker(native,ck,owner,plan_file,out,stock_server):
-    r.require(int(os.getenv("COSMOS_TEACHER_OWNER_PID","-1"))==os.getppid() and os.getenv("CUDA_VISIBLE_DEVICES")=="0" and os.getenv("HF_HUB_OFFLINE")=="1" and os.getenv("TRANSFORMERS_OFFLINE")=="1","owned offline no-motion worker")
+    from bimanual_so101.core.ownership import check_canonical_owner_pid
+    owner_ok,owner_diag=check_canonical_owner_pid("COSMOS_TEACHER_OWNER_PID")
+    r.require(owner_ok and os.getenv("CUDA_VISIBLE_DEVICES")=="0" and os.getenv("HF_HUB_OFFLINE")=="1" and os.getenv("TRANSFORMERS_OFFLINE")=="1",f"owned offline no-motion worker: {json.dumps(owner_diag,sort_keys=True)}")
     r.native_modules();plan=make_plan(native,ck,owner,stock_server);r.require(plan==r.read(plan_file),"same admitted plan")
     g=gate_module(native)
     # Bind the actual imported stock module before invoking the fixed worker.

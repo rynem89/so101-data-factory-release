@@ -723,6 +723,7 @@ def test_task_aware_gate_and_workers_fail_closed_cpu(tmp_path: Path) -> None:
         )
 
 
+@pytest.mark.sim_deps
 @pytest.mark.parametrize("task_id,seed_base", [("cube_stack_v1", 985920), ("bimanual_cube_sort_v1", 985930)])
 def test_end_to_end_cpu_contract_plan_bridge_export_adapters(tmp_path: Path, task_id: str, seed_base: int) -> None:
     # 1. Stage 0 CLI plan -> export bundle dir.

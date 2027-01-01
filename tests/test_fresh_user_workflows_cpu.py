@@ -93,7 +93,7 @@ def test_windows_quickstart_executes_before_hashing_and_matches_eval_checkpoint(
     assert exec_pos != -1, "Windows walkthrough must run generate --execute --explicit-go"
     assert hash_pos != -1 and exec_pos < hash_pos, "Windows walkthrough must --execute generate BEFORE hashing manifest"
     assert "--out outputs\\win_act_probe" in win_section
-    assert "--checkpoint outputs\\win_act_probe\\checkpoints\\d<draws>_u<updates>\\pretrained_model_ema" in win_section
+    assert "--checkpoint outputs\\win_act_probe " in win_section
     assert "outputs\\win_act\\pretrained_model_ema" not in win_section
 
 

@@ -322,23 +322,83 @@ def validate_repo(root: Path = REPO_ROOT) -> dict[str, object]:
     }
 
 
+def check_live_hf_pins(root: Path) -> list[str]:
+    """Verify every 40-char/12-char SHA pinned for our 8 HF repos matches live HfApi.repo_info().sha."""
+    from huggingface_hub import HfApi  # type: ignore[import-not-found]
+
+    api = HfApi()
+    repos = [
+        ("dataset", "rynem8/so101-newton-assets"),
+        ("dataset", "rynem8/so101-newton-clean100-causal12"),
+        ("dataset", "rynem8/so101-newton-corrective80-causal12"),
+        ("model", "rynem8/so101-newton-cosmos3-edge-clean100-r32-ema"),
+        ("model", "rynem8/so101-newton-diffusion-clean100-ema"),
+        ("model", "rynem8/so101-newton-smolvla-clean100-ema"),
+        ("model", "rynem8/so101-newton-xvla-clean100-ema"),
+        ("model", "rynem8/so101-newton-act-clean100-ema"),
+    ]
+    live_by_slug: dict[str, str] = {}
+    issues: list[str] = []
+    for rt, rid in repos:
+        info = api.repo_info(rid, repo_type=rt)
+        if not info.private:
+            issues.append(f"Repo {rid} is NOT private!")
+        live_by_slug[rid.split("/")[-1]] = info.sha
+
+    all_live_full = set(live_by_slug.values())
+    all_live_12 = {s[:12] for s in all_live_full}
+    files = (
+        sorted(root.glob("*.md"))
+        + sorted((root / "docs").rglob("*.md"))
+        + sorted((root / "results").glob("*.json"))
+        + [root / "scripts/prepare_portable_dual_assets.py", root / "scripts/prepare_robot_assets.py"]
+    )
+    for fp in files:
+        if not fp.is_file():
+            continue
+        rel = fp.relative_to(root).as_posix()
+        txt = fp.read_text(encoding="utf-8", errors="ignore")
+        for idx, ln in enumerate(txt.splitlines(), 1):
+            # Skip explicit upstream base model lines that don't pin our repos
+            matched_slugs = [slug for slug in live_by_slug if slug in ln]
+            if not matched_slugs and '"hf_revision"' not in ln and "DEFAULT_ASSETS_HF_REVISION" not in ln:
+                continue
+            for h40 in re.findall(r"\b[0-9a-f]{40}\b", ln):
+                if any(other in ln for other in ("lerobot/Cosmos3-Edge", "lerobot/smolvla_base", "SmolVLM2", "lerobot/xvla-base", "bart-base", "AIRSEAI", "simscale")):
+                    if h40 not in all_live_full:
+                        continue
+                if h40 not in all_live_full:
+                    issues.append(f"{rel}:{idx} stale 40-char HF SHA {h40} | {ln.strip()[:120]}")
+            for m in re.finditer(r"so101-newton-[a-z0-9-]+[^`\n]{0,80}`([0-9a-f]{12})`", ln):
+                h12 = m.group(1)
+                if h12 not in all_live_12:
+                    issues.append(f"{rel}:{idx} stale 12-char HF SHA {h12} | {ln.strip()[:120]}")
+    return issues
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--json", action="store_true", help="Emit JSON report.")
+    p.add_argument("--check-live-hf", action="store_true", help="Verify all 8 live HF repo SHAs and privacy online.")
     args = p.parse_args()
     rep = validate_repo(REPO_ROOT)
+    if args.check_live_hf:
+        hf_issues = check_live_hf_pins(REPO_ROOT)
+        rep["hf_pin_issues"] = hf_issues
+        rep["ok"] = rep["ok"] and not hf_issues
     if args.json:
         print(json.dumps(rep, indent=2))
     else:
+        hf_part = f" HF_PINS={len(rep['hf_pin_issues'])}" if "hf_pin_issues" in rep else ""
         print(
             f"OK={rep['ok']} MD={rep['md_files_checked']} "
             f"TABLE={len(rep['table_issues'])} LINK={len(rep['link_issues'])} "
             f"ANCHOR={len(rep['anchor_issues'])} SVG={len(rep['svg_issues'])} "
             f"CLI={len(rep['cli_issues'])} FORBIDDEN={len(rep['forbidden_hits'])} "
-            f"RESULTS={rep['results_valid']}"
+            f"RESULTS={rep['results_valid']}{hf_part}"
         )
-        for key in ("table_issues", "link_issues", "anchor_issues", "svg_issues", "cli_issues", "forbidden_hits"):
-            for item in rep[key]:
+        for key in ("table_issues", "link_issues", "anchor_issues", "svg_issues", "cli_issues", "forbidden_hits", "hf_pin_issues"):
+            for item in rep.get(key, []):
                 print(f"  [{key}] {item}")
     return 0 if rep["ok"] else 1
 

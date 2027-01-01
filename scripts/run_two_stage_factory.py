@@ -72,8 +72,9 @@ def _parse_resolution_hw(raw: str | None) -> tuple[int, int]:
 
 
 def _run_stage_worker(stage: str, spec_path: Path, result_path: Path) -> int:
-    if os.environ.get("SO101_OWNER_PID") != str(os.getppid()):
-        raise PermissionError("Stage worker must be invoked strictly by the owning factory process.")
+    from bimanual_so101.core.ownership import verify_canonical_owner_pid
+
+    verify_canonical_owner_pid("SO101_OWNER_PID", message="Stage worker must be invoked strictly by the owning factory process")
     spec = json.loads(spec_path.read_text(encoding="utf-8"))
     robot_usd = resolve_robot_usd_path(spec["robot_usd_path"], must_exist=True)
     task_id = str(spec.get("task_id", "cube_handover_v1"))

@@ -4,9 +4,9 @@
 
 ![Cosmos3-Edge R32 Architecture](../../assets/media/arch/cosmos3_edge_architecture.svg)
 
-**Cosmos3-Edge R32 `36K` EMA** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our **accuracy & sample-efficiency leader** on `handover` (`Clean100`, `locked40`, simulation only): **`36/40` (90.0%) `RW1650` Basket Task Completion** (`16/20` nom, **`20/20` rand**), **`34/40` (85.0%) `+Retreat Bonus`** (`16/20` nom, `18/20` rand), **`32/40` (80.0%) `Strict1050`** (`16/20` nom, `16/20` rand), and **`29/40` (72.5%) `Strict900`** on only **`~288K` cumulative draws (`3.79×` passes)** — roughly **`6.2×` fewer draws** than ACT and Diffusion.
+**Cosmos3-Edge R32 `36K` EMA** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our **accuracy & sample-efficiency leader** on `handover` (`Clean100`, `locked40`, simulation only): **`36/40` (90.0%) `RW1650` Basket Task Completion** (`16/20` nom, **`20/20` rand**), **`34/40` (85.0%) `RW1650+retreat` (Retreat-Inclusive)** (`16/20` nom, `18/20` rand), **`32/40` (80.0%) `Strict1050`** (`16/20` nom, `16/20` rand), and **`29/40` (72.5%) `Strict900`** on only **`~288K` cumulative draws (`3.79×` passes)** — roughly **`6.2×` fewer draws** than ACT and Diffusion.
 
-- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`41bd59b1ad306b6122f5ef4a3e2d54cd97b8ea7b` — replaced superseded `32K` weights in-place; LoRA adapter only; upstream base [`lerobot/Cosmos3-Edge`](https://huggingface.co/lerobot/Cosmos3-Edge/tree/35d07f7f5ebedc020125dd06e87eee47109276ed) downloaded separately)
+- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`420e4146671a82db1d402c58d46c829b35a8fb63` — replaced superseded `32K` weights in-place; LoRA adapter only; upstream base [`lerobot/Cosmos3-Edge`](https://huggingface.co/lerobot/Cosmos3-Edge/tree/35d07f7f5ebedc020125dd06e87eee47109276ed) downloaded separately)
 - **Download base + adapter & evaluate:**
   ```bash
   hf download lerobot/Cosmos3-Edge --revision 35d07f7f5ebedc020125dd06e87eee47109276ed
@@ -108,9 +108,9 @@ CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python scripts/tr
 
 ## Verified `locked40` Progression (SIM Only)
 
-**Metric Definitions (SIM Only):** **`RW1650` Basket Completion (Primary)** = full pickup, mid-air handover, and settled cube inside the basket within **`82.5 s`** (`1,650` ticks), all hard safety guards active. **`+Retreat Bonus`** = same basket completion **plus** 3 s home dwell. **`Strict1050`** / **`Strict900`** = full task + 3 s home dwell within **`52.5 s`** / **`45.0 s`**, failing on in-jaw slip `>5 mm` or `>10°`.
+**Metric Definitions (SIM Only):** **`RW1650` Basket Completion (Primary)** = full pickup, mid-air handover, and settled cube inside the basket within **`82.5 s`** (`1,650` ticks), all hard safety guards active. **`RW1650+retreat` (Retreat-Inclusive)** = same basket completion **plus** 3 s home dwell. **`Strict1050`** / **`Strict900`** = full task + 3 s home dwell within **`52.5 s`** / **`45.0 s`**, failing on in-jaw slip `>5 mm` or `>10°`.
 
-| Checkpoint | Task Completion: `RW1650` Basket (Nom / Rnd) | `+Retreat Bonus` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | `Strict900` | Exposure | Policy Latency (`mean / p95`, vs `400 ms`) |
+| Checkpoint | Task Completion: `RW1650` Basket (Nom / Rnd) | `RW1650+retreat` (Retreat-Inclusive) (Nom / Rnd) | `Strict1050` (Nom / Rnd) | `Strict900` | Exposure | Policy Latency (`mean / p95`, vs `400 ms`) |
 |---|---:|---:|---:|---:|---:|---:|
 | `32K` applied (base) | `29/40` (`17/12`) | `29/40` (`17/12`) | `28/40` (`17/11`) | `27/40` | `~256K` (`3.37×`) | `648.97 / 776.32 ms` (`1.62×` / `1.94×` above budget) |
 | **`36K` applied (Champion)** | **`36/40` (90.0%)** (`16/20`) | **`34/40` (85.0%)** (`16/18`) | **`32/40` (80.0%)** (`16/16`) | **`29/40` (72.5%)** | **`~288K` (`3.79×`)** | `615.94 / 648.50 ms` (`1.54×` / `1.62×` above 400 ms budget) |

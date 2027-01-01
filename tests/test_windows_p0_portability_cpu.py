@@ -418,14 +418,28 @@ def test_p03_adaptive_ceiling_win32_ctypes_typing_and_separation() -> None:
 
 
 def test_p04_runner_cosmos_external_owner_windows_shim_chain(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from bimanual_so101.core import file_lock
+    from bimanual_so101.core import file_lock, ownership
     from bimanual_so101.evaluation import runner_v4_1 as r
 
     lock = tmp_path / "owner.lock"
     lock.write_text("", encoding="utf-8")
     monkeypatch.setattr(file_lock, "is_file_locked", lambda _p: True)
-    monkeypatch.setattr(r.os, "name", "nt")
-    monkeypatch.setattr(r.os, "getppid", lambda: 200)
+    monkeypatch.setattr(ownership.os, "name", "nt")
+    monkeypatch.setattr(ownership.os, "getpid", lambda: 300)
+    monkeypatch.setattr(ownership.os, "getppid", lambda: 200)
+    monkeypatch.setattr(ownership.sys, "prefix", r"C:\repo\.venv-sim")
+    monkeypatch.setattr(ownership.sys, "base_prefix", r"C:\py312")
+    monkeypatch.setattr(ownership.sys, "executable", r"C:\repo\.venv-sim\Scripts\python.exe")
+    monkeypatch.setattr(ownership, "_query_windows_process_creation_time", lambda pid: {100: 1000, 200: 1050, 300: 1100}.get(pid))
+    monkeypatch.setattr(
+        ownership,
+        "_query_windows_process_image",
+        lambda pid: {
+            200: r"C:\repo\.venv-sim\Scripts\venvlauncher.exe",
+            300: r"C:\py312\python.exe",
+        }.get(pid),
+    )
+    monkeypatch.setattr(ownership, "_query_windows_current_in_job", lambda: True)
     snap = {200: 100, 100: 50, 999: 1}
     monkeypatch.setenv("COSMOS_DEV4_OWNER_PID", "100")
     r.require_cosmos_external_owner(lock, ppid_snapshot_fn=lambda: snap)

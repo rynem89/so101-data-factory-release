@@ -2,9 +2,9 @@
 
 > [← Back to README](../README.md) · [Dedicated Cosmos3-Edge Recipe Card](recipes/cosmos3_edge.md) · [Quickstart](QUICKSTART.md) · [Training Recipes](TRAINING_RECIPES.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md)
 
-**Cosmos3-Edge** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our most **sample-efficient** policy on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`36/40` (90.0%) `RW1650` Basket Task Completion** (`34/40` `+Retreat Bonus`, `32/40` `Strict1050`, `29/40` `Strict900`) on **`~288K` cumulative training draws (`3.79` passes)** — `32K` base (`29/40` basket / `+retreat`) + `4K` low-LR cosine tail (`5e-5 → 2.5e-6`).
+**Cosmos3-Edge** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our most **sample-efficient** policy on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`36/40` (90.0%) `RW1650` Basket Task Completion** (`34/40` `RW1650+retreat` (Retreat-Inclusive), `32/40` `Strict1050`, `29/40` `Strict900`) on **`~288K` cumulative training draws (`3.79` passes)** — `32K` base (`29/40` basket / `+retreat`) + `4K` low-LR cosine tail (`5e-5 → 2.5e-6`).
 
-- **Private Hugging Face adapter (`36K` EMA, `41bd59b1ad30`):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (adapter weights only; download the base model directly from Hugging Face below)
+- **Private Hugging Face adapter (`36K` EMA, `420e4146671a`):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (adapter weights only; download the base model directly from Hugging Face below)
 - **Training dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 
 ## 1. Upstream Base Model & Setup
@@ -35,7 +35,7 @@ Four design choices drove the result:
 | Actions | `chunk_size=16` absolute joint targets (radians), executes `H=8` (`400 ms` chunk budget), UniPC `30` steps |
 | Precision / Memory | `float32` model + `BF16` accelerator, gradient checkpointing, SDPA, frozen vision encoder |
 | Exposure | `36,000` applied updates (`32K` base + `4K` low-LR cosine tail `5e-5→2.5e-6`), **`287,997` cumulative draws (`3.79` passes)** |
-| **Benchmark (`locked40`, SIM)** | **`36/40` (90.0%) `RW1650` Basket** (`16/20` nom, `20/20` rand) · **`34/40` (85.0%) `+Retreat Bonus`** (`16/20` nom, `18/20` rand) · **`32/40` `Strict1050`** (`16/16`) · `29/40` `Strict900` |
+| **Benchmark (`locked40`, SIM)** | **`36/40` (90.0%) `RW1650` Basket** (`16/20` nom, `20/20` rand) · **`34/40` (85.0%) `RW1650+retreat` (Retreat-Inclusive)** (`16/20` nom, `18/20` rand) · **`32/40` `Strict1050`** (`16/16`) · `29/40` `Strict900` |
 | **Policy-Only Latency (RTX 5090)** | **`615.94 ms` mean / `608.91 ms` p50 / `648.50 ms` p95** (`1.54×` mean / `1.62×` p95 **`above 400 ms chunk budget`**) |
 
 ### Latency Trade-Off & What Breaks If Changed

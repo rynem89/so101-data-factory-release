@@ -87,7 +87,9 @@ def initialize(scene,sim,cfg,bundle,out,seed=0):
 
 def worker(a):
  from bimanual_so101.core.file_lock import default_gpu_lock_path, is_file_locked
- bundle,stamp,robot_root=verify_inspector(a);need(a.code_sha==stamp and os.environ.get('SO101_OWNER_PID')==str(os.getppid()) and os.environ.get('CUDA_VISIBLE_DEVICES')=='0' and all(os.environ.get(k)=='1' for k in ('HF_HUB_OFFLINE','TRANSFORMERS_OFFLINE')),'canonical offline owner required')
+ from bimanual_so101.core.ownership import check_canonical_owner_pid
+ owner_ok,owner_diag=check_canonical_owner_pid('SO101_OWNER_PID')
+ bundle,stamp,robot_root=verify_inspector(a);need(a.code_sha==stamp and owner_ok and os.environ.get('CUDA_VISIBLE_DEVICES')=='0' and all(os.environ.get(k)=='1' for k in ('HF_HUB_OFFLINE','TRANSFORMERS_OFFLINE')),f'canonical offline owner required: {json.dumps(owner_diag,sort_keys=True)}')
  if not is_file_locked(default_gpu_lock_path()):
   raise RuntimeError('canonical owner lock not held')
  from isaaclab.app import launch_simulation

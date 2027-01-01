@@ -15,11 +15,11 @@ This record identifies all **five** verified learned-policy reference checkpoint
 ## Reference outcomes and exposure (`locked40`, SIM only)
 
 - **Task Completion — `RW1650` Basket (Primary):** full pickup, lift, mid-air handover, and settled cube in basket within `82.5 s` (`1,650` ticks), all hard safety guards active (logs in-jaw slip without failing solely for slip).
-- **`+Retreat Bonus`:** same basket completion **plus** 3 s simultaneous resting cube and both arms within 3° of home.
+- **`RW1650+retreat` (Retreat-Inclusive):** same basket completion **plus** 3 s simultaneous resting cube and both arms within 3° of home.
 - **`Strict1050` / `Strict900`:** full task + 3 s home dwell within `52.5 s` / `45.0 s`; monitored in-jaw slip `>5 mm` or `>10°` fails strict.
 - Matched 40 seeds: nominal `5000–5019` and randomized `5100–5119`.
 
-| Model and frozen checkpoint | Applied updates | Sampled anchors | Task Completion (`RW1650` Basket) | `+Retreat Bonus` | `Strict1050` | `Strict900` | Policy Latency (`mean`, vs `400 ms`) |
+| Model and frozen checkpoint | Applied updates | Sampled anchors | Task Completion (`RW1650` Basket) | `RW1650+retreat` (Retreat-Inclusive) | `Strict1050` | `Strict900` | Policy Latency (`mean`, vs `400 ms`) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | **Cosmos3-Edge R32 `36K` EMA (best, +4K tail)** | **36,000** | **287,997** | **36/40 (90.0%)** | **34/40 (85.0%)** | **32/40 (80.0%)** | **29/40** | `615.94 ms` (`1.54×` above budget) |
 | Cosmos3-Edge R32 `32K` EMA (base) | 32,000 | 255,997 | 29/40 (72.5%) | 29/40 (72.5%) | 28/40 (70.0%) | 27/40 | `648.97 ms` (`1.62×` above budget) |

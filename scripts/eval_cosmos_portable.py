@@ -74,7 +74,9 @@ def main():
     p.add_argument("--_external_worker",action="store_true",help=argparse.SUPPRESS)
     x=p.parse_args();out=x.out.resolve()
     if x._external_worker:
-        r.require(out.is_dir() and not (out/"child").exists() and int(os.environ.get("COSMOS_DEV4_OWNER_PID","-1"))==os.getppid() and (os.name=="nt" or os.getpgrp()==os.getpid()),"exact externally owned child")
+        from bimanual_so101.core.ownership import check_canonical_owner_pid
+        owner_ok,owner_diag=check_canonical_owner_pid("COSMOS_DEV4_OWNER_PID")
+        r.require(out.is_dir() and not (out/"child").exists() and owner_ok and (os.name=="nt" or os.getpgrp()==os.getpid()),f"exact externally owned child: {json.dumps(owner_diag,sort_keys=True)}")
     else:r.require(not out.exists(),"fresh eval output")
     bundle=x.bundle.resolve();files=verify_bundle(bundle);digest=manifest_sha(files)
     qsha=r.sha(x.qualification) if x.qualification else None

@@ -701,7 +701,10 @@ def run_act_milestone_worker(
     exact_benchmark: bool = True,
 ) -> dict[str, Any]:
     """Owned offline GPU worker for exact verified native ACT milestone training/resume."""
-    _req(os.environ.get("ACT_OWNER_PID") == str(os.getppid()), "ACT worker requires owning parent PID (ACT_OWNER_PID)")
+    from bimanual_so101.core.ownership import check_canonical_owner_pid
+
+    owner_ok, owner_diag = check_canonical_owner_pid("ACT_OWNER_PID")
+    _req(owner_ok, f"ACT worker requires owning parent PID (ACT_OWNER_PID): {json.dumps(owner_diag, sort_keys=True)}")
     _req(os.environ.get("CUDA_VISIBLE_DEVICES") != "", "ACT worker refuses empty CUDA_VISIBLE_DEVICES")
     _req(
         os.environ.get("HF_HUB_OFFLINE") == "1" and os.environ.get("TRANSFORMERS_OFFLINE") == "1",

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from bimanual_so101.core.file_lock import acquire_file_lock, default_gpu_lock_path, release_file_lock
+from bimanual_so101.core.ownership import check_canonical_owner_pid, verify_canonical_owner_pid
 
 DEFAULT_GPU_LOCK_PATH = default_gpu_lock_path()
 DEFAULT_MAX_TOTAL_VRAM_MIB: float = 28_672.0

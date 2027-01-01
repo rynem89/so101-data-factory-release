@@ -1141,7 +1141,10 @@ def run_act_adaptive_worker(
     log_freq: int = 25,
 ) -> dict[str, Any]:
     """Owned offline GPU worker for portable ACT Adaptive v2 training/resume."""
-    _req(os.environ.get("ACT_OWNER_PID") == str(os.getppid()), "ACT adaptive worker requires ACT_OWNER_PID")
+    from bimanual_so101.core.ownership import check_canonical_owner_pid
+
+    owner_ok, owner_diag = check_canonical_owner_pid("ACT_OWNER_PID")
+    _req(owner_ok, f"ACT adaptive worker requires ACT_OWNER_PID: {json.dumps(owner_diag, sort_keys=True)}")
     _req(os.environ.get("CUDA_VISIBLE_DEVICES") != "", "ACT adaptive worker refuses empty CUDA_VISIBLE_DEVICES")
     _req(
         os.environ.get("HF_HUB_OFFLINE") == "1" and os.environ.get("TRANSFORMERS_OFFLINE") == "1",

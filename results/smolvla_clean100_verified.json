@@ -566,7 +566,7 @@
           "eval_cmd": "See docs/recipes/smolvla.md (standalone LeRobot SmolVLA policy-server & locked40 evaluation workflow; factory.py studio inspects receipts)",
           "recipe_doc": "docs/recipes/smolvla.md",
           "hf_repo": "https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema",
-          "hf_revision": "b36eda591307ab5a10365fad43180979b8696cff"
+          "hf_revision": "3209b13356956ea6e74f363664aed2337db1a276"
         }
       },
       {

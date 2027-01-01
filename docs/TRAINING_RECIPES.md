@@ -41,7 +41,7 @@ Verify your install: `python -c "import lerobot, torch, peft; print(lerobot.__ve
 | **[Cosmos3-Edge R32 `36K`](recipes/cosmos3_edge.md)** | 4.6B WAM + LoRA `r=32` + 5 action tensors | `21.3M` | `H=16` / `H=8` | **`~288K` (`3.79×`)** | **`34/40` (85.0%)** (`36/40` basket) | **`32/40` (80.0%)** | `615.94 ms` (> `400 ms`) | `19.57 GiB` tail / `19.72 GiB` base | `23.7 GiB` (`24,275 MiB`) |
 | **[Diffusion H32 EMA](recipes/diffusion.md)** | 3× ResNet-18 + 1D U-Net (DDIM `100→10`) | `293.1M` | `H=32` / `H=8` | `1.792M` (`21.9×`) | **`28/40` (70.0%)** | **`28/40` (70.0%)** | **`56.51 ms`** (`0.14×`) | *Not rec.* / `18.1 GiB` | `15.3 GiB` |
 | **[SmolVLA 32K EMA](recipes/smolvla.md)** | SmolVLM2-500M + Flow-Matching Expert | `~100M` | `H=50` / `H=8` | `512K` (`6.20×`) | **`26/40` (65.0%)** | **`25/40` (62.5%)** | **`89.89 ms`** (`0.22×`) | **`5.98 GiB`** / *Not rec.* | **`14.15 GiB`** |
-| **[X-VLA v5 12K PowerEMA](recipes/xvla.md)** | 880M Soft-Prompted VLA (`12→20→12`) | `880M` | `H=30` / `H=8` | **`192K` (`2.33×`)** | **`24/40` (60.0%)** | **`24/40` (60.0%)** | **`57.78 ms`** (`0.14×`) | `24.14 GiB` alloc / `24.53 GiB` res. | `16.84 GiB` (`17,247 MiB`) |
+| **[X-VLA v5 12K PowerEMA](recipes/xvla.md)** | 880M Soft-Prompted VLA (`12→20→12`) | `880M` | `H=30` / `H=8` | **`192K` (`2.33×`)** | **`24/40` (60.0%)** | **`24/40` (60.0%)** | **`57.78 ms`** (`0.14×`) | `24.14 GiB` alloc / `24.53 GiB` res. (driver total: *Not rec.*) | `16.84 GiB` (`17,247 MiB`) |
 | **[ACT Adaptive v2 EMA](recipes/act.md)** | Shared ResNet-18 + CVAE Transformer | `51.6M` | `H=30` / `H=8` | `1.792M` (`22.5×`) | **`20/40` (50.0%)** | **`18/40` (45.0%)** | **`21.50 ms`** (`0.05×`) | **`8.89 GiB`** / `11.8 GiB` | `14.6 GiB` |
 
 *Simulation only — policy-only latency measured on RTX 5090 at `H=8` (`400 ms` chunk budget). Zero simulator FPS benchmarks. For **8 GB laptop recipes** (SmolVLA `B8×2`, ACT `B8×12`, and Diffusion H32 `HOLD` — `5.86 GB` decimal / `5.46 GiB` binary static estimate), see [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) and [Windows 11 Laptop Guide](WINDOWS11_LAPTOP_QUALIFICATION.md).*
@@ -76,11 +76,11 @@ For **SmolVLA**, use either `factory.py train --model smolvla` (guarded wrapper 
 
 - **Clean100 dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - **Corrective80 dataset (separate recovery corpus):** [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12)
-- **Assets Pack (`portable_dual_assets` + `box` source):** [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) (`3998a4ca76cc18dca497e38c00291f0161b26ba3`)
-- **Cosmos3-Edge R32 `36K` EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`41bd59b1ad306b6122f5ef4a3e2d54cd97b8ea7b`)
-- **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) (`ea6894956cd18d71186b5e6b71122f15d98f0bb3`)
-- **SmolVLA 32K EMA:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) (`b36eda5913072dcc1be291f4a14693cb72bb9100`)
-- **X-VLA v5 12K PowerEMA:** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) (`1d3a7e13e16b7e7e3945a704018df0a02f06e181`)
-- **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) (`ec05b0fe9cf01e495ecd79ccf9079069d1a356d3`)
+- **Assets Pack (`portable_dual_assets` + `box` source):** [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) (`9c4c6cc3deed3986cb28858ca165901dcad7ca90`)
+- **Cosmos3-Edge R32 `36K` EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`420e4146671a82db1d402c58d46c829b35a8fb63`)
+- **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) (`25613a765b6e6c82f50ea273def92200e9046ee4`)
+- **SmolVLA 32K EMA:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) (`3209b13356956ea6e74f363664aed2337db1a276`)
+- **X-VLA v5 12K PowerEMA:** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) (`304d6e273d10249c47a8f150075951a9b49ee577`)
+- **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) (`84c71d7d6ad69340061b66ffcca155c36cccf40f`)
 
 [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Eval Studio v3](EVAL_STUDIO.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md)

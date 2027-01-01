@@ -31,7 +31,7 @@ def _fmt_lat(run: EvalRun) -> str:
 def render_markdown_leaderboard(runs: Sequence[EvalRun]) -> str:
     """Render a clean GFM leaderboard table (``RW1650`` Basket Task Completion primary, SIM only)."""
     lines = [
-        "| Model / Checkpoint | Family | Task Completion (RW1650 Basket) | +Retreat Bonus | Strict1050 | Nom / Rnd (Basket) | Exposure | Policy Latency (vs 400 ms) | Eval VRAM (w/ Sim) |",
+        "| Model / Checkpoint | Family | RW1650 Basket-Placement Success | RW1650+retreat (Retreat-Inclusive) | Strict1050 | Nom / Rnd (Basket) | Exposure | Policy Latency (vs 400 ms) | Eval VRAM (w/ Sim) |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for r in runs:

@@ -53,14 +53,14 @@ python3 scripts/prepare_robot_assets.py --verify-bundle "$SO101_ASSET_ROOT"
 ```
 
 ### Option B — Opt-In Verified Asset Pack Bootstrap (Pinned Private Review Repo)
-No automatic download ever occurs. `--bootstrap-hf` downloads `portable_dual_assets/` from the pinned private Hugging Face asset pack **`rynem8/so101-newton-assets@3998a4ca76cc18dca497e38c00291f0161b26ba3`** into a fresh directory and immediately verifies all 21 dependencies against the producer-pinned digest (`046c19d7...`):
+No automatic download ever occurs. `--bootstrap-hf` downloads `portable_dual_assets/` from the pinned private Hugging Face asset pack **`rynem8/so101-newton-assets@9c4c6cc3deed3986cb28858ca165901dcad7ca90`** into a fresh directory and immediately verifies all 21 dependencies against the producer-pinned digest (`046c19d7...`):
 ```bash
 python3 scripts/prepare_portable_dual_assets.py \
-  --bootstrap-hf rynem8/so101-newton-assets@3998a4ca76cc18dca497e38c00291f0161b26ba3 \
+  --bootstrap-hf rynem8/so101-newton-assets@9c4c6cc3deed3986cb28858ca165901dcad7ca90 \
   --out-dir "$SO101_ASSET_ROOT"
 # Optional `box` task source bundle (52.48 MiB, 15 files):
 python3 scripts/prepare_portable_dual_assets.py \
-  --bootstrap-box-source rynem8/so101-newton-assets@3998a4ca76cc18dca497e38c00291f0161b26ba3 \
+  --bootstrap-box-source rynem8/so101-newton-assets@9c4c6cc3deed3986cb28858ca165901dcad7ca90 \
   --out-dir "$SO101_BOX_SOURCE"
 ```
 
@@ -91,7 +91,7 @@ Datasets and trained checkpoints are **not missing** — they are hosted on **Hu
 ## Explicit Owner Rights Decisions Before Public Flip
 
 1. **Original code, configs & docs:** [Apache 2.0](../LICENSE) (already selected; does **not** grant third-party weight or shader rights).
-2. **Pretrained `ResNet18_Weights.IMAGENET1K_V1` & derived ACT/Diffusion EMA weights:** TorchVision *code* is **BSD-3-Clause**, while the pretrained `resnet18-f37072fd.pth` weights derive from **ImageNet-1K** ([TorchVision pre-trained terms](https://github.com/pytorch/vision#pre-trained-model-license), [ImageNet download terms](https://www.image-net.org/download)). Owner must confirm dataset/weight redistribution license before making ACT/Diffusion model repos public.
+2. **Pretrained `ResNet18_Weights.IMAGENET1K_V1` & derived ACT/Diffusion EMA weights:** TorchVision *code* is **BSD-3-Clause**; its exact upstream pre-trained model notice states: *"The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case."* ([TorchVision pre-trained terms](https://github.com/pytorch/vision#pre-trained-model-license)). The owner has approved retaining these fine-tuned simulation checkpoints under Apache-2.0 for project-authored weights + `TORCHVISION_LICENSE` notice (with clean-room `--backbone` training supported; reloading saved checkpoints reads `model.safetensors` directly without downloading `resnet18-f37072fd.pth`).
 3. **NVIDIA Isaac Sim generated simulation outputs & §8.9 runtime benchmarking:** Review [Isaac Sim FAQ](https://docs.isaacsim.omniverse.nvidia.com/6.0.0/common/license-faq.html#licensing-and-commercial-use), [Isaac Sim Asset License](https://docs.isaacsim.omniverse.nvidia.com/latest/common/license-isaac-sim-asset.html), and [NVIDIA enterprise SLA §8.9](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-software-license-agreement/) before public launch. (Native simulator FPS/throughput benchmarks remain excluded from this repository.)
-4. **AIRSEAI-derived `box` source bundle (`SO101_BOX_SOURCE`):** Confirm upstream terms before hosting any `box` source bundle publicly.
+4. **AIRSEAI-derived `box` source bundle (`SO101_BOX_SOURCE`):** Upstream `AIRSEAI/AIRSEAI-2.0` (`5d69bbfb96677e5fd52b4fd60b5824c17de68ce6`) is **Apache License 2.0** (not MIT; SimScale MIT applies only to the optional `stack` measured-grasp correction). Attribution is included inside `handled_box_source_bundle/LICENSE_AND_PROVENANCE.md` in the private HF asset pack.
 5. **External `portable_dual_assets` pack hosting:** Confirm whether to distribute the `75.41 MiB` Apache-2.0-derived bundle via an owner-hosted public Hugging Face pack with full RobotStudio/NVIDIA attribution notices once public release is approved.

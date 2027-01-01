@@ -67,8 +67,10 @@ def main():
         write_new(out/"owner_receipt.json",{"schema":"actual_live_gui_handover_owner_diagnostic_v1","status":"pass" if ok else "HOLD","guard":guard,"worker_sha256":sha(f) if f.is_file() else None,"not_standard_stage2_admission":True})
         return 0 if ok else 4
     from bimanual_so101.core.file_lock import is_file_locked
+    from bimanual_so101.core.ownership import check_canonical_owner_pid
     from bimanual_so101.sim.gpu_guard import DEFAULT_GPU_LOCK_PATH
-    need(int(os.getenv("SO101_LIVE_HANDOVER_OWNER","-1"))==os.getppid() and os.getpgrp()==os.getpid() and read(out/"plan.json")==plan,"exact owned child")
+    owner_ok,owner_diag=check_canonical_owner_pid("SO101_LIVE_HANDOVER_OWNER")
+    need(owner_ok and (os.name=="nt" or os.getpgrp()==os.getpid()) and read(out/"plan.json")==plan,f"exact owned child: {json.dumps(owner_diag,sort_keys=True)}")
     if not is_file_locked(DEFAULT_GPU_LOCK_PATH):
         raise RuntimeError("Owner lock absent")
     from bimanual_so101.data.batched_factory import run_stage1_batched_certification
