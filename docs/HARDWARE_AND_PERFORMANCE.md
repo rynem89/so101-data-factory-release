@@ -12,10 +12,10 @@ The factory separates **CPU planning**, **GPU physics certification**, **GPU ren
 
 | Supported Model | Training Config | Duration | Train PyTorch `alloc / reserved` | Train Total GPU (`nvidia-smi`) | Eval Peak Total GPU (w/ N=16 Sim) | Policy Server VRAM | `locked40` `RW1650+retreat` / `Strict1050` | Policy Latency (`mean`, vs `400 ms`) |
 |---|---|---|---|---|---|---|---|---|
-| **Cosmos3-Edge R32 `064000`** | `B4×2=8`, `32K` applied (`~256K` draws, `3.37×`), `BF16` + grad ckpt | `24,808 s` (`6h 53m`) | `19.72 GiB` (`mem_gb`) | `Not recorded` | `24,561 MiB` (`23.99 GiB`) | `13,123 MiB` (`12.82 GiB`) | **`29/40` / `28/40`** | `648.97 ms` (`1.62×` — > budget) |
+| **Cosmos3-Edge R32 `36K` EMA** | `B4×2=8`, `36K` applied (`32K + 4K` tail, `~288K` draws, `3.79×`), `BF16` + grad ckpt | `24,808 s` base + tail | `19.57 GiB` tail / `19.72 GiB` base (`mem_gb`) | `Not recorded` | `24,275 MiB` (`23.71 GiB`) | `12,721 MiB` (`12.42 GiB`) | **`34/40` / `32/40`** (`36/40` basket) | `615.94 ms` (`1.54×` — > budget) |
 | **Diffusion H32 `028000` EMA** | `B64×1`, `28K` updates (`1.792M` draws, `21.9×`), `BF16` | `~94 min` | `Not recorded` | `18,034–18,455 MiB` (`17.61–18.02 GiB`) | `15,678 MiB` (`15.31 GiB`) | `Not recorded` | **`28/40` / `28/40`** | **`56.51 ms`** (`0.14×` RT) |
 | **SmolVLA `32K` EMA** | `B16×1`, `32K` updates (`512K` draws, `6.20×`), `BF16`, PowerEMA | `~75 min` | `5.98 GiB` (`mem_gb`) | `Not recorded` | `14,490 MiB` (`14.15 GiB`) | `906 MiB` (`0.88 GiB`) | **`26/40` / `25/40`** | **`89.89 ms`** (`0.22×` RT) |
-| **X-VLA `v5 12K` PowerEMA** | `B4×4=16`, `12K` updates (`192K` draws, `2.33×`), FP32 master + `BF16` + PowerEMA, `wd=0` | `5,866 s` (`~97.8 min`) | `24,719 MiB` (`24.14 GiB`) / `25,120 MiB` (`24.53 GiB`) | `Not recorded` (`v4 8K`: `25,134 MiB`) | `17,247 MiB` (`16.84 GiB`) | `3,378 MiB` (`3.30 GiB`) | **`24/40` / `24/40`** | **`57.78 ms`** (`0.14×` RT) |
+| **X-VLA `v5 12K` PowerEMA** | `B4×4=16`, `12K` updates (`192K` draws, `2.33×`), FP32 master + `BF16` + PowerEMA, `wd=0` | `5,866 s` (`~97.8 min`) | `24,719 MiB` (`24.14 GiB`) / `25,120 MiB` (`24.53 GiB`) | `Not recorded` (`v4 8K`: `25,134 MiB`) | `17,247 MiB` (`16.84 GiB`) | `3,378 MiB` (`3.30 GiB`) | **`24/40` / `24/40`** | **`62.68 ms`** (`0.16×` RT, 4-seed) |
 | **ACT Adaptive v2 EMA** | `B24×4=96`, `18,667` updates (`1.792M` draws, `22.5×`), `bf16_fp32loss` | `6,031 s` (`100.5 min`) | `9,100 MiB` (`8.89 GiB` reserved) | `12,104 MiB` (`11.82 GiB`) | `14,982 MiB` (`14.63 GiB`) | `714 MiB` (`0.70 GiB`) | **`20/40` / `18/40`** | **`21.50 ms`** (`0.05×` RT) |
 
 ## Platform Support Matrix
@@ -23,7 +23,7 @@ The factory separates **CPU planning**, **GPU physics certification**, **GPU ren
 | Platform | Status | Notes |
 |---|---|---|
 | **Ubuntu Linux** | **Verified** (`RTX 5090 32 GiB`) | Full generation, export, training, `locked40` eval, Eval Studio |
-| **Native Windows 11** | **HOLD — awaiting post-P0 laptop retest** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; P0 WDDM guard, watchdog FD, Diffusion pointer, HWND proof, and asset verifier ready for retest |
+| **Native Windows 11** | **HOLD — awaiting live laptop retest on latest commit** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; live WDDM `C+G` guard, watchdog FD, Diffusion pointer, HWND proof, and pinned HF asset bootstrap ready for retest |
 | **WSL2** | **CUDA-only** | Local `OVRTX` camera rendering is not supported under WSL2 |
 
 ---

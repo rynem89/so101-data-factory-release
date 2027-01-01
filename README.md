@@ -4,7 +4,7 @@ Generate physics-verified demonstrations for **two SO-101 robot arms** across **
 
 **Stack:** [NVIDIA Isaac Sim](https://github.com/isaac-sim/IsaacSim) · [Isaac Lab 3.1](https://github.com/isaac-sim/IsaacLab) · [Newton 1.9](https://github.com/newton-physics/newton) · [LeRobot v0.7.1](https://github.com/huggingface/lerobot) · **Deep-Dives:** [Environment & 480×480 Cameras](docs/ENVIRONMENT.md) · [SO-101 Calibration](docs/SO101_HARDWARE_AND_SIM_CALIBRATION.md) · [Assets & Licenses](docs/ASSETS_AND_LICENSES.md)
 
-> **Simulation only.** Original code, configs, and docs are [Apache 2.0](LICENSE) ([review status](REVIEW_STATUS.md)). Ubuntu Linux (`RTX 5090 32 GiB`) is our verified baseline; native Windows 11 (`RTX 4070 8 GB`) is **HOLD — awaiting post-P0 laptop retest**.
+> **Simulation only.** Original code, configs, and docs are [Apache 2.0](LICENSE) ([review status](REVIEW_STATUS.md)). Ubuntu Linux (`RTX 5090 32 GiB`) is our verified baseline; native Windows 11 (`RTX 4070 8 GB`) is **HOLD — awaiting live laptop retest on latest commit**.
 
 ---
 
@@ -20,11 +20,11 @@ export PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES=""
 .venv-cpu/bin/python scripts/check_env.py
 .venv-cpu/bin/python scripts/factory.py studio --host 127.0.0.1 --port 8420
 ```
-Open **`http://127.0.0.1:8420`** to browse all **14** preloaded `locked40` benchmark records (**11 of 14** with full 40-seed outcome chips; **13 of 14** with recipe cards; **3** historical Diffusion runs are summary-only) and verified passing rollout GIFs.
+Open **`http://127.0.0.1:8420`** to browse all **16** preloaded `locked40` benchmark records (**13 of 16** with full 40-seed outcome chips; **15 of 16** with recipe cards; **3** historical Diffusion runs are summary-only) and verified passing rollout GIFs.
 
 ### Track B — Native Simulation (Generate Data or Evaluate)
 - **Ubuntu Linux (Verified — RTX 5090 32 GiB):** see the self-contained **[Ubuntu End-to-End `handover` Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-ubuntu-linux)**.
-- **Windows 11 Native (HOLD — awaiting post-P0 laptop retest, RTX 4070 8 GB):** see the **[Windows 11 PowerShell Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-windows-11-powershell)** and **[Windows 11 Laptop Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md)**.
+- **Windows 11 Native (HOLD — awaiting live laptop retest on latest commit, RTX 4070 8 GB):** see the **[Windows 11 PowerShell Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-windows-11-powershell)** and **[Windows 11 Laptop Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md)**.
 - **External robot bundle (`portable_dual_assets`, `75.41 MiB`, 21 deps):** Excluded from Git to stay under `< 1 MiB`/file — the 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** (with `17` `OmniPBR` prim references and **zero `.mdl` shader bytes**). Verify an existing bundle with `scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"` or opt-in `--bootstrap-hf rynem8/so101-newton-assets@7855273ea7cc19d68dc7925e7308470b046f70bf --out-dir "$SO101_ASSET_ROOT"` (see [Assets & Licenses](docs/ASSETS_AND_LICENSES.md)).
 
 ### Track C — Training-Only (Local GPU or Cloud, No Isaac Sim Required)
@@ -84,7 +84,7 @@ Click any task name to open its deep-dive (scene script, layout, parameters, Pyt
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | **`handover`** *(flagship)* | Yes | Yes | Clean + corrective | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | **Yes** (`act`/`diffusion`/`cosmos`; SmolVLA/X-VLA via standalone evaluators) | **Yes** |
 | **`stack`** | Yes | Yes | Clean* (`10-demo live GPU run: 5/10 accepted & exported`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
-| **`sorting`** | Yes | Yes | Clean* (`Green R->L fix verified CPU; GPU rerun pending`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
+| **`sorting`** | Yes | Yes | Clean* (`Stage-1 physics cert 0/10 on live rerun — under diagnosis`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
 | **`box`** *(needs `SO101_BOX_SOURCE`)* | Yes | Yes | Clean* (`10-demo live GPU run: 6/10 accepted & exported`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
 
 *\*Built-in `factory.py evaluate` currently targets `handover` (`cube_handover_v1`). See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#evaluating-stack-sorting-box-or-custom-tasks-closed-loop) to wire `stack`, `sorting`, `box`, or custom evaluators.*
@@ -94,7 +94,7 @@ Click any task name to open its deep-dive (scene script, layout, parameters, Pyt
 | Platform | Status | Scope |
 |---|---|---|
 | **Ubuntu Linux** | **Verified** (`RTX 5090 32 GiB`) | Full Stage 0/1/2 generation, LeRobot v3 export, training, `locked40` eval, Eval Studio |
-| **Native Windows 11** | **HOLD — awaiting post-P0 laptop retest** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; P0 WDDM guard, watchdog FD, Diffusion pointer, HWND proof, and asset verifier ready for laptop retest |
+| **Native Windows 11** | **HOLD — awaiting live laptop retest on latest commit** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; live WDDM `C+G` guard, watchdog FD, Diffusion pointer, HWND proof, and pinned HF asset bootstrap ready for laptop retest |
 | **WSL2** | **CUDA-only** | Local `OVRTX` camera rendering is **not supported** under WSL2 |
 
 | GPU VRAM Tier | Profile | Generation (`480×480` OVRTX) | Training (`ACT` / `SmolVLA` / `Diffusion` / `Cosmos` / `X-VLA`) | Evaluation (`evaluate`) |
@@ -196,16 +196,16 @@ Evaluate closed-loop on `dev4`, `dev8`, or **`locked40`** (`20` nominal `5000..5
 
 | Supported Policy (Frozen EMA) | `RW1650+retreat` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | Training Exposure | Policy Latency (`mean / p95`, vs `400 ms`) |
 |---|---:|---:|---:|---:|
-| **[Cosmos3-Edge R32 EMA](docs/recipes/cosmos3_edge.md)** | **29/40 (72.5%)** (17/12) | **28/40 (70.0%)** (17/11) | **`~256K` draws (`3.37×`)** | `648.97 / 776.32 ms` (`1.62×` — > `400 ms` budget) |
+| **[Cosmos3-Edge R32 `36K` EMA](docs/recipes/cosmos3_edge.md)** | **34/40 (85.0%)** (`16/18` · **`36/40` RW basket**) | **32/40 (80.0%)** (`16/16`) | **`~288K` draws (`3.79×`)** | `615.94 / 648.50 ms` (`1.62×` — > `400 ms` budget) |
 | **[Diffusion 28K EMA](docs/recipes/diffusion.md)** | **28/40 (70.0%)** (17/11) | **28/40 (70.0%)** (17/11) | `1.792M` draws (`21.9×`) | **`56.51 / 63.60 ms`** (**`0.14×` RT**) |
 | **[SmolVLA 32K EMA](docs/recipes/smolvla.md)** | **26/40 (65.0%)** (16/10) | **25/40 (62.5%)** (16/9) | `512K` draws (`6.20×`) | **`89.89 / 98.52 ms`** (**`0.22×` RT**) |
-| **[X-VLA v5 12K PowerEMA](docs/recipes/xvla.md)** | **24/40 (60.0%)** (11/13) | **24/40 (60.0%)** (11/13) | **`192K` draws (`2.33×`)** | **`57.78 ms` mean (`0.14×` RT)** |
+| **[X-VLA v5 12K PowerEMA](docs/recipes/xvla.md)** | **24/40 (60.0%)** (11/13) | **24/40 (60.0%)** (11/13) | **`192K` draws (`2.33×`)** | **`62.68 / 65.07 ms`** (**`0.16×` RT**, 4-seed) |
 | **[ACT Adaptive v2 EMA](docs/recipes/act.md)** | **20/40 (50.0%)** (8/12) | **18/40 (45.0%)** (7/11) | `1.792M` draws (`22.5×`) | **`21.50 / 22.03 ms`** (**`0.05×` RT**) |
 
 *Training exposure and checkpoint selection differ across policies. See [Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md) for measured PyTorch vs total GPU VRAM and [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md) for smoothness/jerk telemetry.*
 
 ### Step 7 — Inspect & Compare in Eval Studio v3.1 (`factory.py studio`)
-Zero-Node.js, strictly read-only web dashboard shipping with **14** verified `locked40` records (**11 of 14** with full 40-seed outcome chips; **13 of 14** with recipe cards; **3** historical Diffusion runs are summary-only).
+Zero-Node.js, strictly read-only web dashboard shipping with **16** verified `locked40` records (**13 of 16** with full 40-seed outcome chips; **15 of 16** with recipe cards; **3** historical Diffusion runs are summary-only).
 → Deep-dive: **[Eval Studio v3.1 Guide](docs/EVAL_STUDIO.md)**
 
 ```bash
@@ -214,19 +214,17 @@ python scripts/factory.py studio --host 127.0.0.1 --port 8420
 
 ### Verified Passing Closed-Loop Eval Previews (`locked40`, `Strict` + `RW+retreat`)
 
-| Cosmos3-Edge R32 (Nominal `5002`) | Cosmos3-Edge R32 (Random `5100`) | Diffusion H32 (Nominal `5001`) |
+| Cosmos3-Edge R32 `36K` (Nominal `5001`) | Cosmos3-Edge R32 `36K` (Random `5100`) | Diffusion H32 (Nominal `5001`) |
 |---|---|---|
-| ![Cosmos seed 5002 pass](assets/media/eval/cosmos_seed5002_nom.gif) | ![Cosmos seed 5100 pass](assets/media/eval/cosmos_seed5100_rand.gif) | ![Diffusion seed 5001 pass](assets/media/eval/diffusion_seed5001_nom.gif) |
+| ![Cosmos 36K seed 5001 pass](assets/media/eval/cosmos36k_seed5001_nom.gif) | ![Cosmos 36K seed 5100 pass](assets/media/eval/cosmos36k_seed5100_rand.gif) | ![Diffusion seed 5001 pass](assets/media/eval/diffusion_seed5001_nom.gif) |
 
 | Diffusion H32 (Random `5100`) | ACT Adaptive v2 (Random `5100`) | ACT Adaptive v2 (Random `5101`) |
 |---|---|---|
 | ![Diffusion seed 5100 pass](assets/media/eval/diffusion_seed5100_rand.gif) | ![ACT seed 5100 pass](assets/media/eval/act_seed5100_rand.gif) | ![ACT seed 5101 pass](assets/media/eval/act_seed5101_rand.gif) |
 
-| SmolVLA 32K EMA (Nominal `5002`) | SmolVLA 32K EMA (Random `5101`) |
-|---|---|
-| ![SmolVLA seed 5002 pass](assets/media/eval/smolvla_seed5002_nom.gif) | ![SmolVLA seed 5101 pass](assets/media/eval/smolvla_seed5101_rand.gif) |
-
-*X-VLA v5 12K PowerEMA passing previews (`5001, 5002, 5101, 5105`) will be attached after the active Cosmos 36K/40K GPU job completes.*
+| SmolVLA 32K EMA (Nominal `5002`) | SmolVLA 32K EMA (Random `5101`) | X-VLA v5 12K EMA (Nominal `5002`) | X-VLA v5 12K EMA (Random `5105`) |
+|---|---|---|---|
+| ![SmolVLA seed 5002 pass](assets/media/eval/smolvla_seed5002_nom.gif) | ![SmolVLA seed 5101 pass](assets/media/eval/smolvla_seed5101_rand.gif) | ![X-VLA seed 5002 pass](assets/media/eval/xvla_seed5002_nom.gif) | ![X-VLA seed 5105 pass](assets/media/eval/xvla_seed5105_rand.gif) |
 
 ---
 
@@ -237,10 +235,10 @@ python scripts/factory.py studio --host 127.0.0.1 --port 8420
 | **Clean100 Dataset** (100 normal handover demos, causal12) | [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) | [Dataset Card](docs/hf_cards/DATASET_CARD_clean100.md) |
 | **Corrective80 Dataset** (80 scripted recovery demos, separate) | [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) | [Corrective Docs & GIFs](docs/CORRECTIVE_DEMONSTRATIONS.md) |
 | **Assets Pack** (`portable_dual_assets` 75.41 MiB + `box` source 52.48 MiB) | [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) | [Assets & Licenses](docs/ASSETS_AND_LICENSES.md) |
-| **Cosmos3-Edge R32 EMA** (LoRA adapter; base downloaded separately) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](docs/recipes/cosmos3_edge.md) |
-| **Diffusion H32 EMA** (28K frozen EMA weights) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_diffusion_28k_ema.md) |
-| **SmolVLA 32K EMA** (32K frozen PowerEMA weights) | [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) | [SmolVLA Recipe](docs/recipes/smolvla.md) |
-| **X-VLA v5 12K PowerEMA** (12K frozen PowerEMA weights) | [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) | [X-VLA Recipe](docs/recipes/xvla.md) |
-| **ACT Adaptive v2 EMA** (1.792M frozen EMA weights) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) |
+| **Cosmos3-Edge R32 `36K` EMA** (LoRA adapter, `3d09891cda89`; base downloaded separately) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](docs/recipes/cosmos3_edge.md) |
+| **Diffusion H32 EMA** (28K frozen EMA weights, `ebbbfdbcdb6b`) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_diffusion_28k_ema.md) |
+| **SmolVLA 32K EMA** (32K frozen PowerEMA weights, `711524c62d2a`) | [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) | [SmolVLA Recipe](docs/recipes/smolvla.md) |
+| **X-VLA v5 12K PowerEMA** (12K frozen PowerEMA weights, `5e3ce07c763c`, 2 passing videos) | [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) | [X-VLA Recipe](docs/recipes/xvla.md) |
+| **ACT Adaptive v2 EMA** (1.792M frozen EMA weights, `ffdfe26b54ac`) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) |
 
 [Full documentation index](docs/README.md) · [Factory CLI](docs/FACTORY_CLI.md) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)

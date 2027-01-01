@@ -7,10 +7,18 @@
 **X-VLA v5 12K PowerEMA** (`lerobot/xvla-base`, 880M soft-prompted Vision-Language-Action Transformer, `action_mode="auto"`, `12 → 20 → 12`) is the verified X-VLA champion on `handover` (`Clean100`, `locked40`, simulation only): **`24/40` (60.0%) `RW1650+retreat`** (`11/20` nom, `13/20` rand) and **`24/40` (60.0%) `Strict1050`** (`11/20` nom, `13/20` rand) at **`57.78 ms` mean / `57.74 ms` p50** (`0.14×` of `400 ms` `H=8` budget) on **`192K` draws (`2.33×` passes)**.
 
 - **Base model:** [`lerobot/xvla-base`](https://huggingface.co/lerobot/xvla-base) + pinned BART tokenizer
-- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema)
+- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) (`5e3ce07c763c489e30849dcbdb901a0e90b50565`)
 - **Dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - **Verified result JSON:** [`results/xvla_clean100_verified.json`](../../results/xvla_clean100_verified.json)
-- **Previews status:** Passing rollout preview videos (`5001, 5002` nom + `5101, 5105` rand) will be attached after the active Cosmos 36K/40K GPU job completes.
+- **Previews:** 2 verified passing closed-loop clips (`5002` nom, `5105` rand) attached below and on HF (`5001` & `5101` timed out during single-seed `N=1` recording and are withheld).
+
+## Verified Passing Eval Previews (`Strict1050` + `RW1650+retreat`)
+
+| Nominal Seed `5002` (`787` frames, PASS) | Randomized Seed `5105` (`772` frames, PASS) |
+|---|---|
+| ![X-VLA v5 12K seed 5002 pass](../../assets/media/eval/xvla_seed5002_nom.gif) | ![X-VLA v5 12K seed 5105 pass](../../assets/media/eval/xvla_seed5105_rand.gif) |
+
+*4-seed policy-only telemetry (`5001, 5002, 5101, 5105`; `n=610` calls): latency **`62.68 / 61.48 / 65.07 ms`** (`mean/p50/p95`, `0.16×/0.15×/0.16×` of `400 ms` budget — RT capable), acc L2 `5.2882 / 12.5701 rad/s²`, jerk L2 `185.6803 / 432.9505 rad/s³`, boundary/within `0.035 / 0.0204 rad` (`1.716×`).*
 
 ## Download & Inspect Checkpoint (Hosted on Hugging Face)
 

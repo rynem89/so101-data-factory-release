@@ -2,7 +2,7 @@
 
 > [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) · [Assets & Licenses](ASSETS_AND_LICENSES.md) · [Training Recipes](TRAINING_RECIPES.md) · [Eval Studio v3.1](EVAL_STUDIO.md)
 >
-> **Status: Pending live laptop qualification** — stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; physical RTX 4070 8 GB sim & training qualification in progress. Copy-paste **PowerShell** commands for **native Windows 11** (Python 3.12 + `uv`). Note: **WSL2 is CUDA-only** (local `OVRTX` camera rendering is not supported under WSL2).
+> **Status: HOLD — awaiting live laptop retest on latest commit** — stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; live WDDM `C+G` guard, watchdog FD, Diffusion pointer, HWND proof, and pinned HF asset bootstrap ready for laptop retest. Copy-paste **PowerShell** commands for **native Windows 11** (Python 3.12 + `uv`). Note: **WSL2 is CUDA-only** (local `OVRTX` camera rendering is not supported under WSL2).
 
 ---
 

@@ -41,8 +41,8 @@ def test_results_schema_and_headline_values() -> None:
     assert report["valid"] is True, f"Result validation failed: {report['errors']}"
     assert report["file_count"] == 7
     md = render_headline_markdown_table(report["records"])
-    assert "Cosmos3-Edge R32 32K EMA (best)" in md
-    assert "29/40 (72.5%)" in md
+    assert "Cosmos3-Edge R32 36K EMA (best)" in md
+    assert "34/40 (85.0%)" in md
     assert "Diffusion 28K EMA (best)" in md
     assert "28/40 (70.0%)" in md
     assert "SmolVLA 32K EMA (best)" in md

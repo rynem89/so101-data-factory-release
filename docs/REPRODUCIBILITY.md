@@ -17,7 +17,9 @@ This record identifies the three learned-policy reference checkpoints and corpus
 |---|---:|---:|---:|---:|---:|
 | ACT adaptive EMA, physical24/effective96 | 18,667 | 1,792,000 | 18/40 | 17/40 | 20/40 |
 | Diffusion EMA 28K, batch64 | 28,000 | 1,791,391 | 28/40 | 25/40 | 28/40 |
-| Cosmos3-Edge rank32 EMA, physical4/effective8 | 32,000 | 255,997 | 28/40 | 27/40 | 29/40 |
+| Cosmos3-Edge rank32 `32K` EMA (base), physical4/effective8 | 32,000 | 255,997 | 28/40 | 27/40 | 29/40 |
+| **Cosmos3-Edge rank32 `36K` EMA (best, +4K tail)** | **36,000** | **287,997** | **32/40** | **29/40** | **34/40** (`36/40` basket) |
+| Cosmos3-Edge rank32 `40K` EMA (tail end) | 40,000 | 319,997 | 24/40 | 22/40 | 27/40 (`29/40` basket) |
 
 Different objectives/pretraining and exposure. ACT was selected on independent dev8; Diffusion 28K and Cosmos 32K are retrospective on the previously accessed 40 seeds. The untouched final holdout is retained separately. See [exact metrics](EVALUATION_AND_RESULTS.md) and [training settings](TRAINING_RECIPES.md).
 
@@ -27,6 +29,7 @@ Different objectives/pretraining and exposure. ACT was selected on independent d
 |---|---|---|
 | ACT adaptive | `559441ef364e737d657caa19436fdd7531ebc3605e2ed61b00c7072c2ef9d21c` | `987e54a766df668a15667ffd6fa40773d8f562cfbe53f458fd30f509ec02480a` |
 | Diffusion 28K | `bdd5f5b41679a3a8e9077b39a1a8606767febe9639803a3716e2009465c98a3b` | `825f96b8c99d2b4f23d41a3a2c633f28a803992aba41bf779577404d2fa213b5` |
-| Cosmos rank32 32K adapter-only | `a1cdc515065745eee259d083af9bf548cd826540538be3e71821f222265c7641` | `ab71a61e75752afe3b4cf49f3bd11edda219e2f610371e0a5bc2757198d8e3ca` |
+| Cosmos rank32 `36K` adapter-only (HF champion) | `a138801ac957b72a4f4b2f0d4d31c89cca2b05963a9131765e4b0585855b6c51` | `d8dbc0f2222b618581139698d3b3abe95c036ef40f8e29cf0f25643e64e69342` |
+| Cosmos rank32 `32K` adapter-only (base) | `a1cdc515065745eee259d083af9bf548cd826540538be3e71821f222265c7641` | `ab71a61e75752afe3b4cf49f3bd11edda219e2f610371e0a5bc2757198d8e3ca` |
 
 Machine-readable [ACT evidence](reference_evidence/act_adaptive_1792k_locked40_verified.json), [Diffusion evidence](../results/diffusion_clean100_verified.json), [Cosmos configuration](../configs/cosmos_rank32_clean100.json), and [seed pools](../manifests/seed_splits.json) record the exact frozen benchmark results. The private Hugging Face repositories are [Clean100 causal12](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12), [Corrective80 causal12](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12), [Cosmos3-Edge R32 EMA adapter](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema), [Diffusion H32 EMA](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema), and [ACT Adaptive v2 EMA](https://huggingface.co/rynem8/so101-newton-act-clean100-ema). All results are simulation only.

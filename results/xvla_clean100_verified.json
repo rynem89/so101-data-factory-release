@@ -57,7 +57,7 @@
       "strict900",
       "rw_basket"
     ],
-    "notes": "X-VLA v5 12K PowerEMA is the verified X-VLA champion: 24/40 (60.0%) RW1650+retreat (11/20 nom, 13/20 rand), 24/40 Strict1050 (11/20 nom, 13/20 rand), 23/40 Strict900, 57.78 ms mean latency (0.14x of 400 ms H=8 budget), 192K draws. v5 16K PowerEMA (21/40 RW, 20/40 Strict1050), v4 8K (21/40 RW, 19/40 Strict1050), and v4 3K (16/40 RW) retained alongside.",
+    "notes": "X-VLA v5 12K PowerEMA is the verified X-VLA champion: 24/40 (60.0%) RW1650+retreat (11/20 nom, 13/20 rand), 24/40 Strict1050 (11/20 nom, 13/20 rand), 23/40 Strict900, 57.78 ms mean locked40 latency (62.68/61.48/65.07 ms mean/p50/p95 across 4-seed preview, acc 5.29 rad/s^2, jerk 185.68 rad/s^3; 2/4 passing clips 5002 & 5105 published), 192K draws. v5 16K PowerEMA (21/40 RW, 20/40 Strict1050), v4 8K (21/40 RW, 19/40 Strict1050), and v4 3K (16/40 RW) retained alongside.",
     "locked40": [
       {
         "checkpoint_id": "xvla_v5_12k_ema",
@@ -75,7 +75,38 @@
           "p50_ms": 57.74,
           "chunk_budget_ms": 400.0,
           "precision": "float32",
-          "scope": "policy_only_locked40"
+          "scope": "policy_only_locked40",
+          "preview_4seed": {
+            "seeds_recorded": [
+              5001,
+              5002,
+              5101,
+              5105
+            ],
+            "passing_clips_published": [
+              "xvla_seed5002.mp4",
+              "xvla_seed5105.mp4"
+            ],
+            "failed_clips_withheld": [
+              "xvla_seed5001.mp4",
+              "xvla_seed5101.mp4"
+            ],
+            "mean_ms": 62.68,
+            "p50_ms": 61.48,
+            "p95_ms": 65.07,
+            "max_ms": 342.02,
+            "chunk_budget_ms": 400.0,
+            "realtime_ratio_mean": 0.1567,
+            "realtime_ratio_p95": 0.1627,
+            "realtime_capable_p95": true,
+            "acc_l2_mean": 5.2882,
+            "acc_l2_p95": 12.5701,
+            "jerk_l2_mean": 185.6803,
+            "jerk_l2_p95": 432.9505,
+            "boundary_jump_l2_mean": 0.035,
+            "within_jump_l2_mean": 0.0204,
+            "boundary_to_within_ratio": 1.716
+          }
         },
         "rw_retreat": {
           "passed": 24,
@@ -1986,7 +2017,8 @@
     "train_cmd": "lerobot-train --policy.path=$XVLA_BASE --policy.action_mode=auto --policy.chunk_size=30 --policy.n_action_steps=8 --policy.optimizer_weight_decay=0.0 --policy.tokenizer_name=$BART_TOK --dataset.root=$DATA --batch_size=4 --accelerator.gradient_accumulation.steps=4 --accelerator.mixed_precision=bf16 --steps=8000 --output_dir=outputs/xvla_auto_8k",
     "eval_cmd": "python scripts/eval_closed_loop.py --policy-type diffusion --checkpoint-dir $CKPT --split locked40 --record-videos failed --output-dir outputs/eval_xvla_40 --plan-only",
     "recipe_doc": "docs/recipes/xvla.md",
-    "hf_repo": "https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12"
+    "hf_repo": "https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema",
+    "hf_revision": "5e3ce07c763c489e30849dcbdb901a0e90b50565"
   },
   "evidence_citations": [
     {

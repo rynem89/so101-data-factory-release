@@ -38,7 +38,7 @@ Verify your install: `python -c "import lerobot, torch, peft; print(lerobot.__ve
 
 | Model & Dedicated Recipe | Architecture | Trainable | Chunk / Exec | Exposure | `RW1650+retreat` | `Strict1050` | Latency (`mean`) | Train VRAM (PyTorch / Total) | Eval VRAM (w/ Sim) |
 |---|---|---:|---|---:|---:|---:|---:|---|---|
-| **[Cosmos3-Edge R32](recipes/cosmos3_edge.md)** | 4.6B WAM + LoRA `r=32` + 5 action tensors | `21.3M` | `H=16` / `H=8` | **`~256K` (`3.37×`)** | **`29/40` (72.5%)** | **`28/40` (70.0%)** | `648.97 ms` (> `400 ms`) | `19.72 GiB` / *Not rec.* | `24.0 GiB` |
+| **[Cosmos3-Edge R32 `36K`](recipes/cosmos3_edge.md)** | 4.6B WAM + LoRA `r=32` + 5 action tensors | `21.3M` | `H=16` / `H=8` | **`~288K` (`3.79×`)** | **`34/40` (85.0%)** (`36/40` basket) | **`32/40` (80.0%)** | `615.94 ms` (> `400 ms`) | `19.57 GiB` tail / `19.72 GiB` base | `23.7 GiB` (`24,275 MiB`) |
 | **[Diffusion H32 EMA](recipes/diffusion.md)** | 3× ResNet-18 + 1D U-Net (DDIM `100→10`) | `293.1M` | `H=32` / `H=8` | `1.792M` (`21.9×`) | **`28/40` (70.0%)** | **`28/40` (70.0%)** | **`56.51 ms`** (`0.14×`) | *Not rec.* / `18.1 GiB` | `15.3 GiB` |
 | **[SmolVLA 32K EMA](recipes/smolvla.md)** | SmolVLM2-500M + Flow-Matching Expert | `~100M` | `H=50` / `H=8` | `512K` (`6.20×`) | **`26/40` (65.0%)** | **`25/40` (62.5%)** | **`89.89 ms`** (`0.22×`) | **`5.98 GiB`** / *Not rec.* | **`14.15 GiB`** |
 | **[X-VLA v5 12K PowerEMA](recipes/xvla.md)** | 880M Soft-Prompted VLA (`12→20→12`) | `880M` | `H=30` / `H=8` | **`192K` (`2.33×`)** | **`24/40` (60.0%)** | **`24/40` (60.0%)** | **`57.78 ms`** (`0.14×`) | `24.14 GiB` alloc / `24.53 GiB` res. | `16.84 GiB` (`17,247 MiB`) |
@@ -76,10 +76,11 @@ For **SmolVLA**, use either `factory.py train --model smolvla` (guarded wrapper 
 
 - **Clean100 dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - **Corrective80 dataset (separate recovery corpus):** [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12)
-- **Cosmos3-Edge R32 EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema)
-- **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
-- **SmolVLA 32K EMA:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)
-- **X-VLA v5 12K PowerEMA:** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema)
-- **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
+- **Assets Pack (`portable_dual_assets` + `box` source):** [`rynem8/so101-newton-assets`](https://huggingface.co/datasets/rynem8/so101-newton-assets) (`7855273ea7cc19d68dc7925e7308470b046f70bf`)
+- **Cosmos3-Edge R32 `36K` EMA adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (`3d09891cda89028db59206db12b3e972f8cf97a7`)
+- **Diffusion H32 EMA:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) (`ebbbfdbcdb6b8d71186b5e6b71122f15d98f0bb3`)
+- **SmolVLA 32K EMA:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) (`711524c62d2a2dcc1be291f4a14693cb72bb9100`)
+- **X-VLA v5 12K PowerEMA:** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) (`5e3ce07c763c489e30849dcbdb901a0e90b50565`)
+- **ACT Adaptive v2 EMA:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) (`ffdfe26b54ac1e495ecd79ccf9079069d1a356d3`)
 
 [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Eval Studio v3](EVAL_STUDIO.md) · [Evaluation & Results](EVALUATION_AND_RESULTS.md)

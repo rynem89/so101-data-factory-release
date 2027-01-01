@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 230" width="960" height="230" role="img" aria-label="Cosmos3-Edge R32 LoRA Architecture">
   <rect x="0" y="0" width="960" height="230" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
   <text x="28" y="34" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="16" font-weight="700" fill="#0f172a">Cosmos3-Edge R32 — 4.6B WAM (21.3M Trainable: LoRA r=32 + 5 Action Tensors)</text>
-  <text x="28" y="53" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11.5" fill="#475569">Clean100 locked40 (SIM): 29/40 RW1650+retreat · 28/40 Strict1050 · ~256K draws (3.37×) · ~7× more sample-efficient</text>
+  <text x="28" y="53" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11.5" fill="#475569">Clean100 locked40 (SIM): 34/40 RW1650+retreat (36/40 RW basket) · 32/40 Strict1050 · ~288K draws (3.79×)</text>
   <defs><marker id="a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/></marker></defs>
 
   <rect x="28" y="76" width="180" height="120" rx="10" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
@@ -37,5 +37,5 @@
   <text x="728" y="122" font-family="system-ui,sans-serif" font-size="12" font-weight="600" fill="#0f172a">Predict H=16 → Exec H=8</text>
   <text x="728" y="141" font-family="system-ui,sans-serif" font-size="11" fill="#334155">PowerEMA (σ_rel=0.1) · B4×2</text>
   <text x="728" y="158" font-family="system-ui,sans-serif" font-size="11" fill="#334155">UniPC 30 steps · BF16</text>
-  <text x="728" y="175" font-family="system-ui,sans-serif" font-size="11" fill="#b45309" font-weight="600">649 ms mean (1.62× budget)</text>
+  <text x="728" y="175" font-family="system-ui,sans-serif" font-size="11" fill="#b45309" font-weight="600">616 ms mean (1.54× budget)</text>
 </svg>
