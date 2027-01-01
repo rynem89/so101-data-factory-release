@@ -2,7 +2,7 @@
 
 > [← Back to README](../README.md) · [Quickstart](QUICKSTART.md) · [Environment & Cameras](ENVIRONMENT.md) · [Expert & ScheduleGen](EXPERT_AND_SCHEDULEGEN.md) · [Build Your Own](BUILD_YOUR_OWN.md)
 
-Every task uses the same 6-step CLI flow (`view` → `expert` → `generate` → `export` → `train` → `evaluate`) and renders three synchronized `480×480 @ 20 Hz` camera streams (`overview`, `left_wrist`, `right_wrist`) inside Isaac Lab 3.1 / Newton 1.9 (`OVPhysX` + `OVRTX`).
+Every task uses the same 7-step CLI flow (`view` → `expert` → `generate` → `export` → `train` → `evaluate` → `studio`) and renders three synchronized `480×480 @ 20 Hz` camera streams (`overview`, `left_wrist`, `right_wrist`) inside Isaac Lab 3.1 / Newton 1.9 (`OVPhysX` + `OVRTX`).
 
 ---
 

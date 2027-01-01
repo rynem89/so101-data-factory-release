@@ -1,28 +1,37 @@
-# X-VLA (`auto` 12→20→12) Recipe (`880M` Soft-Prompted VLA)
+# X-VLA v5 12K PowerEMA Recipe (`880M` Soft-Prompted VLA)
 
 > ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →
 
 ![X-VLA Architecture](../../assets/media/arch/xvla_architecture.svg)
 
-**X-VLA** (`lerobot/xvla-base`, 880M soft-prompted Vision-Language-Action Transformer) adapts to bimanual SO-101 `12D` control via **`action_mode="auto"`**, projecting our `12D` absolute joint state/actions through its native `20D` latent action space (`12 → 20 → 12`).
+**X-VLA v5 12K PowerEMA** (`lerobot/xvla-base`, 880M soft-prompted Vision-Language-Action Transformer, `action_mode="auto"`, `12 → 20 → 12`) is the verified X-VLA champion on `handover` (`Clean100`, `locked40`, simulation only): **`24/40` (60.0%) `RW1650+retreat`** (`11/20` nom, `13/20` rand) and **`24/40` (60.0%) `Strict1050`** (`11/20` nom, `13/20` rand) at **`57.78 ms` mean / `57.74 ms` p50** (`0.14×` of `400 ms` `H=8` budget) on **`192K` draws (`2.33×` passes)**.
 
 - **Base model:** [`lerobot/xvla-base`](https://huggingface.co/lerobot/xvla-base) + pinned BART tokenizer
+- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema)
 - **Dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
-- **Training environment:** [LeRobot v0.7.1 setup](../TRAINING_RECIPES.md#lerobot-v071-training-environment-setup) (`lerobot==0.7.1`, separate `.venv-train`)
-- **Current status:** **`v5 12K PowerEMA` `locked40` complete: `24/40` (60.0%) RW1650+retreat (`11/20` nom, `13/20` rand) / `24/40` Strict1050 (`57.78 ms` mean, `0.14×` of `400 ms` `H=8` budget)** · HF destination: [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) *(weights staged separately by owner)*
+- **Verified result JSON:** [`results/xvla_clean100_verified.json`](../../results/xvla_clean100_verified.json)
+- **Previews status:** Passing rollout preview videos (`5001, 5002` nom + `5101, 5105` rand) will be attached after the active Cosmos 36K/40K GPU job completes.
 
-## Key Recipe Settings
+## Download & Inspect Checkpoint (Hosted on Hugging Face)
+
+```bash
+# hf auth login only needed while repos remain private during review
+hf download rynem8/so101-newton-xvla-clean100-ema --local-dir checkpoints/xvla_v5_12k_ema
+# Note: X-VLA uses the standalone LeRobot/serve_xvla evaluator (not built-in factory.py evaluate).
+# Browse all 40 verified per-seed outcomes right now in Eval Studio:
+python scripts/factory.py studio --host 127.0.0.1 --port 8420
+```
+
+## Winning `v5 12K PowerEMA` Settings & Copy-Paste Command (`lerobot-train`)
 
 | Parameter | Value | Why It Matters |
 |---|---|---|
-| `action_mode` | `"auto"` | Bridges `12D` SO-101 joints to native `20D` action space (`12→20→12`) |
-| `chunk_size` / `n_action_steps` | `30` / `8` | Matches `400 ms` chunk execution budget at `20 Hz` |
-| Effective batch | `16` (`B4 × accum 4` or `B8 × 2`) | Stable optimization with FP32 master weights |
-| Precision | **FP32 master + BF16 autocast** | Prevents silent drift in soft-prompt/projection layers |
-| Weight decay | **`0.0`** | Preserves pretrained VLA projection stability |
-| Tokenizer | Local pinned BART tokenizer | Required for offline training & deterministic prompt encoding |
-
-## Copy-Paste Training Command
+| `action_mode` | `"auto"` | Bridges `12D` SO-101 joints through native `20D` latent (`12→20→12`) |
+| `chunk_size` / `n_action_steps` | `30` / `8` | Matches `400 ms` chunk budget at `20 Hz` |
+| Effective batch | `16` (`B4 × accum 4`) | Stable FP32 master + BF16 autocast optimization |
+| EMA | **GPU FP32 `PowerEMA` (`sigma_rel=0.1`)** | Lifted `v4 8K` (`21/40` RW, `19/40` Strict) → **`v5 12K EMA` (`24/40` RW & Strict)** |
+| Schedule / Weight decay | **`12K` cosine decay, `WD=0.0`** | Preserves pretrained VLA projection stability (`192K` draws / `2.33×` passes) |
+| Tokenizer | Local pinned BART tokenizer | Deterministic offline prompt encoding |
 
 ```bash
 lerobot-train \
@@ -38,8 +47,13 @@ lerobot-train \
   --batch_size=4 \
   --accelerator.gradient_accumulation.steps=4 \
   --accelerator.mixed_precision=bf16 \
-  --steps=8000 \
-  --output_dir=outputs/xvla_auto_clean100_8k
+  --ema.type=power \
+  --ema.sigma_rel=0.1 \
+  --steps=12000 \
+  --save_freq=4000 \
+  --save_checkpoint=true \
+  --trackio.enable=false \
+  --output_dir=outputs/xvla_v5_12k_ema
 ```
 
 ## Prompt & Data Contract
@@ -49,29 +63,30 @@ lerobot-train \
 | **3 MP4 streams (`480×480 @ 20 Hz`)** | **Yes** | Exact order: `overview`, `left_wrist`, `right_wrist` |
 | **`observation.state` (`12D` rad)** | **Yes** | Measured joint angles (left 6, right 6), mapped into `20D` latent |
 | **`action` (`12D` rad)** | **Yes** | Absolute joint targets, decoded `20D → 12D`, executes `H=8` |
-| **`meta/tasks.parquet` prompt** | **Required** | BART-tokenized exact handover prompt: `"Pick up the cube with the left arm, hand it over in mid-air to the right arm, place it in the basket, and return both arms to home."` |
+| **`meta/tasks.parquet` prompt** | **Required** | `"Pick up the cube with the left arm, hand it over in mid-air to the right arm, place it in the basket, and return both arms to home."` |
 
 ## GPU Hardware Scaling Table
 
 | GPU Class | VRAM | Physical × Accum | Effective Batch | Precision | Notes |
 |---|---:|---|---:|---|---|
-| **RTX 3090** | 24 GB | `2 × 8` | `16` | FP32 master + `BF16` autocast | Candidate (check VRAM) |
-| **RTX 4090** | 24 GB | `4 × 4` | `16` | FP32 master + `BF16` autocast | Candidate (check VRAM) |
-| **RTX 5090** | 32 GB | **`4 × 4`** | **`16`** | **FP32 master + `BF16` autocast** | **Reference qualified** (`21,360 MiB` alloc / `22,152 MiB` res.; `24,574–25,943 MiB` total train; `17,347 MiB` eval; `3,378 MiB` server) |
-| **A100 40–80 GB** | 40–80 GB | `8 × 2` or `16 × 1` | `16` | FP32 master + `BF16` autocast | Candidate |
+| **RTX 3090** | 24 GB | `2 × 8` | `16` | FP32 master + `BF16` autocast | Candidate (check VRAM; `v5 12K` peaked at `24.53 GiB` res. on 5090 @ `B4×4`) |
+| **RTX 4090** | 24 GB | `2 × 8` | `16` | FP32 master + `BF16` autocast | Candidate |
+| **RTX 5090** | 32 GiB | **`4 × 4`** | **`16`** | **FP32 master + `BF16` autocast + PowerEMA** | **Verified** (`24,719 MiB` / `24.14 GiB` alloc, `25,120 MiB` / `24.53 GiB` res.; `~97.8 min`; `17,247 MiB` eval w/ sim; `3,378 MiB` server) |
+| **A100 40–80 GB** | 40–80 GB | `8 × 2` or `16 × 1` | `16` | FP32 master + `BF16` autocast + PowerEMA | Candidate |
 
-> **What Breaks If Changed:** Using non-`auto` action modes drops or misaligns the `12D` bimanual joints. Passing an unpinned or missing BART tokenizer fails offline startup or changes prompt embeddings. Reordering cameras breaks view grounding.
+> **What Breaks If Changed:** Non-`auto` action modes misalign the `12D` bimanual joints. Missing/unpinned BART tokenizer breaks offline startup. Training to `16K` slightly overfits (`24/40 → 21/40` RW).
 
-## Evaluation Status (`handover`, `Clean100`, SIM Only)
+## Evaluation Progression (`handover`, `Clean100`, Simulation Only)
 
-| Stage | Exposure | `RW1650+retreat` | `Strict1050` | Notes |
-|---|---:|---:|---:|---|
-| `dev4` (`stage3k`) | `48K` draws | `1/4` | `1/4` | Verified development gate |
-| **`dev4` (`stage8k`)** | **`128K` draws** | **`3/4`** | **`3/4`** | **Best verified `dev4` checkpoint** |
-| `dev4` (`stage16k`) | `256K` draws | `1/4` | `1/4` | Verified development gate |
-| **`locked40` (`v4 stage3k`)** | **`48K` draws** | **`16/40` (`10/20 · 6/20`)** | **`13/40`** | Verified baseline (`57.64 ms` mean, `17,347 MiB` eval VRAM) |
-| **`locked40` (`v4 stage8k`)** | **`128K` draws** | **`21/40` (`10/20 · 11/20`)** | **`19/40` (`9/20 · 10/20`)** | **`v4` baseline (`0` guards, `67.11 ms` mean, `17,698 MiB` eval VRAM; `17` OOB scalars: `4` in `H=8`, `13` tail on `left_joint_3`)** |
-| **`locked40` (`v5 16K PowerEMA`)** | **`256K` draws (`3.10×`)** | **`21/40` (`11/20 · 10/20`)** | **`20/40` (`10/20 · 10/20`)** | `3` guards, `61.70 ms` mean, `18,466 MiB` eval VRAM (`9` OOB scalars, `0` in `H=8`) |
-| **`locked40` (`v5 12K PowerEMA`, Champion)** | **`192K` draws (`2.33×`)** | **`24/40` (`11/20 · 13/20`)** | **`24/40` (`11/20 · 13/20`)** | **`23/40` Strict900, `57.78 ms` mean (`0.14×` RT), `17,247 MiB` eval VRAM, `5` guards, `11` timeouts (`36` OOB scalars: `4` in `H=8`, `32` tail on `left_joint_3`); top passing seeds `5001, 5002` (nom) + `5101, 5105` (rand)** |
+**Metric Definitions (SIM Only):** **`RW1650+retreat`** = full task + 3 s home dwell within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
+
+| Checkpoint (`locked40`) | Exposure | `RW1650+retreat` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | `Strict900` | Policy Latency (`mean / p50`, vs `400 ms`) | Eval Peak VRAM |
+|---|---:|---:|---:|---:|---:|---:|
+| **`v5 12K PowerEMA` (Champion)** | **`192K` (`2.33×`)** | **`24/40` (`11/20 · 13/20`)** | **`24/40` (`11/20 · 13/20`)** | **`23/40`** | **`57.78 / 57.74 ms`** (**`0.14×` RT**) | `17,247 MiB` |
+| `v5 16K PowerEMA` | `256K` (`3.10×`) | `21/40` (`11/20 · 10/20`) | `20/40` (`10/20 · 10/20`) | `20/40` | `61.70 / 61.22 ms` (`0.15×` RT) | `18,466 MiB` |
+| `v4 8K` (no EMA) | `128K` (`1.55×`) | `21/40` (`10/20 · 11/20`) | `19/40` (`9/20 · 10/20`) | `19/40` | `67.11 / 67.14 ms` (`0.17×` RT) | `17,698 MiB` |
+| `v4 3K` (no EMA) | `48K` (`0.58×`) | `16/40` (`10/20 · 6/20`) | `13/40` (`8/20 · 5/20`) | `11/40` | `57.64 / 57.66 ms` (`0.14×` RT) | `17,347 MiB` |
+
+*`v5 12K PowerEMA` notes: `5` torque guards, `11` timeouts, `0` distractor contacts, `36` OOB scalars (`4` exec `H=8`, `32` tail-only, seeds `[5016, 5102]`, `left_joint_3`, max excess `0.011942 rad`). Top 4 passing seeds: `5001, 5002` (nom) + `5101, 5105` (rand).*
 
 > ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →

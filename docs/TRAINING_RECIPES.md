@@ -22,7 +22,7 @@ uv pip install -r configs/requirements-lerobot.txt
 uv pip install "peft>=0.14.0"
 uv pip install -e .
 
-# Authenticate with Hugging Face for private datasets/models or pretrained base weights
+# Authenticate with Hugging Face (only needed while the 7 review repos remain private)
 hf auth login
 ```
 
@@ -32,17 +32,19 @@ Verify your install: `python -c "import lerobot, torch, peft; print(lerobot.__ve
 
 ## 5-Model Side-by-Side Comparison (`Clean100`, `locked40`, SIM Only)
 
-Click any recipe link to open its dedicated architecture diagram, exact command, prompt contract, GPU scaling table, and "What Breaks If Changed" callout.
+**Metric Definitions (SIM Only):** **`RW1650+retreat`** = full task + 3 s home dwell within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`. Click any recipe link to open its architecture diagram, download command, exact `lerobot-train` flags, prompt contract, GPU scaling table, and "What Breaks If Changed" callout.
+
+> **Experimental / Unsupported Data Contracts:** **GR00T N1.7** and **π0.5** are NOT part of the 5 supported models below; see [VLA/WAM Adapters](VLA_WAM_ADAPTERS.md) for experimental CPU-only dataset converter contracts.
 
 | Model & Dedicated Recipe | Architecture | Trainable | Chunk / Exec | Exposure | `RW1650+retreat` | `Strict1050` | Latency (`mean`) | Train VRAM (PyTorch / Total) | Eval VRAM (w/ Sim) |
 |---|---|---:|---|---:|---:|---:|---:|---|---|
 | **[Cosmos3-Edge R32](recipes/cosmos3_edge.md)** | 4.6B WAM + LoRA `r=32` + 5 action tensors | `21.3M` | `H=16` / `H=8` | **`~256K` (`3.37×`)** | **`29/40` (72.5%)** | **`28/40` (70.0%)** | `648.97 ms` (> `400 ms`) | `19.72 GiB` / *Not rec.* | `24.0 GiB` |
 | **[Diffusion H32 EMA](recipes/diffusion.md)** | 3× ResNet-18 + 1D U-Net (DDIM `100→10`) | `293.1M` | `H=32` / `H=8` | `1.792M` (`21.9×`) | **`28/40` (70.0%)** | **`28/40` (70.0%)** | **`56.51 ms`** (`0.14×`) | *Not rec.* / `18.1 GiB` | `15.3 GiB` |
 | **[SmolVLA 32K EMA](recipes/smolvla.md)** | SmolVLM2-500M + Flow-Matching Expert | `~100M` | `H=50` / `H=8` | `512K` (`6.20×`) | **`26/40` (65.0%)** | **`25/40` (62.5%)** | **`89.89 ms`** (`0.22×`) | **`5.98 GiB`** / *Not rec.* | **`14.15 GiB`** |
-| **[X-VLA v5 12K PowerEMA](recipes/xvla.md)** | 880M Soft-Prompted VLA (`12→20→12`) | `880M` | `H=30` / `H=8` | **`192K` (`2.33×`)** | **`24/40` (60.0%)** | **`24/40` (60.0%)** | **`57.78 ms`** (`0.14×`) | `21.6 GiB` / `25.1 GiB` | `17.2 GiB` |
+| **[X-VLA v5 12K PowerEMA](recipes/xvla.md)** | 880M Soft-Prompted VLA (`12→20→12`) | `880M` | `H=30` / `H=8` | **`192K` (`2.33×`)** | **`24/40` (60.0%)** | **`24/40` (60.0%)** | **`57.78 ms`** (`0.14×`) | `24.14 GiB` alloc / `24.53 GiB` res. | `16.84 GiB` (`17,247 MiB`) |
 | **[ACT Adaptive v2 EMA](recipes/act.md)** | Shared ResNet-18 + CVAE Transformer | `51.6M` | `H=30` / `H=8` | `1.792M` (`22.5×`) | **`20/40` (50.0%)** | **`18/40` (45.0%)** | **`21.50 ms`** (`0.05×`) | **`8.89 GiB`** / `11.8 GiB` | `14.6 GiB` |
 
-*Simulation only — policy-only latency measured on RTX 5090 at `H=8` (`400 ms` budget). Zero simulator FPS benchmarks. For **8 GB laptop recipes** (SmolVLA `B8×2`, ACT `B8×12`, honest Diffusion H32 audit), see [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) and [Windows 11 Laptop Guide](WINDOWS11_LAPTOP_QUALIFICATION.md).*
+*Simulation only — policy-only latency measured on RTX 5090 at `H=8` (`400 ms` chunk budget). Zero simulator FPS benchmarks. For **8 GB laptop recipes** (SmolVLA `B8×2`, ACT `B8×12`, and Diffusion H32 `HOLD` — `5.86 GB` decimal / `5.46 GiB` binary static estimate), see [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) and [Windows 11 Laptop Guide](WINDOWS11_LAPTOP_QUALIFICATION.md).*
 
 ---
 

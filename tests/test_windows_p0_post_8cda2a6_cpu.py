@@ -283,6 +283,26 @@ def test_prepare_portable_dual_assets_verify_bundle_detects_tamper(tmp_path: Pat
     with pytest.raises(ValueError, match="producer-pinned"):
         ppda.verify_portable_bundle(bundle)
 
+    # Mocked opt-in --bootstrap-hf must run verify_portable_bundle and reject tampered downloads.
+    boot_dst = tmp_path / "boot_tampered"
+
+    def _fake_download(repo_id: str, revision: str | None, local_dir: str) -> None:
+        assert repo_id == "rynem8/so101-test-assets"
+        assert revision == "deadbeef"
+        p = Path(local_dir)
+        (p / "camera_equipped").mkdir(parents=True, exist_ok=True)
+        (p / "source_physx_native_hulls_GEOMETRY_ONLY.usd").write_bytes(b"phys")
+        (p / "camera_equipped/robotstudio_camera.usda").write_bytes(b"an")
+        (p / "camera_equipped/portable_manifest.json").write_text('{"bad":true}', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="producer-pinned"):
+        ppda.bootstrap_hf_bundle(
+            "rynem8/so101-test-assets",
+            boot_dst,
+            revision="deadbeef",
+            download_fn=_fake_download,
+        )
+
 
 # --- P0-7: Guarded laptop_8gb train CLI for ACT & SmolVLA + Diffusion HOLD ---
 
@@ -327,6 +347,12 @@ def test_factory_train_laptop_8gb_act_smolvla_and_diffusion_hold(tmp_path: Path)
     assert sv_plan["steps"] == 50 and sv_plan["bounded_probe"] is True
     assert sv_plan["max_total_vram_mib"] == 7168.0 and sv_plan["max_idle_vram_mib"] == 2048.0
     assert "--policy.push_to_hub=false" in sv_plan["lerobot_train_cmd"]
+    assert "--accelerator.gradient_accumulation.steps=2" in sv_plan["lerobot_train_cmd"]
+    assert "--accelerator.mixed_precision=bf16" in sv_plan["lerobot_train_cmd"]
+    assert "--ema.type=power" in sv_plan["lerobot_train_cmd"]
+    assert "--ema.sigma_rel=0.1" in sv_plan["lerobot_train_cmd"]
+    assert "--policy.n_action_steps=8" in sv_plan["lerobot_train_cmd"]
+    assert "--policy.chunk_size=50" in sv_plan["lerobot_train_cmd"]
     assert "--trackio.enable=false" in sv_plan["lerobot_train_cmd"]
     assert "--dataset.video_backend=pyav" in sv_plan["lerobot_train_cmd"]
 
@@ -366,3 +392,17 @@ def test_factory_train_laptop_8gb_act_smolvla_and_diffusion_hold(tmp_path: Path)
     )
     assert p_diff.returncode != 0
     assert "HOLD" in (p_diff.stderr + p_diff.stdout)
+
+
+def test_validate_docs_and_cli_passes() -> None:
+    proc = subprocess.run(
+        [sys.executable, "-B", str(SCRIPTS_DIR / "validate_docs_and_cli.py")],
+        cwd=str(REPO_ROOT),
+        env=_cpu_env(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "OK=True" in proc.stdout

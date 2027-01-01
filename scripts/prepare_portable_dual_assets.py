@@ -102,9 +102,41 @@ def verify_portable_bundle(bundle_dir: Path, *, expected_manifest_sha256: str = 
     }
 
 
+def bootstrap_hf_bundle(
+    repo_id: str,
+    out_dir: Path,
+    *,
+    revision: str | None = None,
+    expected_manifest_sha256: str = PINNED_PORTABLE_MANIFEST_SHA256,
+    download_fn: object | None = None,
+) -> dict[str, object]:
+    """Explicit opt-in HF asset pack bootstrap followed by full 21-dependency SHA-256 verification.
+
+    Never called automatically during CPU tests or planning. Refuses non-empty target directories
+    and fails closed if any downloaded file drifts from the producer-pinned canonical digests.
+    """
+    rid = str(repo_id).strip()
+    need(bool(rid) and "/" in rid, f"invalid Hugging Face repo_id: {repo_id!r}")
+    dst = Path(out_dir).expanduser().resolve()
+    need(not dst.exists() or (dst.is_dir() and not any(dst.iterdir())), f"destination must be empty or nonexistent: {dst}")
+    dst.mkdir(parents=True, exist_ok=True)
+    if download_fn is None:
+        from huggingface_hub import snapshot_download  # type: ignore[import-not-found]
+
+        snapshot_download(repo_id=rid, revision=revision, local_dir=str(dst))
+    else:
+        download_fn(repo_id=rid, revision=revision, local_dir=str(dst))  # type: ignore[operator]
+    rep = verify_portable_bundle(dst, expected_manifest_sha256=expected_manifest_sha256)
+    rep["bootstrap_repo_id"] = rid
+    rep["bootstrap_revision"] = revision
+    return rep
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--verify-bundle", type=Path, default=None, help="Verify all 21 dependencies in a prepared portable_dual_assets dir against the producer-pinned manifest SHA-256.")
+    p.add_argument("--bootstrap-hf", default=None, help="Explicit opt-in Hugging Face repo_id to download into --out-dir and SHA-256 verify (never runs automatically).")
+    p.add_argument("--revision", default=None, help="Optional pinned Git revision/SHA for --bootstrap-hf.")
     p.add_argument("--expected-manifest-sha256", default=PINNED_PORTABLE_MANIFEST_SHA256, help="Producer-pinned portable_manifest.json SHA-256.")
     p.add_argument("--licensed-source-root", type=Path, default=None)
     p.add_argument("--physical-usd", type=Path, default=None)
@@ -115,8 +147,13 @@ def main():
         if a.verify_bundle is not None:
             print(json.dumps(verify_portable_bundle(a.verify_bundle, expected_manifest_sha256=a.expected_manifest_sha256), indent=2))
             return 0
+        if a.bootstrap_hf is not None:
+            if a.out_dir is None:
+                p.error("--bootstrap-hf requires --out-dir <empty_or_new_dir>.")
+            print(json.dumps(bootstrap_hf_bundle(a.bootstrap_hf, a.out_dir, revision=a.revision, expected_manifest_sha256=a.expected_manifest_sha256), indent=2))
+            return 0
         if a.licensed_source_root is None or a.physical_usd is None or a.out_dir is None:
-            p.error("Provide --verify-bundle <dir>, OR all three of --licensed-source-root, --physical-usd, and --out-dir.")
+            p.error("Provide --verify-bundle <dir>, --bootstrap-hf <repo_id> --out-dir <dir>, OR all three of --licensed-source-root, --physical-usd, and --out-dir.")
         print(json.dumps(prepare(a.licensed_source_root, a.physical_usd, a.out_dir, a.prepare), indent=2))
         return 0
     except (ValueError, OSError, RuntimeError) as exc:

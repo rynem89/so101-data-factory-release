@@ -2,15 +2,58 @@
 
 Generate physics-verified demonstrations for **two SO-101 robot arms** across **four rigid bimanual manipulation tasks** — **no teleoperation required**.
 
-**Stack:** [NVIDIA Isaac Sim](https://github.com/isaac-sim/IsaacSim) · [Isaac Lab 3.1](https://github.com/isaac-sim/IsaacLab) · [Newton 1.9](https://github.com/newton-physics/newton) · [LeRobot v0.7.1](https://github.com/huggingface/lerobot) · **Local Deep-Dives:** [Environment & 480×480 Cameras](docs/ENVIRONMENT.md) · [SO-101 Calibration & Motors](docs/SO101_HARDWARE_AND_SIM_CALIBRATION.md)
+**Stack:** [NVIDIA Isaac Sim](https://github.com/isaac-sim/IsaacSim) · [Isaac Lab 3.1](https://github.com/isaac-sim/IsaacLab) · [Newton 1.9](https://github.com/newton-physics/newton) · [LeRobot v0.7.1](https://github.com/huggingface/lerobot) · **Deep-Dives:** [Environment & 480×480 Cameras](docs/ENVIRONMENT.md) · [SO-101 Calibration](docs/SO101_HARDWARE_AND_SIM_CALIBRATION.md) · [Assets & Licenses](docs/ASSETS_AND_LICENSES.md)
 
-> **Simulation only.** CPU planning, inspection, and verification run on Linux (Python 3.12, no GPU required). Full physics, rendering, and policy training require an NVIDIA GPU with licensed local SO-101 USD assets (reference runs use an RTX 5090, 32 GB VRAM). Original source, configs, and docs are [Apache 2.0](LICENSE) ([assets & licenses](docs/ASSETS_AND_LICENSES.md), [review status](REVIEW_STATUS.md)).
+> **Simulation only.** Original code, configs, and docs are [Apache 2.0](LICENSE) ([review status](REVIEW_STATUS.md)). Ubuntu Linux (`RTX 5090 32 GiB`) is our verified baseline; native Windows 11 (`RTX 4070 8 GB`) is **HOLD — awaiting post-P0 laptop retest**.
+
+---
+
+## Try It Now (< 2 Minutes)
+
+Pick your track — you do **not** need a GPU, Isaac Sim, or external USD assets to inspect results, data schemas, and Eval Studio.
+
+### Track A — CPU-Only (Zero GPU, Zero External Assets)
+```bash
+git clone https://github.com/rynem89/so101-data-factory-release so101-data-factory && cd so101-data-factory
+uv venv --python 3.12 .venv-cpu && uv --no-config pip install --python .venv-cpu/bin/python -e ".[dev]"
+export PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES=""
+.venv-cpu/bin/python scripts/check_env.py
+.venv-cpu/bin/python scripts/factory.py studio --host 127.0.0.1 --port 8420
+```
+Open **`http://127.0.0.1:8420`** to browse all **14** preloaded `locked40` benchmark records (**11 of 14** with full 40-seed outcome chips; **13 of 14** with recipe cards; **3** historical Diffusion runs are summary-only) and verified passing rollout GIFs.
+
+### Track B — Native Simulation (Generate Data or Evaluate)
+- **Ubuntu Linux (Verified — RTX 5090 32 GiB):** see the self-contained **[Ubuntu End-to-End `handover` Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-ubuntu-linux)**.
+- **Windows 11 Native (HOLD — awaiting post-P0 laptop retest, RTX 4070 8 GB):** see the **[Windows 11 PowerShell Walkthrough](docs/QUICKSTART.md#self-contained-handover-walkthrough-windows-11-powershell)** and **[Windows 11 Laptop Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md)**.
+- **External robot bundle (`portable_dual_assets`, `75.41 MiB`, 21 deps):** Excluded from Git to stay under `< 1 MiB`/file — the 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** (with `17` `OmniPBR` prim references and **zero `.mdl` shader bytes**). Verify an existing bundle with `scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"` or opt-in `--bootstrap-hf <owner/repo> --out-dir "$SO101_ASSET_ROOT"` (see [Assets & Licenses](docs/ASSETS_AND_LICENSES.md)).
+
+### Track C — Training-Only (Local GPU or Cloud, No Isaac Sim Required)
+```bash
+uv venv --python 3.12 .venv-train
+uv --no-config pip install --python .venv-train/bin/python -r configs/requirements-lerobot.txt "peft>=0.14.0" -e .
+# Private-review auth only (remove once repos flip public):
+hf auth login
+hf download rynem8/so101-newton-clean100-causal12 --repo-type dataset --local-dir datasets/clean100-causal12
+```
+
+### Skip Generation & Training: Download a Checkpoint & Evaluate Directly
+```bash
+# Example: download Clean100 + verified Diffusion 28K EMA and run handover evaluation
+# (hf auth login is only needed while the 7 review repos remain private)
+hf download rynem8/so101-newton-diffusion-clean100-ema --local-dir checkpoints/diffusion_28k
+unset CUDA_VISIBLE_DEVICES
+"$CPU_PY" scripts/factory.py evaluate --task handover --model diffusion --split dev4 \
+  --python "$SIM_PY" --lerobot-python "$TRAIN_PY" --asset-root "$SO101_ASSET_ROOT" \
+  --checkpoint checkpoints/diffusion_28k --record-videos failed --out outputs/eval_diff_dev4 --check
+# Replace --check with --execute --explicit-go to run on GPU, then inspect in Eval Studio:
+"$CPU_PY" scripts/factory.py studio --runs-dir outputs/eval_diff_dev4 --videos-dir outputs/eval_diff_dev4/videos
+```
 
 ---
 
 ## Four Rigid Bimanual Tasks
 
-Click any task name to open its deep-dive (scene script, initial layout, configurable parameters, Python modules, exact prompt, and known limits).
+Click any task name to open its deep-dive (scene script, layout, parameters, Python modules, exact prompt, and known limits).
 
 | [`handover` — Cube Handover (Flagship)](docs/TASKS_AND_DEMO_WORKFLOW.md#handover) | [`stack` — Concurrent 3-Cube Stack](docs/TASKS_AND_DEMO_WORKFLOW.md#stack) |
 |---|---|
@@ -28,103 +71,60 @@ Click any task name to open its deep-dive (scene script, initial layout, configu
 
 ---
 
-## Prerequisite: Licensed External Robot USD Assets
-
-NVIDIA-derived SO-101 USD binaries are **not** bundled in this repository. Before running live simulation (`view`, `expert`, `generate`, `evaluate`), supply your locally prepared dual-asset bundle via `SO101_ASSET_ROOT` (or `--asset-root`) — see **[Assets & Licenses](docs/ASSETS_AND_LICENSES.md#3-stage-robot-usd-derivation-chain-not-fully-self-contained)** and `scripts/prepare_robot_assets.py`. CPU planning, schema checks, and Eval Studio run without them.
-
----
-
-## 3-Step Install (CPU First)
-
-Requires Python 3.12, [`uv`](https://docs.astral.sh/uv/), and `ffmpeg` / `ffprobe`. Keep `.venv-sim` and `.venv-train` separate because their PyTorch versions differ. See [Quickstart](docs/QUICKSTART.md), [Environment](docs/ENVIRONMENT.md), and [Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md).
-
-### Ubuntu Linux (Verified — Reference RTX 5090 32 GB)
-
-```bash
-git clone https://github.com/rynem89/so101-data-factory-release so101-data-factory && cd so101-data-factory
-uv venv --python 3.12 .venv-cpu && source .venv-cpu/bin/activate && uv pip install -e .
-export PYTHONPATH="$PWD/src" CUDA_VISIBLE_DEVICES="" && python scripts/so101_factory.py doctor && python scripts/factory.py list
-```
-
-### Windows 11 Native (Partially Tested — Stack/CUDA/Studio Verified; Sim & 8 GB Training Qualification In Progress)
-
-PowerShell native setup — full walkthrough & 8-step requalification checklist in **[Windows 11 Laptop Qualification Guide](docs/WINDOWS11_LAPTOP_QUALIFICATION.md)** (check NVIDIA driver `R580 >= 582.41` or `R595 >= 595.97` for KB5074109 Vulkan stability and Windows Long Paths). Always pass `--no-config` to `uv` so `.venv-sim` (`cu130`, `torch==2.11.0`) and `.venv-train` (`cu132`, `torch==2.15.0`) stay completely isolated:
-
-```powershell
-git clone https://github.com/rynem89/so101-data-factory-release so101-data-factory; cd so101-data-factory
-uv venv --python 3.12 .venv-cpu; uv --no-config pip install --python .\.venv-cpu\Scripts\python.exe -e ".[dev]"
-$env:PYTHONPATH="$PWD\src"; $env:CUDA_VISIBLE_DEVICES=""; .\.venv-cpu\Scripts\python.exe scripts\check_env.py; .\.venv-cpu\Scripts\python.exe scripts\factory.py list
-# Native Eval Studio smoke check (read-only, zero Node.js):
-.\.venv-cpu\Scripts\python.exe scripts\factory.py studio --host 127.0.0.1 --port 8420
-```
-
-```powershell
-# Isolated Sim (.venv-sim, cu130 / torch==2.11.0) & Train (.venv-train, cu132 / torch==2.15.0)
-uv venv --python 3.12 .venv-sim
-uv --no-config pip install --python .\.venv-sim\Scripts\python.exe --index-strategy unsafe-best-match --extra-index-url https://pypi.nvidia.com --extra-index-url https://download.pytorch.org/whl/cu130 -r configs\requirements-sim.txt -e .
-uv venv --python 3.12 .venv-train
-uv --no-config pip install --python .\.venv-train\Scripts\python.exe --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cu132 -r configs\requirements-lerobot.txt "torch==2.15.0+cu132" "torchvision==0.29.2+cu132" -e .
-# Verify real CUDA compute (clear CPU-only env var first):
-Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
-.\.venv-train\Scripts\python.exe -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.ones(2, device='cuda') * 2)"
-```
-
----
-
 ## Task-by-Stage & Platform Support Matrices
 
 ### Task-by-Stage Support Matrix
 
 | Task | `view` | `expert` | `generate` | `export` (LeRobot v3) | `train` (`fresh`) | `evaluate` (built-in) | `studio` |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **`handover`** *(flagship)* | Yes | Yes | Clean + corrective | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | **Yes** (`dev4`/`dev8`/`locked40`) | **Yes** |
+| **`handover`** *(flagship)* | Yes | Yes | Clean + corrective | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | **Yes** (`act`/`diffusion`/`cosmos`; SmolVLA/X-VLA via standalone evaluators) | **Yes** |
 | **`stack`** | Yes | Yes | Clean* (`CPU fixed; 10-demo live GPU rerun pending`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
 | **`sorting`** | Yes | Yes | Clean* (`CPU fixed; 10-demo live GPU rerun pending`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
-| **`box`** | Yes | Yes | Clean* (`FK fixed; 10-demo live GPU rerun pending`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
+| **`box`** *(needs `SO101_BOX_SOURCE`)* | Yes | Yes | Clean* (`FK fixed; 10-demo live GPU rerun pending`) | Yes | CLI: ACT/SmolVLA/Diff/Cosmos · Recipe: X-VLA | Wire task evaluator* | Via custom receipt |
 
-*\*Built-in learned-policy closed-loop evaluation currently targets `handover` (`cube_handover_v1`). See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#evaluating-stack-sorting-box-or-custom-tasks-closed-loop) to wire `stack`, `sorting`, `box`, or custom evaluators.*
+*\*Built-in `factory.py evaluate` currently targets `handover` (`cube_handover_v1`). See [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#evaluating-stack-sorting-box-or-custom-tasks-closed-loop) to wire `stack`, `sorting`, `box`, or custom evaluators.*
 
 ### Platform & Hardware Tier Matrix
 
 | Platform | Status | Scope |
 |---|---|---|
-| **Ubuntu Linux** | **Verified** (`RTX 5090 32 GB`) | Full Stage 0/1/2 generation, LeRobot v3 export, training, `locked40` eval, Eval Studio |
-| **Native Windows 11** | **HOLD — awaiting post-P0 laptop retest** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; P0 WDDM guard, watchdog FD, Diffusion pointer, and asset verifier fixes ready for laptop retest |
+| **Ubuntu Linux** | **Verified** (`RTX 5090 32 GiB`) | Full Stage 0/1/2 generation, LeRobot v3 export, training, `locked40` eval, Eval Studio |
+| **Native Windows 11** | **HOLD — awaiting post-P0 laptop retest** (`RTX 4070 8 GB`) | Stack, CUDA (`cu130`/`cu132`), and Eval Studio verified; P0 WDDM guard, watchdog FD, Diffusion pointer, HWND proof, and asset verifier ready for laptop retest |
 | **WSL2** | **CUDA-only** | Local `OVRTX` camera rendering is **not supported** under WSL2 |
 
 | GPU VRAM Tier | Profile | Generation (`480×480` OVRTX) | Training (`ACT` / `SmolVLA` / `Diffusion` / `Cosmos` / `X-VLA`) | Evaluation (`evaluate`) |
 |---|---|---|---|---|
-| **8 GB** *(RTX 4070 Laptop)* | `laptop_8gb` (`N=1`, `7,168 MiB`, `12/6 GiB` RAM) | *HOLD — awaiting post-P0 laptop retest* | ACT `B8×12` & SmolVLA `B8×2` (`--max-updates`); **Diffusion `HOLD`** (`~5.86 GiB` static) | `N=1` sequential *Candidate* |
+| **8 GB** *(RTX 4070 Laptop)* | `laptop_8gb` (`N=1`, `7,168 MiB`, `12/6 GiB` RAM) | *HOLD — awaiting post-P0 laptop retest* | ACT `B8×12` & SmolVLA `B8×2` (`--max-updates`); **Diffusion `HOLD`** (`5.86 GB` decimal / `5.46 GiB` binary static) | `N=1` sequential *Candidate* |
 | **12–16 GB** | `canonical_n1` | *Candidate* | ACT / SmolVLA / Diffusion `B16×4` *Candidate* | `N=1` *Candidate* |
 | **24 GB** *(RTX 3090 / 4090)* | `canonical_n1` → `N=4–8` | *Candidate* | ACT / SmolVLA / Diffusion *Candidate*; Cosmos/X-VLA tight | `N=1–8` *Candidate* |
-| **32 GB** *(RTX 5090)* | `canonical_n16_32g` (`N=16`) | **Verified** | **Verified** (all 5 policies) | **Verified** (`N=16` `locked40`) |
-| **Cloud A100 40–80 GB / G4** | Train-only | Check OVRTX driver | *Candidate* (all 5 policies) | Check OVRTX driver |
+| **32 GB** *(RTX 5090)* | `canonical_n16_32g` (`N=16`) | **Verified** | **Verified** (all 5 supported models) | **Verified** (`N=16` `locked40`) |
+| **Cloud A100 40–80 GB / G4** | Train-only | Check OVRTX driver | *Candidate* (all 5 supported models) | Check OVRTX driver |
 
 ---
 
-## Linear 6-Step Workflow
+## Linear 7-Step Workflow (`view → expert → generate → export → train → evaluate → studio`)
 
-`scripts/factory.py` prints a dry-run JSON plan by default. Add `--check` for CPU preflight, or `--execute --explicit-go` to run the guarded native command. Set `SO101_ASSET_ROOT` (or pass `--asset-root`) for local licensed dual robot assets.
+`scripts/factory.py` prints a dry-run JSON plan by default. Add **`--check`** for CPU preflight, or **`--execute --explicit-go`** to run the guarded native command. For full copy-paste variable definitions on Linux and Windows 11, open **[Quickstart](docs/QUICKSTART.md)**.
 
 ### Step 1 — Inspect Environment (`factory.py view`)
 Open the static scene inspector (no physics stepping) and switch between `perspective`, `overview`, `left_wrist`, and `right_wrist`.
-→ Deep-dive: **[GUI Preview & Camera Inspector](docs/GUI_PREVIEW.md)** · **[480×480 Camera Rig](docs/ENVIRONMENT.md#calibrated-3-camera-rig-480--480--20-hz-synchronized)**
+→ Deep-dives: **[GUI Preview](docs/GUI_PREVIEW.md)** · **[480×480 Camera Rig](docs/ENVIRONMENT.md#calibrated-3-camera-rig-480--480--20-hz-synchronized)**
 
 ```bash
 python scripts/factory.py view --task handover --view overview --seed 991100 --out outputs/view_handover --check
 ```
 
 ### Step 2 — Run 1 Expert Demo (`factory.py expert`)
-Plan, physically certify under 60 Hz guards, and render **1 demo** at any chosen or `random` seed. Writes `stage1_cert/` (certified 20 Hz trajectory + rejection ledger) and synchronized 3-camera MP4 videos under `dataset/` (or `export/` for `box`).
-→ Deep-dive: **[How the Expert Works (Modules & Libraries)](docs/EXPERT_AND_SCHEDULEGEN.md)** · **[Build Your Own Expert & Task](docs/BUILD_YOUR_OWN.md)**
+Plan, physically certify under 60 Hz guards, and render **1 demo** at any chosen or `random` seed.
+→ Deep-dives: **[How the Expert Works](docs/EXPERT_AND_SCHEDULEGEN.md)** · **[Build Your Own Task](docs/BUILD_YOUR_OWN.md)**
 
 ```bash
 python scripts/factory.py expert --task stack --seed 991050 --out outputs/stack_ep1 --check
 ```
 
 ### Step 3 — Multiply Clean Demos with ScheduleGen (`factory.py generate`)
-Copy and adapt expert skills across randomized seeds headless (optional `--gui` for single-demo handover replay). **Use clean demos (`--category normal`) by default for training all 4 tasks.**
-→ Deep-dive: **[ScheduleGen Internals](docs/EXPERT_AND_SCHEDULEGEN.md#schedulegen-multiplying-clean-demos-across-seeds)** · **[Corrective Demonstrations (handover-only recovery previews)](docs/CORRECTIVE_DEMONSTRATIONS.md)**
+Adapt expert motion across randomized seeds headless (`--gui` is single-demo handover only). **Use clean demos (`--category normal`) by default for training all 4 tasks.**
+→ Deep-dives: **[ScheduleGen Internals](docs/EXPERT_AND_SCHEDULEGEN.md#schedulegen-multiplying-clean-demos-across-seeds)** · **[Corrective Demos (handover-only)](docs/CORRECTIVE_DEMONSTRATIONS.md)**
 
 ![ScheduleGen 4-Stage Pipeline](assets/media/arch/schedulegen_pipeline.svg)
 
@@ -132,27 +132,19 @@ Copy and adapt expert skills across randomized seeds headless (optional `--gui` 
 python scripts/factory.py generate --task sorting --count 10 --workers 4 --seed 997300 --render --out outputs/sorting_10 --check
 ```
 
-| GPU Class | VRAM | `--workers` | `--cert-envs` | `--render-envs` | `--vram-cap` | Notes |
-|---|---:|---:|---:|---:|---:|---|
-| **RTX 3090** | 24 GB | 4–6 | 4–8 | 1–4 | `20480` | Candidate (qualify locally) |
-| **RTX 4090** | 24 GB | 6–8 | 4–8 | 2–4 | `20480` | Candidate (qualify locally) |
-| **RTX 5090** | 32 GB | 8 | 1–16 | 1–16 | `28672` | **Reference qualified** (`handover` `N=16`) |
-| **A100 40–80 GB** | 40–80 GB | 8–12 | 8–32 | *(verify RTX)* | `36864`–`73728` | Candidate (check OVRTX driver) |
-
 ### Step 4 — Export to LeRobot v3 (`factory.py export`)
-Convert accepted trajectories into standard **[LeRobot v3](https://huggingface.co/docs/lerobot/)** format (or verify an existing dataset on CPU). Passing `--render` in Step 3 runs this automatically.
-→ Deep-dive: **[Data & Clean100 Schema](docs/DATA_AND_CLEAN100.md)** · **[Quality Report](docs/FACTORY_QUALITY_REPORT.md)**
+Convert accepted trajectories into **[LeRobot v3](https://huggingface.co/docs/lerobot/)** (`--render` in Step 3 runs this automatically).
+→ Deep-dives: **[Data & Clean100 Schema](docs/DATA_AND_CLEAN100.md)** · **[Quality Report](docs/FACTORY_QUALITY_REPORT.md)**
 
 ```bash
-python scripts/factory.py export --task box --format lerobot --source-run outputs/box_10 --out outputs/box_lerobot_v3 --check
 python scripts/factory.py export --task handover --format verify --source-run outputs/handover_10 --check
 ```
 
-**Data & Prompt Contract (What Every Policy Reads):**
+**Data & Prompt Contract:**
 
-| Field / File | Format | ACT / Diffusion | Cosmos3-Edge / VLAs |
+| Field / File | Format | ACT / Diffusion | SmolVLA / Cosmos3-Edge / X-VLA |
 |---|---|---|---|
-| **3 MP4 streams** | `videos/observation.images.{overview,left_wrist,right_wrist}/chunk-000/*.mp4` (`480×480 @ 20 Hz`) | Yes | Yes |
+| **3 MP4 streams** | `videos/observation.images.{overview,left_wrist,right_wrist}/chunk-000/*.mp4` (`480×480 @ 20 Hz`) | Yes | Yes *(SmolVLA renames to `camera1/2/3`)* |
 | **`observation.state`** | `data/chunk-000/file-000.parquet` (`12D` measured rad: left 6, right 6) | Yes | Yes |
 | **`action`** | `data/chunk-000/file-000.parquet` (`12D` absolute joint-target rad) | Yes | Yes |
 | **Task prompt** | `meta/tasks.parquet` (`task` string column) | Ignored (single-task) | **Required** (must match training prompt) |
@@ -164,16 +156,16 @@ Exact prompts written to `meta/tasks.parquet`:
 - **`box`:** `"Both arms lift the open handled box together, move it straight forward onto the centered green shelf without spilling any contents, release and return home."`
 
 ### Step 5 — Train Policies (`factory.py train`)
-Train **ACT**, **SmolVLA**, **Diffusion**, or **Cosmos3-Edge** fresh on any of the 4 tasks (pass `--profile laptop_8gb --max-updates 50` on 8 GB GPUs for bounded ACT/SmolVLA probes; Diffusion is `HOLD` on `laptop_8gb`). Baseline models train on **Clean100** (handover recovery data is separate: **[Corrective Demonstrations](docs/CORRECTIVE_DEMONSTRATIONS.md)**).
-→ Deep-dives: **[Training Recipes (What Worked & What Breaks)](docs/TRAINING_RECIPES.md)** · **[Cosmos3-Edge Rank32](docs/COSMOS3_EDGE_RANK32.md)** · **[Cloud Training](docs/CLOUD_TRAINING.md)**
+**5 Supported Models:** **Cosmos3-Edge R32**, **Diffusion H32**, **SmolVLA**, **X-VLA**, and **ACT Adaptive v2**. All train via `lerobot==0.7.1` on the exact same LeRobot v3 export (see **[Training Recipes Hub](docs/TRAINING_RECIPES.md)** for full commands & hardware scaling).
+
+> **Experimental / Unsupported Data Contracts:** **GR00T N1.7** and **π0.5** have CPU-only dataset converter contracts in [VLA/WAM Adapters](docs/VLA_WAM_ADAPTERS.md) — no bundled trainers or verified benchmark results.
 
 ```bash
-# Ubuntu RTX 5090 — Cosmos3-Edge R32 LoRA
+# Ubuntu RTX 5090 — Cosmos3-Edge R32 LoRA (replace --check with --execute --explicit-go for GPU)
 python scripts/factory.py train --task handover --model cosmos --data-profile fresh \
-  --dataset outputs/handover_10/dataset/lerobot_v3_dataset \
-  --manifest outputs/handover_10/dataset/sha256_manifest.json \
-  --manifest-sha <MANIFEST_SHA> --hub-cache /path/to/hf/hub \
-  --updates 1000 --save-every-applied 500 --out outputs/cosmos_handover --check
+  --python "$TRAIN_PY" --dataset "$DATA" --manifest "$MANIFEST" --manifest-sha "$SHA" \
+  --hub-cache "$HF_HUB_CACHE" --updates 1000 --save-every-applied 500 \
+  --cpu-receipt outputs/cosmos_cpu.json --out outputs/cosmos_handover --check
 
 # Native Windows 11 RTX 4070 8 GB — guarded SmolVLA probe (B8x2, eff=16, PyAV fallback)
 .\.venv-cpu\Scripts\python.exe scripts\factory.py train --task handover --model smolvla `
@@ -183,46 +175,31 @@ python scripts/factory.py train --task handover --model cosmos --data-profile fr
   --out outputs\win_smolvla_probe --check
 ```
 
-| GPU Class | VRAM | ACT (`phys × accum`) | Diffusion (`batch`) | Cosmos3-Edge (`phys × accum`) | Key Knobs |
-|---|---:|---|---|---|---|
-| **RTX 3090** | 24 GB | `16 × 6` (eff `96`) | `32`–`48` | `2 × 4` (eff `8`) | BF16 (+ FP32 loss for ACT), LoRA r32 / EMA |
-| **RTX 4090** | 24 GB | `24 × 4` (eff `96`) | `48`–`64` | `2 × 4`–`4 × 2` (eff `8`) | BF16 (+ FP32 loss for ACT), LoRA r32 / EMA |
-| **RTX 5090** | 32 GB | **`24 × 4`** (`~9.1 GiB`) | **`64 × 1`** (`~18.5 GiB`) | **`4 × 2`** (**reference**) | BF16 (+ FP32 loss for ACT), LoRA r32 / PowerEMA |
-| **A100 40–80 GB** | 40–80 GB | `32 × 3` / `48 × 2` | `64 × 1`+ | `4 × 2` / `8 × 1` | BF16 (+ FP32 loss for ACT), LoRA r32 / PowerEMA |
+### Step 6 — Evaluate (`factory.py evaluate`) & Verified Simulation Benchmarks
+Evaluate closed-loop on `dev4`, `dev8`, or **`locked40`** (`20` nominal `5000..5019` + `20` randomized `5100..5119`).
+→ Deep-dives: **[Evaluation & Results](docs/EVALUATION_AND_RESULTS.md)** · **[Reproducibility](docs/REPRODUCIBILITY.md)**
 
-> **VLAs (GR00T N1.7, π0.5, X-VLA):** Consume the **exact same LeRobot v3 export** above. **X-VLA v5 12K PowerEMA** is complete (`24/40` RW & `24/40` Strict1050, `57.78 ms` mean); GR00T N1.7 and π0.5 adapters remain in progress — see **[VLA/WAM Adapters](docs/VLA_WAM_ADAPTERS.md)** and **[X-VLA Recipe](docs/recipes/xvla.md)**.
+**Metric Definitions (Simulation Only — Zero Physical-Robot Claims):**
+- **`RW1650+retreat` (Relaxed Primary, `82.5 s` / `1,650` ticks):** Complete pickup, lift, mid-air handover, basket settle (≥0.5 s), and 3 s simultaneous resting cube + both arms within 3° of home. Logs in-jaw slip without failing solely for slip; **all hard safety guards remain active** (`3.35 Nm` torque, forbidden/distractor contacts, wrist camera clearance, drop).
+- **`Strict1050` (Secondary, `52.5 s` / `1,050` ticks):** Same full task + 3 s resting-at-home dwell; in-jaw slip `>5 mm` or `>10°` under sole support fails strict.
+- **Latency:** Policy-only inference measured on RTX 5090 at `H=8` (`400 ms` chunk execution budget at `20 Hz`). Zero simulator FPS benchmarks published.
 
-### Step 6 — Evaluate (`factory.py evaluate`) & Published Benchmarks
-Evaluate closed-loop on `dev4`, `dev8`, or the 40-seed **`locked40`** cohort (`20` nominal `5000..5019` + `20` randomized `5100..5119`).
-→ Deep-dives: **[Evaluation & Results (Wiring `stack`/`sorting`/`box` Eval)](docs/EVALUATION_AND_RESULTS.md)** · **[Reproducibility](docs/REPRODUCIBILITY.md)**
-
-```bash
-python scripts/factory.py evaluate --task handover --model cosmos --split locked40 \
-  --checkpoint /path/to/ema_bundle --dataset /path/to/clean100 \
-  --hub-cache /path/to/hf/hub --lerobot-python /path/to/train/python --out outputs/eval_cosmos_40 --check
-```
-
-**Flagship Benchmark — `handover` (`Clean100`, `locked40`, Simulation Only):**
-- **`RW1650 + retreat` (Primary, SIM):** Complete pickup, lift, mid-air handover, basket settle, and 3 s resting + both arms home within **82.5 s** (`1,650` steps); slip logged, all hard guards active (`3.35 Nm` torque, forbidden/distractor contacts, camera clearance, drop).
-- **`Strict1050` (Secondary, SIM):** Same full task + 3 s home dwell within **52.5 s** (`1,050` steps); slip `>5 mm` or `>10°` fails strict.
-
-| Policy (Frozen EMA) | `RW1650 + retreat` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | Training Exposure (Sample Efficiency) | Policy Latency (`mean / p95`, vs `400 ms`) |
+| Supported Policy (Frozen EMA) | `RW1650+retreat` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | Training Exposure | Policy Latency (`mean / p95`, vs `400 ms`) |
 |---|---:|---:|---:|---:|
-| **[Cosmos3-Edge R32 EMA](docs/recipes/cosmos3_edge.md)** | **29/40 (72.5%)** (17/12) | **28/40 (70.0%)** (17/11) | **`~256K` draws (`3.37` passes)** | `648.97 / 776.32 ms` (`1.62×` — > `400 ms` budget) |
-| **[Diffusion 28K EMA](docs/recipes/diffusion.md)** | **28/40 (70.0%)** (17/11) | **28/40 (70.0%)** (17/11) | **`1.792M` draws (`~22` passes)** | **`56.51 / 63.60 ms`** (**`0.14×` RT**) |
-| **[SmolVLA 32K EMA](docs/recipes/smolvla.md)** | **26/40 (65.0%)** (16/10) | **25/40 (62.5%)** (16/9) | **`512K` draws (`6.20` passes)** | **`89.89 ms` (`98.52 ms` p95 · `0.22×` RT)** |
-| **[X-VLA v5 12K PowerEMA](docs/recipes/xvla.md)** | **24/40 (60.0%)** (11/13) | **24/40 (60.0%)** (11/13) | **`192K` draws (`2.33` passes)** | **`57.78 ms` mean (`0.14×` RT)** |
-| **[ACT Adaptive v2 EMA](docs/recipes/act.md)** | **20/40 (50.0%)** (8/12) | **18/40 (45.0%)** (7/11) | **`1.792M` draws (`~22.5` passes)** | **`21.50 / 22.03 ms`** (**`0.05×` RT**) |
+| **[Cosmos3-Edge R32 EMA](docs/recipes/cosmos3_edge.md)** | **29/40 (72.5%)** (17/12) | **28/40 (70.0%)** (17/11) | **`~256K` draws (`3.37×`)** | `648.97 / 776.32 ms` (`1.62×` — > `400 ms` budget) |
+| **[Diffusion 28K EMA](docs/recipes/diffusion.md)** | **28/40 (70.0%)** (17/11) | **28/40 (70.0%)** (17/11) | `1.792M` draws (`21.9×`) | **`56.51 / 63.60 ms`** (**`0.14×` RT**) |
+| **[SmolVLA 32K EMA](docs/recipes/smolvla.md)** | **26/40 (65.0%)** (16/10) | **25/40 (62.5%)** (16/9) | `512K` draws (`6.20×`) | **`89.89 / 98.52 ms`** (**`0.22×` RT**) |
+| **[X-VLA v5 12K PowerEMA](docs/recipes/xvla.md)** | **24/40 (60.0%)** (11/13) | **24/40 (60.0%)** (11/13) | **`192K` draws (`2.33×`)** | **`57.78 ms` mean (`0.14×` RT)** |
+| **[ACT Adaptive v2 EMA](docs/recipes/act.md)** | **20/40 (50.0%)** (8/12) | **18/40 (45.0%)** (7/11) | `1.792M` draws (`22.5×`) | **`21.50 / 22.03 ms`** (**`0.05×` RT**) |
 
-*Simulation only — not a physical-robot benchmark. Training exposure and checkpoint selection differ across policies. Policy-only latency measured on RTX 5090 at `H=8` (`400 ms` chunk budget); see [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md#policy-only-latency--smoothness-rtx-5090-4-shared-seeds) and [Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md) for smoothness/jerk and exact recovered train/eval VRAM.*
+*Training exposure and checkpoint selection differ across policies. See [Hardware & VRAM Audit](docs/HARDWARE_AND_PERFORMANCE.md) for measured PyTorch vs total GPU VRAM and [Evaluation & Results](docs/EVALUATION_AND_RESULTS.md) for smoothness/jerk telemetry.*
 
 ### Step 7 — Inspect & Compare in Eval Studio v3.1 (`factory.py studio`)
-Launch the wide, zero-Node.js, strictly read-only web dashboard to filter `locked40` runs, click per-seed outcome chips, inspect **Policy & Training Recipe** cards, compare 2–4 models side by side, scrub `--record-videos failed` MP4s, and export a standalone HTML snapshot. Ships preloaded with **14** verified [`results/`](results/) `locked40` records (**11 of 14** with full 40-seed chips; **13 of 14** with recipe cards; **3** historical Diffusion runs are summary-only).
+Zero-Node.js, strictly read-only web dashboard shipping with **14** verified `locked40` records (**11 of 14** with full 40-seed outcome chips; **13 of 14** with recipe cards; **3** historical Diffusion runs are summary-only).
 → Deep-dive: **[Eval Studio v3.1 Guide](docs/EVAL_STUDIO.md)**
 
 ```bash
 python scripts/factory.py studio --host 127.0.0.1 --port 8420
-# Tip: pass --record-videos failed|passed|all on `factory.py evaluate` to save per-seed MP4s into <out>/videos/
 ```
 
 ### Verified Passing Closed-Loop Eval Previews (`locked40`, `Strict` + `RW+retreat`)
@@ -239,17 +216,20 @@ python scripts/factory.py studio --host 127.0.0.1 --port 8420
 |---|---|
 | ![SmolVLA seed 5002 pass](assets/media/eval/smolvla_seed5002_nom.gif) | ![SmolVLA seed 5101 pass](assets/media/eval/smolvla_seed5101_rand.gif) |
 
+*X-VLA v5 12K PowerEMA passing previews (`5001, 5002, 5101, 5105`) will be attached after the active Cosmos 36K/40K GPU job completes.*
+
 ---
 
-## Hugging Face Datasets & Model Repositories
+## Hosted on Hugging Face (Not Tracked in Git — Private During Review)
 
-| Artifact | Hugging Face Repo | Local Card |
+| Artifact | Hugging Face Repo | Local Guide / Card |
 |---|---|---|
 | **Clean100 Dataset** (100 normal handover demos, causal12) | [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12) | [Dataset Card](docs/hf_cards/DATASET_CARD_clean100.md) |
 | **Corrective80 Dataset** (80 scripted recovery demos, separate) | [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12) | [Corrective Docs & GIFs](docs/CORRECTIVE_DEMONSTRATIONS.md) |
-| **Cosmos3-Edge R32 EMA** (adapter only; no base weights) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](docs/COSMOS3_EDGE_RANK32.md) |
+| **Cosmos3-Edge R32 EMA** (LoRA adapter; base downloaded separately) | [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) | [Cosmos Recipe](docs/recipes/cosmos3_edge.md) |
 | **Diffusion H32 EMA** (28K frozen EMA weights) | [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_diffusion_28k_ema.md) |
 | **SmolVLA 32K EMA** (32K frozen PowerEMA weights) | [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema) | [SmolVLA Recipe](docs/recipes/smolvla.md) |
+| **X-VLA v5 12K PowerEMA** (12K frozen PowerEMA weights) | [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema) | [X-VLA Recipe](docs/recipes/xvla.md) |
 | **ACT Adaptive v2 EMA** (1.792M frozen EMA weights) | [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema) | [Model Card](docs/hf_cards/MODEL_CARD_act_adaptive_1792k_ema.md) |
 
 [Full documentation index](docs/README.md) · [Factory CLI](docs/FACTORY_CLI.md) · [Contributing](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)

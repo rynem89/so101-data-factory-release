@@ -6,7 +6,14 @@
 
 **ACT Adaptive v2** (`51,573,644` params) is the **fastest real-time policy** on the flagship `handover` benchmark (`Clean100`, `locked40`, simulation only): **`20/40` `RW1650+retreat` (`18/40` `Strict1050`)** at **`21.50 ms` mean / `22.03 ms` p95** (`0.05×` of the `400 ms` `H=8` budget, `~9.1 GiB` VRAM).
 
-- **Private Hugging Face model:** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
+- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
+- **Download & evaluate directly:**
+  ```bash
+  hf download rynem8/so101-newton-act-clean100-ema --local-dir checkpoints/act_adaptive_ema
+  python scripts/factory.py evaluate --task handover --model act --split dev4 \
+    --python "$SIM_PY" --lerobot-python "$TRAIN_PY" --asset-root "$SO101_ASSET_ROOT" \
+    --checkpoint checkpoints/act_adaptive_ema --record-videos failed --out outputs/eval_act_dev4 --check
+  ```
 - **Dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - **Training environment:** [LeRobot v0.7.1 setup](../TRAINING_RECIPES.md#lerobot-v071-training-environment-setup) (`lerobot==0.7.1`, `torchcodec`, separate `.venv-train`)
 
@@ -51,6 +58,8 @@ Replace `--check` with `--execute --explicit-go` when ready to launch on GPU. Di
 > **What Breaks If Changed:** Reverting from `bf16_fp32loss` to pure BF16 re-introduces negative KL collapse (`0/40`). Increasing physical batch beyond `24` can starve CPU video decoding without additional workers. Do not enable `temporal_ensemble_coeff` without re-evaluating against the `H=8` baseline.
 
 ## Measured `locked40` Summary (SIM Only)
+
+**Metric Definitions (SIM Only):** **`RW1650+retreat`** = full task + 3 s home dwell within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
 
 | Checkpoint | `RW1650+retreat` | `Strict1050` | Nom / Rnd (RW) | Exposure | Policy Latency (`mean / p95`) |
 |---|---:|---:|---:|---:|---:|

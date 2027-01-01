@@ -1,6 +1,6 @@
 # Bounded `N=1` GPU Runbooks — SO-101 Data Factory (Dual-Asset Contract)
 
-> **Private historical development record.** Only the five approved families in [REVIEW_STATUS.md](../REVIEW_STATUS.md) are the presented catalogue. Other task IDs, recipes and results below are internal diagnostics, not offered tasks or release claims.
+> **ARCHIVED INTERNAL ENGINEERING RECORD — NOT FOR NEW USERS.** Only the four rigid bimanual tasks (`handover`, `stack`, `sorting`, `box`) in [REVIEW_STATUS.md](../REVIEW_STATUS.md) are in the active catalog. Historical single-arm/sequential task IDs below are archived internal diagnostics, not offered tasks or current instructions.
 
 
 > **Scheduled local RTX 5090 operator quick path:** see [docs/RTX5090_QUALIFICATION_RUNBOOK.md](RTX5090_QUALIFICATION_RUNBOOK.md) for the short, prioritized external-checkout + portable-dual-asset runbook (`~2–3 min` Priority 1 `cube_handover_v1` `N=1` end-to-end incl. `verify_dataset.py` and 5 adapter checks, Priority 2 rigid tasks, Priority 3 `N`-ladder / `720×720` ceiling profiling).

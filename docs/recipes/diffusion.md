@@ -6,7 +6,14 @@
 
 **Diffusion Policy H32** (`293,052,524` trainable params) is the **real-time smoothness & reliability leader** on `handover` (`Clean100`, `locked40`, simulation only): **`28/40` `RW1650+retreat` (`28/40` `Strict1050`)** at **`56.51 ms` mean / `63.60 ms` p95** (`0.14×` of the `400 ms` `H=8` budget, `5.85 rad/s²` acc, `205.3 rad/s³` jerk).
 
-- **Private Hugging Face model:** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
+- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
+- **Download & evaluate directly:**
+  ```bash
+  hf download rynem8/so101-newton-diffusion-clean100-ema --local-dir checkpoints/diffusion_28k
+  python scripts/factory.py evaluate --task handover --model diffusion --split dev4 \
+    --python "$SIM_PY" --lerobot-python "$TRAIN_PY" --asset-root "$SO101_ASSET_ROOT" \
+    --checkpoint checkpoints/diffusion_28k --record-videos failed --out outputs/eval_diff_dev4 --check
+  ```
 - **Dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - **Training environment:** [LeRobot v0.7.1 setup](../TRAINING_RECIPES.md#lerobot-v071-training-environment-setup) (`lerobot==0.7.1`, separate `.venv-train`)
 
@@ -39,14 +46,16 @@ Replace `--check` with `--execute --explicit-go` when ready to launch on GPU. Di
 
 | GPU Class | VRAM | Batch × Accum | Effective Batch | Precision | Notes |
 |---|---:|---|---:|---|---|
-| **RTX 3090** | 24 GB | `32 × 2` or `48 × 1` | `48–64` | `BF16` | Candidate (qualify locally) |
+| **RTX 3090** | 24 GB | `32 × 2` or `48 × 1` *(direct `lerobot-train`)* | `48–64` | `BF16` | Candidate (`scripts/train_diffusion.py` takes `--batch-size` only; use direct `lerobot-train --accelerator.gradient_accumulation.steps` for accumulation) |
 | **RTX 4090** | 24 GB | `48 × 1` or `64 × 1` | `48–64` | `BF16` | Candidate (qualify locally) |
-| **RTX 5090** | 32 GB | **`64 × 1`** | **`64`** | **`BF16`** | **Reference qualified** (`18,034–18,455 MiB` total train; `15,678 MiB` eval w/ sim; PyTorch/server `Not recorded`) |
+| **RTX 5090** | 32 GiB | **`64 × 1`** | **`64`** | **`BF16`** | **Reference qualified** (`18,034–18,455 MiB` total train; `15,678 MiB` eval w/ sim; PyTorch/server `Not recorded`) |
 | **A100 40–80 GB** | 40–80 GB | `64 × 1`+ | `64`+ | `BF16` | Candidate |
 
 > **What Breaks If Changed:** Fine-tuning on small off-center/corrective shards **drifts the 60 ResNet-18 BatchNorm layers (`180` buffers)**, regressing `dev8` from `6/8` → `3–4/8`. Always freeze BN running stats for small fine-tunes. Keep `flow_seed=0` and the saved normalizer tensors intact during evaluation.
 
 ## Measured `locked40` Progression (SIM Only)
+
+**Metric Definitions (SIM Only):** **`RW1650+retreat`** = full task + 3 s home dwell within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
 
 | Checkpoint | `RW1650+retreat` | `Strict1050` | Nom / Rnd (RW) | `Strict900` |
 |---|---:|---:|---:|---:|

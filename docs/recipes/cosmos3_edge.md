@@ -6,7 +6,16 @@
 
 **Cosmos3-Edge R32** (`lerobot/Cosmos3-Edge`, 4.6B World-Action Model) is our **accuracy & sample-efficiency leader** on `handover` (`Clean100`, `locked40`, simulation only): **`29/40` `RW1650+retreat` (`28/40` `Strict1050`) on only `~256K` draws (`3.37` passes)** — roughly **`7×` fewer draws** than ACT and Diffusion.
 
-- **Private Hugging Face adapter:** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (adapter only; download [`lerobot/Cosmos3-Edge`](https://huggingface.co/lerobot/Cosmos3-Edge/tree/35d07f7f5ebedc020125dd06e87eee47109276ed) separately)
+- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema) (LoRA adapter only; upstream base [`lerobot/Cosmos3-Edge`](https://huggingface.co/lerobot/Cosmos3-Edge/tree/35d07f7f5ebedc020125dd06e87eee47109276ed) downloaded separately)
+- **Download base + adapter & evaluate:**
+  ```bash
+  hf download lerobot/Cosmos3-Edge --revision 35d07f7f5ebedc020125dd06e87eee47109276ed
+  hf download rynem8/so101-newton-cosmos3-edge-clean100-r32-ema --local-dir checkpoints/cosmos_r32_ema
+  python scripts/factory.py evaluate --task handover --model cosmos --split locked40 \
+    --python "$SIM_PY" --lerobot-python "$TRAIN_PY" --asset-root "$SO101_ASSET_ROOT" \
+    --checkpoint checkpoints/cosmos_r32_ema --dataset "$DATA" --hub-cache "$HF_HUB_CACHE" \
+    --record-videos failed --out outputs/eval_cosmos_40 --check
+  ```
 - **Dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - **Training environment:** [LeRobot v0.7.1 setup](../TRAINING_RECIPES.md#lerobot-v071-training-environment-setup) (`lerobot==0.7.1`, `peft>=0.14.0`, separate `.venv-train`)
 - **Extended engineering notes:** [COSMOS3_EDGE_RANK32.md](../COSMOS3_EDGE_RANK32.md) · [COSMOS3_PORTABLE_EVALUATION.md](../COSMOS3_PORTABLE_EVALUATION.md)
@@ -42,11 +51,19 @@ Replace `--check` with `--execute --explicit-go` after reviewing the CPU receipt
 
 | GPU Class | VRAM | Physical × Accum | Effective Batch | Precision | Notes |
 |---|---:|---|---:|---|---|
-| **RTX 3090** | 24 GB | `2 × 4` | `8` | `BF16` + grad ckpt | Candidate (verify peak VRAM) |
+| **RTX 3090** | 24 GB | `2 × 4` *(direct `lerobot-train`)* | `8` | `BF16` + grad ckpt | Candidate (`scripts/train_cosmos*.py` pins `B4×2=8`) |
 | **RTX 4090** | 24 GB | `2 × 4` or `4 × 2` | `8` | `BF16` + grad ckpt | Candidate (verify peak VRAM) |
-| **RTX 5090** | 32 GB | **`4 × 2`** | **`8`** | **`BF16` + grad ckpt** | **Reference qualified** (`19.72 GiB` PyTorch `mem_gb`; total train GPU `Not recorded`; `24,561 MiB` eval w/ sim; `13,123 MiB` server) |
+| **RTX 5090** | 32 GiB | **`4 × 2`** | **`8`** | **`BF16` + grad ckpt** | **Reference qualified** (`19.72 GiB` PyTorch `mem_gb`; total train GPU `Not recorded`; `24,561 MiB` eval w/ sim; `13,123 MiB` server) |
 | **A100 40–80 GB** | 40–80 GB | `4 × 2` or `8 × 1` | `8` | `BF16` + grad ckpt | Candidate (extra microbatch headroom) |
 
 > **What Breaks If Changed:** Changing LoRA rank breaks checkpoint resume. Dropping the saved native processor or altering the exact task prompt breaks inference. Reverting `drop_n_last_frames=65` to `16` floods updates with parked home frames. Latency trade-off: **`648.97 ms` mean / `776.32 ms` p95** (`1.62×` of `400 ms` budget) — buffer chunks or lower UniPC steps for real-time 20 Hz control.
+
+## Verified `locked40` Summary (SIM Only)
+
+**Metric Definitions (SIM Only):** **`RW1650+retreat`** = full task + 3 s home dwell within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
+
+| Checkpoint | `RW1650+retreat` (Nom / Rnd) | `Strict1050` (Nom / Rnd) | Exposure | Policy Latency (`mean / p95`, vs `400 ms`) |
+|---|---:|---:|---:|---:|
+| **Cosmos3-Edge R32 `32K` EMA** | **29/40 (72.5%)** (`17/20 · 12/20`) | **28/40 (70.0%)** (`17/20 · 11/20`) | `~256K` (`3.37×`) | `648.97 / 776.32 ms` (`1.62×` — > `400 ms` budget) |
 
 > ← [Generate & Export Data](../TASKS_AND_DEMO_WORKFLOW.md) ([Clean100 HF](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)) · [All Recipes](../TRAINING_RECIPES.md) · [Evaluate & Eval Studio](../EVALUATION_AND_RESULTS.md) ([Studio](../EVAL_STUDIO.md)) →

@@ -1,6 +1,6 @@
 {
   "schema_version": "so101_asset_manifest_v1",
-  "redistribution_policy": "Only license-verified open assets are bundled in Git. NVIDIA-derived SO-101 USD binaries and @OmniPBR.mdl@ shader references are NOT redistributed and must be acquired locally under NVIDIA's Omniverse / Isaac Sim Asset License.",
+  "redistribution_policy": "Git keeps code, configs, and compact (<1 MiB) assets only. The 21-file portable_dual_assets bundle (75.41 MiB total) comprises Apache-2.0 NVIDIA Isaac Sim 6.2 RobotStudio SO-101 Standard/SysID USDs (with OmniPBR prim/path references only — zero .mdl shader bytes) plus project-owned wrappers and cooked collision USD. It is excluded from Git for repo size and supplied via SO101_ASSET_ROOT (or opt-in --bootstrap-hf / prepare_portable_dual_assets.py) with exact SHA-256 verification. Proprietary NVIDIA runtime wheels (ovphysx, ovrtx, ovstage, physx-usd-schemas, warp-optix) are never redistributed.",
   "bundled_assets": [
     {
       "path": "assets/hex_prism.usda",
@@ -25,7 +25,7 @@
       "expected_bytes": 27855688,
       "expected_sha256": "0750e2d969d0515be9c4770a74b46ff95a10805572649f70eb4118cc8de101b9",
       "mdl_references": 24,
-      "license_note": "Derived from NVIDIA Isaac Sim 6.2 hosted S3 USD packs (Omniverse / Isaac Sim Asset License; not redistributable).",
+      "license_note": "Derived from Apache-2.0 NVIDIA Isaac Sim 6.2 RobotStudio SO-101 Standard/SysID USD inputs (contains OmniPBR prim references only; zero .mdl shader bytes redistributed). Excluded from Git for size (<1 MiB cap) and pending owner attribution sign-off before public pack upload.",
       "upstream_sources": [
         {
           "name": "Isaac Sim 6.2 Standard SO-101 USD",

@@ -9,12 +9,14 @@ This repository builds upon and interfaces with open-source and third-party robo
   - License: Apache License 2.0 (see `assets/camera_mount/LICENSE`)
   - SHA-256: `e17a626158951ac8cdf8d960962c1a3c8bf23b64635a02f88b62016fe895cef8`
 
-## Externally Acquired Assets (NOT Bundled / NOT Redistributed)
+## Externally Hosted Assets (Excluded From Git for Size / Pending Public Sign-Off)
 
-- **NVIDIA Isaac Sim 6.2 RobotStudio SO-101 USD & Multiphysics SysID Camera USD**
-  - Governed by NVIDIA Omniverse / Isaac Sim Asset License terms.
-  - Contain unresolved `@OmniPBR.mdl@` shader references resolved at runtime inside Omniverse / OVRTX.
-  - Users must accept upstream terms and acquire these assets locally; see [configs/asset_manifest.json](configs/asset_manifest.json) and `scripts/prepare_robot_assets.py`.
+- **NVIDIA Isaac Sim 6.2 RobotStudio SO-101 Standard & Multiphysics SysID Camera USD (`portable_dual_assets`, 21 deps, `75.41 MiB` total)**
+  - Listed as **Apache 2.0** in the [NVIDIA Isaac Sim 6.2 SO-101 catalog](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/assets/usd_assets_robots_manipulator.html#robotstudio).
+  - Contain `17` `OmniPBR` **material prim/path references** resolved at runtime — **zero `.mdl` shader bytes** are redistributed.
+  - Excluded from Git to stay under `< 1 MiB` per file. Verify locally or bootstrap via `scripts/prepare_portable_dual_assets.py --verify-bundle` / `--bootstrap-hf`; see [docs/ASSETS_AND_LICENSES.md](docs/ASSETS_AND_LICENSES.md) for full per-dependency provenance and [configs/asset_manifest.json](configs/asset_manifest.json).
+- **External `box` Task Source Bundle (`SO101_BOX_SOURCE`)**
+  - Derived from `AIRSEAI 5d69bbfb96677e5fd52b4fd60b5824c17de68ce6` (14 hash-pinned files kept outside Git). See [docs/HANDLED_BOX_SOURCE.md](docs/HANDLED_BOX_SOURCE.md).
 
 ## Software Dependencies (Installed Separately by User)
 

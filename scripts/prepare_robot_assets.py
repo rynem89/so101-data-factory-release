@@ -91,6 +91,22 @@ def main(argv: list[str] | None = None) -> int:
         help="Verify all 21 portable_dual_assets dependencies against the producer-pinned manifest SHA-256.",
     )
     parser.add_argument(
+        "--bootstrap-hf",
+        default=None,
+        help="Explicit opt-in Hugging Face repo_id to download into --out-dir and SHA-256 verify (never automatic).",
+    )
+    parser.add_argument(
+        "--revision",
+        default=None,
+        help="Optional pinned Git revision/SHA for --bootstrap-hf.",
+    )
+    parser.add_argument(
+        "--out-dir",
+        type=Path,
+        default=None,
+        help="Destination directory for --bootstrap-hf.",
+    )
+    parser.add_argument(
         "--expected-manifest-sha256",
         default="046c19d7bc02dd9cd42b9e7db681fbdfbe3a9a225906f8e2e817195e39176d69",
         help="Producer-pinned portable_manifest.json SHA-256 for --verify-bundle.",
@@ -142,15 +158,25 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, indent=2))
         return 0
 
-    if args.verify_bundle is not None:
+    if args.verify_bundle is not None or args.bootstrap_hf is not None:
         import sys
         scripts_dir = str(Path(__file__).resolve().parent)
         if scripts_dir not in sys.path:
             sys.path.insert(0, scripts_dir)
-        from prepare_portable_dual_assets import verify_portable_bundle
+        from prepare_portable_dual_assets import bootstrap_hf_bundle, verify_portable_bundle
 
         try:
-            rep = verify_portable_bundle(args.verify_bundle, expected_manifest_sha256=args.expected_manifest_sha256)
+            if args.bootstrap_hf is not None:
+                if args.out_dir is None:
+                    parser.error("--bootstrap-hf requires --out-dir <empty_or_new_dir>.")
+                rep = bootstrap_hf_bundle(
+                    args.bootstrap_hf,
+                    args.out_dir,
+                    revision=args.revision,
+                    expected_manifest_sha256=args.expected_manifest_sha256,
+                )
+            else:
+                rep = verify_portable_bundle(args.verify_bundle, expected_manifest_sha256=args.expected_manifest_sha256)
             print(json.dumps(rep, indent=2))
             return 0
         except (ValueError, OSError, RuntimeError) as exc:

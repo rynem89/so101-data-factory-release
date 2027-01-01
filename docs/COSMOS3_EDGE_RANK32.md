@@ -9,7 +9,7 @@
 
 ## 1. Upstream Base Model & Setup
 
-Requires the separate **LeRobot v0.7.1** training environment (`.venv-train`) — see [Quickstart](QUICKSTART.md#install-lerobot-v071-training-environment) for install steps.
+Requires the separate **LeRobot v0.7.1** training environment (`.venv-train`) — see [Quickstart](QUICKSTART.md#install-note-lerobot-v071--hugging-face-auth) for install steps.
 
 - **Base model:** [`lerobot/Cosmos3-Edge`](https://huggingface.co/lerobot/Cosmos3-Edge/tree/35d07f7f5ebedc020125dd06e87eee47109276ed) (`rev 35d07f7f5ebedc020125dd06e87eee47109276ed`)
 - **Tokenizer files:** [`nvidia/Cosmos3-Edge`](https://huggingface.co/nvidia/Cosmos3-Edge/tree/09e9b1216e26fbd0e7e3e8472b0b5e5953335c81) (`rev 09e9b1216e26fbd0e7e3e8472b0b5e5953335c81`, small tokenizer/processor files only)

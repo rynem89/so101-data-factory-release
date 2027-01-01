@@ -2,8 +2,8 @@
 
 The canonical output of the SO-101 Data Factory is a synchronized **LeRobot v3.0** dataset (`observation.images.{overview,left_wrist,right_wrist}`, 12D `observation.state` in radians, 12D absolute `action` in radians, causal 36D `observation.state_deployable_36d`, `meta/tasks.parquet`).
 
-- **Worked downstream examples bundled in this repository:** **ACT** (`scripts/train_act.py`) and **Diffusion** (`scripts/train_diffusion.py`), both evaluated on `locked40` simulation benchmarks.
-- **VLAs and WAMs (EXPERIMENTAL CPU CONTRACTS ONLY):** This repository provides pure-CPU, **copied non-mutating** (no symlinks/hardlinks) dataset converters, strict source/media/roundtrip verifiers, statistical/geometry auditors, and downstream LoRA notes for **Pi0.5**, **GR00T N1.7**, and **Cosmos3-Edge WAM**. **No third-party VLA/WAM runtime source, weights or checkpoints are bundled. The separately documented native Cosmos3 rank32 adapter now has CPU proof only; live native training and new-device inference are not established.**
+- **Worked downstream examples bundled in this repository:** **ACT** (`scripts/train_act.py`), **Diffusion** (`scripts/train_diffusion.py`), **SmolVLA** (`scripts/train_smolvla.py`), and **Cosmos3-Edge R32** (`scripts/train_cosmos*.py`), plus **X-VLA v5 12K PowerEMA** (`docs/recipes/xvla.md`).
+- **GR00T N1.7 and Pi0.5 (EXPERIMENTAL / UNSUPPORTED CPU DATA CONTRACTS):** This repository provides pure-CPU, **copied non-mutating** (no symlinks/hardlinks) dataset converters and auditors for **Pi0.5** and **GR00T N1.7** only — **no bundled trainers, no verified benchmarks, and no third-party VLA runtime source or weights.**
 
 All adapters are implemented in `src/bimanual_so101/factory/adapters.py` and exposed through `scripts/so101_factory.py export-adapter`.
 

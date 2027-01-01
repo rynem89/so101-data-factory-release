@@ -1,40 +1,36 @@
-# Documentation
+# Documentation Index
 
-Start with the [project README](../README.md) or [Quickstart](QUICKSTART.md). The top-level guides explain normal workflows. Validation history, experimental features and release limitations are kept separate.
+Start with the [project README](../README.md) or [Quickstart](QUICKSTART.md) (self-contained Linux & Windows 11 `handover` walkthroughs).
 
-## Build your environment and demonstrations
+## User Guides (4 Rigid Bimanual Tasks · 7-Step Flow · 5 Supported Models)
 
-- [Factory CLI](FACTORY_CLI.md) — one entry point for view, expert, generate, export, train, evaluate.
+- [Quickstart](QUICKSTART.md) — `view → expert → generate → export → train → evaluate → studio` end-to-end.
+- [Factory CLI](FACTORY_CLI.md) — unified `scripts/factory.py` reference.
+- [Tasks & Demo Workflow](TASKS_AND_DEMO_WORKFLOW.md) — `handover`, `stack`, `sorting`, and `box` media, layouts, modules, and prompts.
+- [GUI Preview](GUI_PREVIEW.md) — static scene inspection and recorded 3-camera playback.
+- [Environment & 480×480 Cameras](ENVIRONMENT.md) & [SO-101 Calibration](SO101_HARDWARE_AND_SIM_CALIBRATION.md) — physics, camera frames, joint ordering, and units.
+- [Data & Clean100 Schema](DATA_AND_CLEAN100.md) & [Quality Report](FACTORY_QUALITY_REPORT.md) — LeRobot v3 streams, causal 12D/36D contract, hashes, and RGB checks.
+- [Expert & ScheduleGen](EXPERT_AND_SCHEDULEGEN.md) & [Build Your Own](BUILD_YOUR_OWN.md) — planning, certification, rendering, and custom tasks.
+- [Corrective Demonstrations](CORRECTIVE_DEMONSTRATIONS.md) — optional handover-only recovery demos (`Corrective80`).
+- [Handled Box Source](HANDLED_BOX_SOURCE.md) — external `SO101_BOX_SOURCE` bundle setup for the `box` task.
+- [Supported Color Relay](SUPPORTED_COLOR_RELAY.md) — `sorting` task supported-table Green relay semantics.
+- [Training Recipes Hub](TRAINING_RECIPES.md) — **5 supported models**: [Cosmos3-Edge R32](recipes/cosmos3_edge.md) · [Diffusion H32](recipes/diffusion.md) · [SmolVLA](recipes/smolvla.md) · [X-VLA v5 12K PowerEMA](recipes/xvla.md) · [ACT Adaptive v2](recipes/act.md).
+- [Evaluation & Results](EVALUATION_AND_RESULTS.md) — `Strict1050` / `RW1650+retreat` definitions, guards, latency/smoothness telemetry, and custom evaluator wiring.
+- [Eval Studio v3.1](EVAL_STUDIO.md) — zero-Node.js, read-only dashboard (`factory.py studio`) with 14 `locked40` records.
+- [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md) — binary/decimal memory audit, GPU tier placement, and CPU profile tools.
+- [Windows 11 Laptop Qualification Guide](WINDOWS11_LAPTOP_QUALIFICATION.md) — native PowerShell setup (`laptop_8gb`, `HOLD — awaiting post-P0 laptop retest`).
+- [Assets & Licenses](ASSETS_AND_LICENSES.md), [Upstream License Texts](licenses/), and [Third-Party Notices](../THIRD_PARTY_NOTICES.md).
+- [Reproducibility](REPRODUCIBILITY.md), [Review Status](../REVIEW_STATUS.md), [Publication Checklist](../PUBLICATION_CHECKLIST.md), [Contributing](../CONTRIBUTING.md).
 
-- [Quickstart](QUICKSTART.md) — CPU installation and first plan, native N1 certification and rendering, export, train and evaluate.
-- [Build your own](BUILD_YOUR_OWN.md) — local native dependencies, licensed robot asset preparation, custom environment and expert.
-- [Graphical preview](GUI_PREVIEW.md) — verified static native handover inspector, source-bound real moving window, and synchronized recorded-camera playback.
-- [Centered-forward loaded-box source workflow](HANDLED_BOX_SOURCE.md): static inspection, guarded exact expert and one source-specific standard export.
-- [Task workflow](TASKS_AND_DEMO_WORKFLOW.md) — task choice, configurable scenes, experts, demonstration generation and output inspection.
-- [Environment](ENVIRONMENT.md) and [SO-101 calibration](SO101_HARDWARE_AND_SIM_CALIBRATION.md) — physics, camera frames, robot geometry, joint ordering and units.
-- [Factory architecture](DATA_FACTORY.md) and [expert/ScheduleGen guide](EXPERT_AND_SCHEDULEGEN.md) — planning, certification and rendering.
-- [Corrective demonstrations](CORRECTIVE_DEMONSTRATIONS.md) and [corrective trajectories and recovery](CORRECTIVE_TRAJECTORIES_AND_RECOVERY.md) — separate corrective cohorts and their boundaries.
-- [Data format and clean100](DATA_AND_CLEAN100.md) and [quality report](FACTORY_QUALITY_REPORT.md) — synchronized LeRobot streams, hashes and data quality.
+## Internal Engineering Archives & Experimental Contracts
 
-## Compute, train and evaluate
+*(Historical runbooks, internal profiling tools, and unsupported exploratory converters — not required for normal use.)*
 
-- [Hardware and performance tuning](HARDWARE_AND_PERFORMANCE.md) — picking local and cloud hardware, scaling and memory.
-- [CPU profiling and experiment ledger](CPU_PROFILING_AND_LEDGER.md); [adaptive hardware ceilings](ADAPTIVE_HARDWARE_CEILINGS.md) — measured fit, resource planning and limits.
-- [Training recipes: ACT, Diffusion, Cosmos3-Edge, SmolVLA, X-VLA](TRAINING_RECIPES.md) — 5-model hub linking to dedicated recipe pages ([ACT](recipes/act.md), [Diffusion](recipes/diffusion.md), [Cosmos3-Edge](recipes/cosmos3_edge.md), [SmolVLA](recipes/smolvla.md), [X-VLA](recipes/xvla.md)).
-- [Eval Studio v3.1](EVAL_STUDIO.md) — zero-Node.js, wide read-only web dashboard (`factory.py studio`) with 40-seed chips, recipe cards, video inspection & HTML export.
-- [Windows 11 Laptop Qualification Guide](WINDOWS11_LAPTOP_QUALIFICATION.md) — native PowerShell setup (RTX 4070 8 GB, `laptop_8gb` profile, pending physical test).
-- [Training and inference](TRAINING_AND_INFERENCE.md); [cloud training](CLOUD_TRAINING.md); [Colab walkthrough](CLOUD_TRAINING_WALKTHROUGH.md) — native ACT/Diffusion, datasets and bounded cloud training.
-- [Cosmos3-Edge rank32](COSMOS3_EDGE_RANK32.md) and [portable evaluation](COSMOS3_PORTABLE_EVALUATION.md) — CPU-prepared training recipe, actual native no-motion evaluation gate, and remaining closed-loop limitations.
-- [VLA/WAM adapters](VLA_WAM_ADAPTERS.md) — export contracts, not full native trainers for all listed models.
-- [Evaluation and results](EVALUATION_AND_RESULTS.md) — guard predicates, strict and relaxed metrics, benchmark tables and policy comparison.
-- [DAgger update procedure](DAGGER_UPDATE_PROCEDURE.md) — future policy-collected corrective dataset protocol; still pending.
+- [VLA/WAM Adapters](VLA_WAM_ADAPTERS.md) — experimental CPU-only dataset contracts for **GR00T N1.7** and **π0.5** (unsupported; no bundled trainer).
+- [Cosmos3-Edge Extended Notes](COSMOS3_EDGE_RANK32.md) & [Portable Evaluation](COSMOS3_PORTABLE_EVALUATION.md).
+- [Cloud Training](CLOUD_TRAINING.md) & [Colab Walkthrough](CLOUD_TRAINING_WALKTHROUGH.md).
+- [DAgger Update Procedure](DAGGER_UPDATE_PROCEDURE.md) — future policy-collected corrective protocol (pending).
+- [CPU Profiling & Ledger](CPU_PROFILING_AND_LEDGER.md), [Adaptive Hardware Ceilings](ADAPTIVE_HARDWARE_CEILINGS.md), [Data Factory Internals](DATA_FACTORY.md), [Training & Inference](TRAINING_AND_INFERENCE.md), [Corrective Recovery Details](CORRECTIVE_TRAJECTORIES_AND_RECOVERY.md).
+- Archived qualification notes: [Hard Bimanual Tasks](HARD_BIMANUAL_TASKS_AND_QUALIFICATION.md), [Hard3 Source Proof](HARD3_SOURCE_PROOF.md), [Hard3 Measured-Grasp Opt-In](HARD3_MEASURED_GRASP_OPTIN.md), [Generator & Render Comparison](GENERATOR_AND_RENDER_COMPARISON.md), [Legacy N1 Runbooks](GPU_RUNBOOKS_N1.md), [RTX 5090 Qualification Runbook](RTX5090_QUALIFICATION_RUNBOOK.md).
 
-## Reference, experiments and release scope
-
-- [Frozen reproducibility record](REPRODUCIBILITY.md) — current data, camera configuration, checkpoint hashes, exact measured outcomes and provenance.
-- [Generator and render comparison](GENERATOR_AND_RENDER_COMPARISON.md); [bounded GPU runbooks](GPU_RUNBOOKS_N1.md); [RTX 5090 runbook](RTX5090_QUALIFICATION_RUNBOOK.md).
-- [Hard bimanual tasks](HARD_BIMANUAL_TASKS_AND_QUALIFICATION.md); [hard3 source proof](HARD3_SOURCE_PROOF.md); [hard3 measured-grasp opt-in](HARD3_MEASURED_GRASP_OPTIN.md) — experimental qualification.
-- [Asset licenses](ASSETS_AND_LICENSES.md), [upstream license texts](licenses/) and [third-party notices](../THIRD_PARTY_NOTICES.md).
-- [Current review status](../REVIEW_STATUS.md), [publication checklist](../PUBLICATION_CHECKLIST.md), [contributing](../CONTRIBUTING.md).
-
-No physical robot benchmark or public redistribution approval is implied.
+*Simulation only — no physical robot benchmark or public redistribution approval is implied.*

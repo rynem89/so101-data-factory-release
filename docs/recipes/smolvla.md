@@ -7,12 +7,26 @@
 **SmolVLA** (`lerobot/smolvla_base`, SmolVLM2-500M backbone + `~100M` trainable Flow-Matching Action Expert) delivers the **best real-time VLA balance** on `handover` (`Clean100`, `locked40`, simulation only): **`26/40` `RW1650+retreat` (`25/40` `Strict1050`)** at **`89.89 ms` mean / `89.10 ms` p50** (`0.22×` of the `400 ms` `H=8` budget), **`5.98 GiB` PyTorch training VRAM**, `906 MiB` server VRAM, and **`14,490 MiB` eval VRAM w/ `N=16` sim**.
 
 - **Base model:** [`lerobot/smolvla_base`](https://huggingface.co/lerobot/smolvla_base)
-- **Private Hugging Face model:** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)
+- **Hosted on Hugging Face (not tracked in Git; private during review):** [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)
+- **Download & inspect (note: standalone LeRobot evaluator; built-in `factory.py evaluate` currently covers ACT/Diffusion/Cosmos):**
+  ```bash
+  hf download rynem8/so101-newton-smolvla-clean100-ema --local-dir checkpoints/smolvla_32k_ema
+  python scripts/factory.py studio --host 127.0.0.1 --port 8420
+  ```
 - **Dataset:** [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
 - **Training environment:** [LeRobot v0.7.1 setup](../TRAINING_RECIPES.md#lerobot-v071-training-environment-setup) (`lerobot==0.7.1`, separate `.venv-train`)
 - **Verified result JSON:** [`results/smolvla_clean100_verified.json`](../../results/smolvla_clean100_verified.json)
 
-## Exact Copy-Paste Training Command (`lerobot-train`)
+## Guarded Wrapper (`factory.py train --model smolvla`) & Direct `lerobot-train`
+
+```bash
+# Guarded wrapper (supports --profile laptop_8gb --max-updates 50 --video-backend pyav)
+python scripts/factory.py train --task handover --model smolvla \
+  --lerobot-python "$TRAIN_PY" --dataset "$DATA" --repo-id local/so101_clean100 \
+  --video-backend torchcodec --out outputs/smolvla_run --check
+```
+
+Direct `lerobot-train` command matching the `48K` sweep (`32K` EMA was best at `26/40` RW):
 
 ```bash
 lerobot-train \
@@ -65,6 +79,8 @@ lerobot-train \
 > **What Breaks If Changed:** Omitting `--rename_map` mismatches the pretrained `camera1/2/3` keys. Swapping camera order breaks wrist/overview grounding. Training past `32K` on `Clean100` slightly overfits (torque guards rose `8 → 13`, RW dropped `26/40 → 23/40` at `48K`).
 
 ## Verified `locked40` Progression (SIM Only)
+
+**Metric Definitions (SIM Only):** **`RW1650+retreat`** = full task + 3 s home dwell within **`82.5 s`** (`1,650` ticks), logging slip without instant kill (all hard safety guards unchanged). **`Strict1050`** = same full task + 3 s home dwell within **`52.5 s`** (`1,050` ticks), failing on in-jaw slip `>5 mm` or `>10°`.
 
 | Checkpoint | Exposure | `RW1650+retreat` | `Strict1050` | `Strict900` | Nom / Rnd (RW) | Policy Latency (`mean / p50`) | Eval Peak VRAM (w/ Sim) |
 |---|---:|---:|---:|---:|---:|---:|---:|

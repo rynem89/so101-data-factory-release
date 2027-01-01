@@ -1,59 +1,92 @@
-# Asset Inventory, Provenance & Licensing
+# Asset Inventory, Per-Dependency Provenance & Licensing
 
-## Redistribution Summary
+> [← Back to README](../README.md) · [Third-Party Notices](../THIRD_PARTY_NOTICES.md) · [Environment](ENVIRONMENT.md) · [Quickstart](QUICKSTART.md)
 
-The [NVIDIA Isaac Sim 6.2 SO-101 catalog](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/assets/usd_assets_robots_manipulator.html#robotstudio) identifies the RobotStudio standard and Multiphysics entries as Apache 2.0. Raw derived USD/MDL remain excluded. The [NVIDIA enterprise software agreement](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-software-license-agreement/) §8.9 restricts public benchmark publication; the [approved container benchmarking list](https://docs.nvidia.com/nvidia-containers-benchmarking.pdf) does not establish permission for the OVRTX/OVPhysX stack. Native runtime performance telemetry stays private, pending explicit applicable clearance. Own model training recipes and task-success aggregates are distinct.
+## Executive Summary
 
-| Asset / Artifact | Bundled in Git? | Bytes | SHA-256 (prefix) | License / Risk |
-|---|:---:|---:|---|---|
-| `assets/hex_prism.usda` | **YES** | 1,781 | `3487c8d3bd083116...` | Procedural `UsdPreviewSurface` Distractor_3 mesh; **0** external/MDL refs. Safe to redistribute. |
-| `assets/camera_mount/SO-ARM101_camera_wrist_mount.stl` | **YES** | 173,884 | `e17a626158951ac8...` | **Apache-2.0** (`TheRobotStudio/SO-ARM100`, license included in `assets/camera_mount/LICENSE`). Reference mesh only; not instantiated in physics. |
-| `source_physx_native_hulls_GEOMETRY_ONLY.usd` (active robot USD, 197 cooked PhysX hulls/arm) | **NO** | 27,855,688 | `0750e2d969d0515b...` | **EXCLUDED (HIGH RISK).** Derived from NVIDIA Isaac Sim 6.2 S3 USD packs; contains **24** `@OmniPBR.mdl@` refs. Governed by NVIDIA Omniverse / Isaac Sim Asset License. |
-| Other derived robot `.usd` variants (`so101_camera_newton_ready.usd`, `APPROX_ONLY`, `MEASURED_MATERIALS*`) | **NO** | ~27.8 MB each | — | **EXCLUDED (HIGH RISK).** Derived from NVIDIA Isaac Sim 6.2 S3 USD packs; 24–38 `@OmniPBR.mdl@` refs each. |
-| Raw `clean100` dataset (300 MP4s + Parquet) | **NO** | — | 306-file manifest | **EXCLUDED.** Regeneration recipe via two-stage factory from `manifests/clean100_manifest.json` + SHA-256 manifest. |
-| Model checkpoints (`*.safetensors`, `*.pt`, `*.pth`) | **NO** | — | receipt SHAs | **EXCLUDED.** Train using `scripts/train_diffusion.py` / `scripts/train_act.py`; exact historical checkpoint bytes are not bundled. |
-| Proprietary NVIDIA Python wheels (`ovphysx`, `ovrtx`, `ovstage`, `physx-usd-schemas`, `warp-optix`) | **NO** | — | pinned in `configs/requirements-sim.txt` | Installed directly by the user under NVIDIA's respective license terms. |
+**Important distinction — USD references vs. redistributed shaders vs. proprietary runtimes:**
+1. **NVIDIA Isaac Sim 6.2 RobotStudio SO-101 & SysID USD inputs** are identified in the [Isaac Sim 6.2 SO-101 catalog](https://docs.isaacsim.omniverse.nvidia.com/6.2.0/assets/usd_assets_robots_manipulator.html#robotstudio) as **Apache 2.0**.
+2. The `OmniPBR` strings inside those USD/USDA files (`17` occurrences total across `3` files) are **material prim/path references** resolved at runtime — **zero `.mdl` shader bytes** are redistributed or inside `portable_dual_assets`.
+3. The **21-file `portable_dual_assets` bundle (`75.41 MiB` / `79.07 MB` decimal)** is excluded from Git to honor our `< 1 MiB` repository file-size cap — **not** because all 21 files are proprietary. Users can verify or bootstrap it cleanly via `scripts/prepare_portable_dual_assets.py --verify-bundle` / `--bootstrap-hf` with producer-pinned SHA-256 verification.
+4. **Genuinely proprietary components (never redistributed):** NVIDIA runtime Python wheels (`ovphysx`, `ovrtx`, `ovstage`, `physx-usd-schemas`, `warp-optix`), installed directly by users under NVIDIA license terms.
 
-## Upstream Provenance of the External Robot USD
-The external production robot USD (`assets/local/source_physx_native_hulls_GEOMETRY_ONLY.usd`) derives from:
-1. **NVIDIA Isaac Sim 6.2 Standard SO-101 USD:**
-   `https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/RobotStudio/so101_new_calib/so101_new_calib.usd`
-2. **NVIDIA Isaac Sim 6.2 Multiphysics SysID Camera SO-101 USD:**
-   `https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots_Multiphysics/RobotStudio/so101_new_calib_SysID/so101_new_calib.usda`
+## Bundled in Git (`assets/`)
 
-## 3-Stage Robot USD Derivation Chain (NOT Fully Self-Contained)
+| Asset | Bytes | SHA-256 (prefix) | License / Origin |
+|---|---:|---|---|
+| `assets/hex_prism.usda` | 1,781 | `3487c8d3bd083116...` | Procedural `UsdPreviewSurface` Distractor_3 mesh (0 OmniPBR refs). Original project asset (**Apache 2.0**). |
+| `assets/camera_mount/SO-ARM101_camera_wrist_mount.stl` | 173,884 | `e17a626158951ac8...` | **Apache 2.0** (`TheRobotStudio/SO-ARM100`, license included in `assets/camera_mount/LICENSE`). Visual reference only. |
+| `assets/media/**` (PNG, GIF, SVG) | compact (`< 1 MiB` each) | tracked in Git | Project-rendered simulation media and original architecture diagrams. |
 
-This repository provides CPU-only OpenUSD derivation code in `src/bimanual_so101/sim/robot_usd_builder.py` (exposed via `scripts/prepare_robot_assets.py`), **NOT** the proprietary NVIDIA USD inputs or legacy Kit runtime:
+## Per-Dependency Provenance — All 21 `portable_dual_assets` Files + Cooked USD (`75.41 MiB` Total)
 
-1. **Stage A — Camera Composition (CPU, implemented here):**
-   `scripts/prepare_robot_assets.py --compose-camera --standard-usd <std.usd> --sysid-usd <sysid.usda> --output assets/local/robotstudio_camera.usda`
-   Merges standard physics with the SysID wrist camera housing and pinhole leaf (`gripper/wowrobo_2MP_camera/pinhole`), asserting exact prim-level `physics_signature` invariance.
-2. **Stage B — Native PhysX Hull Cooking Readback (EXTERNAL prerequisite):**
-   Capturing the 197 native cooked convex hulls requires legacy **Isaac Sim 6.2 Kit** (`omni.physx.get_physx_cooking_interface().request_convex_collision_representation(..., run_asynchronously=False)`). Kit-less Isaac Lab 3.1 `ovphysx` does **not** expose this API, so users must either run that readback externally or supply an already-qualified `source_physx_native_hulls_GEOMETRY_ONLY.usd`.
-   Portable Stage B helper: `scripts/readback_physx_hulls_kit.py` inside an already initialized, paused Isaac Sim 6.2 Kit scene, using the exact native callback and mesh-local checks. Historical 17-collider geometry basis was replay-validated on CPU; portable Kit execution itself remains untested. See [BUILD_YOUR_OWN.md](BUILD_YOUR_OWN.md).
-3. **Stage C — Hull Validation & Bake (CPU, implemented here):**
-   `scripts/prepare_robot_assets.py --bake-hulls --base-usd assets/local/robotstudio_camera.usda --hulls-manifest <manifest.json> --output assets/local/source_physx_native_hulls_GEOMETRY_ONLY.usd`
-   Validates closed 2-manifold edges, outward polygon normals, and per-collider SHA-256 digests, bakes `physics:approximation="convexHull"`, and writes `<output>.audit.json` exclusively.
-4. **Stage D — Portable Bundle Assembly (CPU, implemented here):**
-   `scripts/prepare_portable_dual_assets.py --licensed-source-root <licensed_source_root> --physical-usd assets/local/source_physx_native_hulls_GEOMETRY_ONLY.usd --out-dir <portable_dual_assets_dir> --prepare`
-   (Omit `--prepare` for a no-write preview.) Normalizes relative USD paths and emits `camera_equipped/portable_manifest.json` with SHA-256 digests so `SO101_ASSET_ROOT` can be copied cleanly across Ubuntu and Windows 11 machines without bundling proprietary NVIDIA assets in Git. Verify all 21 bundle dependencies against the producer-pinned manifest digest with:
-   `scripts/prepare_portable_dual_assets.py --verify-bundle <portable_dual_assets_dir>` (or `scripts/prepare_robot_assets.py --verify-bundle <portable_dual_assets_dir>`).
+Producer-pinned `camera_equipped/portable_manifest.json` SHA-256: **`046c19d7bc02dd9cd42b9e7db681fbdfbe3a9a225906f8e2e817195e39176d69`**
 
-Expected files inside `SO101_ASSET_ROOT`:
-- `source_physx_native_hulls_GEOMETRY_ONLY.usd` (`27,855,688` bytes, SHA-256 `0750e2d969d0515be9c4770a74b46ff95a10805572649f70eb4118cc8de101b9`)
-- `camera_equipped/robotstudio_camera.usda`
-- `camera_equipped/portable_manifest.json`
+| Group / Path (relative to `SO101_ASSET_ROOT`) | Files | Bytes | OmniPBR *Prim Refs* | `.mdl` Bytes | Origin & License |
+|---|---:|---:|---:|---:|---|
+| **`standard/so101_new_calib.usd`** | 1 | 1,464 | 0 | 0 | NVIDIA Isaac Sim 6.2 RobotStudio SO-101 (**Apache 2.0**) |
+| **`standard/configuration/so101_new_calib_base.usd`** | 1 | 23,239,477 | 1 | 0 | NVIDIA Isaac Sim 6.2 RobotStudio SO-101 (**Apache 2.0**) |
+| **`standard/configuration/so101_new_calib_physics.usd`** | 1 | 5,259 | 0 | 0 | NVIDIA Isaac Sim 6.2 RobotStudio SO-101 (**Apache 2.0**) |
+| **`standard/configuration/so101_new_calib_robot.usd`** | 1 | 1,611 | 0 | 0 | NVIDIA Isaac Sim 6.2 RobotStudio SO-101 (**Apache 2.0**) |
+| **`sysid_camera/so101_new_calib.usda`** | 1 | 8,787 | 0 | 0 | NVIDIA Isaac Sim 6.2 Multiphysics SysID SO-101 (**Apache 2.0**) |
+| **`sysid_camera/payloads/{base,robot,instances,materials,geometries}.*`** | 5 | 23,352,465 | 6 (`materials.usda`) | 0 | NVIDIA Isaac Sim 6.2 Multiphysics SysID SO-101 (**Apache 2.0**) |
+| **`sysid_camera/payloads/{Physics/physics,Physics/physx,Robot/robot,Sensor/sensors}.usda`** | 4 | 18,710 | 0 | 0 | NVIDIA Isaac Sim 6.2 Multiphysics SysID SO-101 (**Apache 2.0**) |
+| **`sysid_camera/payloads/so101-camera_mount/**`** (`SO-101_camera_mount.usda` + `payloads/{base,geometries,instances,materials}.*`) | 5 | 4,569,463 | 10 (`materials.usda`) | 0 | NVIDIA Isaac Sim 6.2 Multiphysics SysID SO-101 (**Apache 2.0**) |
+| **`camera_equipped/robotstudio_camera.usda`** | 1 | 5,436 | 0 | 0 | **Project-owned** relative-path wrapper (**Apache 2.0**) |
+| **`camera_equipped/robotstudio_camera_source.usda`** | 1 | 273 | 0 | 0 | **Project-owned** relative-path wrapper (**Apache 2.0**) |
+| **`camera_equipped/portable_manifest.json`** | *(meta)* | 3,006 | 0 | 0 | **Project-owned** SHA-256 contract manifest (**Apache 2.0**) |
+| **`source_physx_native_hulls_GEOMETRY_ONLY.usd`** | *(phys)* | 27,855,688 | 0 *(24 refs cited in legacy manifest only)* | 0 | **Project-derived** dual-arm cooked hull USD (197 PhysX convex hulls/arm; SHA-256 `0750e2d969d0515be9c4770a74b46ff95a10805572649f70eb4118cc8de101b9`). Excluded from Git for `< 1 MiB` size cap. |
 
-Verify your local qualified USD with:
+*Total across all 21 analytical dependencies + cooked physical USD + manifest + receipt (`7,608` bytes): `79,068,887` bytes (`75.41 MiB` binary / `79.07 MB` decimal).*
+
+## Upstream Sources & Zero-Legacy-Kit Bootstrap
+
+Upstream NVIDIA Isaac Sim 6.2 RobotStudio sources (Apache 2.0 catalog entries):
+1. `https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots/RobotStudio/so101_new_calib/so101_new_calib.usd`
+2. `https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/Robots_Multiphysics/RobotStudio/so101_new_calib_SysID/so101_new_calib.usda`
+
+### Option A — Verify an Existing Local Bundle (Recommended, Zero Legacy Kit Needed)
 ```bash
-python3 scripts/prepare_robot_assets.py --verify-only
+python3 scripts/prepare_portable_dual_assets.py --verify-bundle "$SO101_ASSET_ROOT"
+# Equivalent alias:
+python3 scripts/prepare_robot_assets.py --verify-bundle "$SO101_ASSET_ROOT"
 ```
 
-## Reproduction boundaries
-The code, recipe, seed lists and hash manifests support local verification and regeneration, not a claim that independent renderer contexts generate bitwise-identical RGB or that regenerating the data will reproduce the historical dataset/checkpoint hashes. The exact historical SHA-pinned dataset/checkpoint evidence and qualified licensed robot USD must be supplied locally for official exact selection/evaluation. The staged portable selection manifest contains relative receipt paths only; actual original receipts and weights stay external.
+### Option B — Opt-In Verified Asset Pack Bootstrap (When Owner Asset Pack Is Provided)
+No automatic download ever occurs. When a user supplies an authorized Hugging Face asset pack repo ID (for example, a private owner mirror before public release), `--bootstrap-hf` downloads into a fresh directory and immediately verifies all 21 dependencies against the producer-pinned digest (`046c19d7...`):
+```bash
+python3 scripts/prepare_portable_dual_assets.py \
+  --bootstrap-hf <owner/so101-portable-dual-assets> \
+  --out-dir "$SO101_ASSET_ROOT"
+```
 
-## Missing Permission / Pre-Publication Notice
-- **Root Repository License:** The owner selected [Apache 2.0](../LICENSE) for original code, documentation and configuration files. Separate asset-specific rights, notices, dataset/model rights and public-release approval are not granted by this selection. Cross-reference [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md), [PUBLICATION_CHECKLIST.md](../PUBLICATION_CHECKLIST.md), [assets/camera_mount/LICENSE](../assets/camera_mount/LICENSE), and [configs/asset_manifest.json](../configs/asset_manifest.json).
-- **NVIDIA Generated Simulation Output Rights (HOLD Pending Owner Review):** NVIDIA's Isaac Sim FAQ ([licensing & commercial use](https://docs.isaacsim.omniverse.nvidia.com/6.0.0/common/license-faq.html#licensing-and-commercial-use)) states that distributing simulation outputs alone does not require an NVIDIA AI Enterprise license; however, separate [Isaac Sim Asset License](https://docs.isaacsim.omniverse.nvidia.com/latest/common/license-isaac-sim-asset.html) and asset-specific terms still govern the exact 6.2 RobotStudio SO-101, SysID camera inputs, and other rendered scene components. Confirm those exact terms, retain required notices, and select the dataset license before public release. No vendor USD or MDL shader bytes are bundled or included in staged dataset packages.
-- **NVIDIA USD Assets & MDL Shaders:** No public redistribution permission has been granted for NVIDIA Isaac Sim USD binaries or `OmniPBR.mdl` shaders. Keep `*.usd`/`*.usda`/`*.usdc` ignored in `.gitignore` (with only `!assets/hex_prism.usda` negated).
-- **Pretrained Backbone Weights & Fine-Tuned EMA Rights (HOLD Pending Owner Review):** ACT and Diffusion use cached `ResNet18_Weights.IMAGENET1K_V1` (`resnet18-f37072fd.pth`, SHA-256 `f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec`), fetched directly by users from PyTorch Hub under upstream terms (never bundled). [TorchVision ResNet-18](https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.resnet18.html) and [TorchVision pre-trained model terms](https://github.com/pytorch/vision#pre-trained-model-license) distinguish pretrained-weight terms from the library BSD-3-Clause license, and [ImageNet](https://www.image-net.org/download) publishes separate access terms for the training images. Those sources do **not** independently establish redistribution rights for fine-tuned derived EMA binaries — obtain owner clearance before choosing a model license or uploading weights.
+### Option C — Rebuild Locally From Raw Upstream Inputs (Stages A–D)
+1. **Stage A (CPU, included):** `scripts/prepare_robot_assets.py --compose-camera --standard-usd <std.usd> --sysid-usd <sysid.usda> --output assets/local/robotstudio_camera.usda`
+2. **Stage B (External legacy Isaac Sim 6.2 Kit prerequisite):** Only needed if you do **not** have the pre-cooked `source_physx_native_hulls_GEOMETRY_ONLY.usd`. Run `scripts/readback_physx_hulls_kit.py` inside legacy Isaac Sim 6.2 Kit to capture 197 native cooked hulls.
+3. **Stage C (CPU, included):** `scripts/prepare_robot_assets.py --bake-hulls --base-usd assets/local/robotstudio_camera.usda --hulls-manifest <manifest.json> --output assets/local/source_physx_native_hulls_GEOMETRY_ONLY.usd`
+4. **Stage D (CPU, included):**
+   `scripts/prepare_portable_dual_assets.py --licensed-source-root <licensed_source_root> --physical-usd assets/local/source_physx_native_hulls_GEOMETRY_ONLY.usd --out-dir <portable_dual_assets_dir> --prepare`
+   (Omit `--prepare` for a no-write preview.)
+
+## External `box` Task Source Bundle (`SO101_BOX_SOURCE`)
+
+The `box` task (`handled_loaded_box_source_v1`) adapts the open handled-box transfer reference (`AIRSEAI 5d69bbfb96677e5fd52b4fd60b5824c17de68ce6`). Its external bundle (`Box.usda`, `Nut.usda`, `Shelf.usda`, `asset_manifest.json`, `reset.json`, `plan.npz`, and prior verification receipts — **14 hash-pinned files**, zero bytes committed in Git) must be staged locally via `scripts/prepare_handled_box_source.py` and supplied via `--box-source` or `SO101_BOX_SOURCE` (see [Handled Box Source](HANDLED_BOX_SOURCE.md)). The other three tasks (`handover`, `stack`, `sorting`) require **only** `SO101_ASSET_ROOT` (using procedural geometry + bundled `assets/hex_prism.usda`).
+
+## Hosted on Hugging Face (Not Tracked in Git — Available to Authorized Reviewers)
+
+Datasets and trained checkpoints are **not missing** — they are hosted on **Hugging Face** (currently private during review) to keep Git small:
+- `Clean100` dataset: [`rynem8/so101-newton-clean100-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-clean100-causal12)
+- `Corrective80` dataset: [`rynem8/so101-newton-corrective80-causal12`](https://huggingface.co/datasets/rynem8/so101-newton-corrective80-causal12)
+- `Cosmos3-Edge R32 EMA`: [`rynem8/so101-newton-cosmos3-edge-clean100-r32-ema`](https://huggingface.co/rynem8/so101-newton-cosmos3-edge-clean100-r32-ema)
+- `Diffusion H32 EMA`: [`rynem8/so101-newton-diffusion-clean100-ema`](https://huggingface.co/rynem8/so101-newton-diffusion-clean100-ema)
+- `SmolVLA 32K EMA`: [`rynem8/so101-newton-smolvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-smolvla-clean100-ema)
+- `X-VLA v5 12K PowerEMA`: [`rynem8/so101-newton-xvla-clean100-ema`](https://huggingface.co/rynem8/so101-newton-xvla-clean100-ema)
+- `ACT Adaptive v2 EMA`: [`rynem8/so101-newton-act-clean100-ema`](https://huggingface.co/rynem8/so101-newton-act-clean100-ema)
+
+## Explicit Owner Rights Decisions Before Public Flip
+
+1. **Original code, configs & docs:** [Apache 2.0](../LICENSE) (already selected; does **not** grant third-party weight or shader rights).
+2. **Pretrained `ResNet18_Weights.IMAGENET1K_V1` & derived ACT/Diffusion EMA weights:** TorchVision *code* is **BSD-3-Clause**, while the pretrained `resnet18-f37072fd.pth` weights derive from **ImageNet-1K** ([TorchVision pre-trained terms](https://github.com/pytorch/vision#pre-trained-model-license), [ImageNet download terms](https://www.image-net.org/download)). Owner must confirm dataset/weight redistribution license before making ACT/Diffusion model repos public.
+3. **NVIDIA Isaac Sim generated simulation outputs & §8.9 runtime benchmarking:** Review [Isaac Sim FAQ](https://docs.isaacsim.omniverse.nvidia.com/6.0.0/common/license-faq.html#licensing-and-commercial-use), [Isaac Sim Asset License](https://docs.isaacsim.omniverse.nvidia.com/latest/common/license-isaac-sim-asset.html), and [NVIDIA enterprise SLA §8.9](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-software-license-agreement/) before public launch. (Native simulator FPS/throughput benchmarks remain excluded from this repository.)
+4. **AIRSEAI-derived `box` source bundle (`SO101_BOX_SOURCE`):** Confirm upstream terms before hosting any `box` source bundle publicly.
+5. **External `portable_dual_assets` pack hosting:** Confirm whether to distribute the `75.41 MiB` Apache-2.0-derived bundle via an owner-hosted public Hugging Face pack with full RobotStudio/NVIDIA attribution notices once public release is approved.

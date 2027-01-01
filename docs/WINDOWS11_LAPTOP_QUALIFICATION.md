@@ -95,7 +95,7 @@ Remove-Item Env:CUDA_VISIBLE_DEVICES -ErrorAction SilentlyContinue
 
 ## 3. Supply Local Licensed Dual SO-101 Assets
 
-External NVIDIA-derived USD assets are **not** bundled in Git (see [Assets & Licenses](ASSETS_AND_LICENSES.md#3-stage-robot-usd-derivation-chain-not-fully-self-contained)). For the laptop retest, copy your existing local `portable_dual_assets` bundle to a local folder (e.g., `C:\robotics\portable_dual_assets`) containing:
+The `portable_dual_assets` bundle (`75.41 MiB`, 21 deps) is excluded from Git for the `< 1 MiB`/file cap — its 19 RobotStudio Standard/SysID USD inputs are **Apache 2.0** with `17` `OmniPBR` prim references and zero `.mdl` shader bytes (see [Assets & Licenses](ASSETS_AND_LICENSES.md)). For the laptop retest, copy your existing local `portable_dual_assets` bundle to a local folder (e.g., `C:\robotics\portable_dual_assets`) containing:
 - `source_physx_native_hulls_GEOMETRY_ONLY.usd` (`27,855,688` bytes, SHA-256 `0750e2d969d0515be9c4770a74b46ff95a10805572649f70eb4118cc8de101b9`)
 - `camera_equipped\robotstudio_camera.usda` (`SHA-256 7b87484c1fb307fc19beffbd3b8e61cb997c6fba12e6bac99d36b01fdeff386b`)
 - `camera_equipped\portable_manifest.json` (`SHA-256 046c19d7bc02dd9cd42b9e7db681fbdfbe3a9a225906f8e2e817195e39176d69`, `21/21` internal hashes verified on Ubuntu)
@@ -152,7 +152,7 @@ Use the guarded `factory.py train --profile laptop_8gb` wrapper with `--max-upda
     --dataset outputs\win_handover_5\dataset\lerobot_v3_dataset --repo-id local/so101_clean100 `
     --out outputs\win_smolvla_probe --check
   ```
-- **ACT Adaptive v2 (`8.89 GiB` reserved / `12,104 MiB` total @ `B24×4` on 5090 → *Candidate* on 8 GB via `B12×8` or `B8×12`):**
+- **ACT Adaptive v2 (`8.89 GiB` reserved / `12,104 MiB` total @ `B24×4` on 5090 → *Candidate* on 8 GB via `B8×12`):**
   ```powershell
   .\.venv-cpu\Scripts\python.exe scripts\factory.py train --task handover --model act --data-profile fresh `
     --profile laptop_8gb --max-updates 50 `
@@ -162,7 +162,7 @@ Use the guarded `factory.py train --profile laptop_8gb` wrapper with `--max-upda
     --backbone C:\path\to\resnet18-f37072fd.pth `
     --video-backend pyav --phys-batch 8 --eff-batch 96 --out outputs\win_act_probe --check
   ```
-- **Diffusion H32 (`293.1M` params):** **`HOLD` on `laptop_8gb`** (`~5.86 GiB` static FP32/Adam/EMA before activations — CLI fails closed with `--profile laptop_8gb`; run on `12–16 GB+`).
+- **Diffusion H32 (`293.1M` params):** **`HOLD` on `laptop_8gb`** (`5.86 GB` decimal / `5.46 GiB` binary static FP32/Adam/EMA before activations — CLI fails closed with `--profile laptop_8gb`; run on `12–16 GB+`).
 - **Cosmos3-Edge R32 (`19.72 GiB` PyTorch) & X-VLA (`21.63 GiB` PyTorch / `25.1 GiB` total):** require `24–32 GB` workstation or cloud A100/G4.
 
 ---
@@ -191,6 +191,6 @@ $env:PYTHONPATH="src"; .\.venv-cpu\Scripts\python.exe scripts\factory.py studio 
 5. [ ] Launch Eval Studio natively (`http://127.0.0.1:8420`) and confirm all preloaded `locked40` runs + video previews render.
 6. [ ] Copy local `portable_dual_assets`, set `$env:SO101_ASSET_ROOT`, verify all 21 bundle dependencies against the producer-pinned digest via `scripts\prepare_portable_dual_assets.py --verify-bundle $env:SO101_ASSET_ROOT`, and pass `factory.py view --profile laptop_8gb --check` → `--execute --explicit-go` (noting cold OVRTX shader-cache RAM).
 7. [ ] Run `factory.py expert` & `factory.py generate --profile laptop_8gb --count 5 --render` + `export --format verify`.
-8. [ ] Qualify 8 GB training (`SmolVLA B8×2`/`B4×4` & `ACT B8×12`/`B12×8`) and `factory.py evaluate --profile laptop_8gb --record-videos failed`.
+8. [ ] Qualify 8 GB training (`SmolVLA B8×2`/`B4×4` & `ACT B8×12`) and `factory.py evaluate --profile laptop_8gb --record-videos failed`.
 
 [← Back to README](../README.md) · [Hardware & VRAM Audit](HARDWARE_AND_PERFORMANCE.md)
