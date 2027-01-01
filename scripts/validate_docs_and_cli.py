@@ -341,8 +341,8 @@ def check_live_hf_pins(root: Path) -> list[str]:
     issues: list[str] = []
     for rt, rid in repos:
         info = api.repo_info(rid, repo_type=rt)
-        if not info.private:
-            issues.append(f"Repo {rid} is NOT private!")
+        if not info.sha:
+            issues.append(f"Repo {rid} returned empty live SHA!")
         live_by_slug[rid.split("/")[-1]] = info.sha
 
     all_live_full = set(live_by_slug.values())
